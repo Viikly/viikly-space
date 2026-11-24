@@ -1,9 +1,9 @@
-import { motion, useMotionValue, useSpring } from 'framer-motion';
-import { ArrowDown, Check, Copy, MapPin, MessageCircleHeart, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
+import { ArrowDown, Check, Copy, MapPin, MessageCircleHeart, Music, Sparkles } from 'lucide-react';
 import type { MouseEvent } from 'react';
-import { useState } from 'react';
-import type { ProfileConfig } from '@viikly/shared';
-import { SPRING_GENTLE } from '../fui/MotionTokens';
+import { useEffect, useRef, useState } from 'react';
+import { DEFAULT_YUI_DIALOGUES, type ProfileConfig } from '@viikly/shared';
+import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
 
 interface HeroIdentityCardProps {
   profile: ProfileConfig;
@@ -18,8 +18,58 @@ const STATUS_DOT: Record<ProfileConfig['statusState'], { label: string; color: s
 
 const PARALLAX_SPRING = { stiffness: 130, damping: 22, mass: 0.75 };
 
+interface NoteBurst {
+  id: number;
+  glyph: string;
+  dx: number;
+  dy: number;
+  rot: number;
+}
+
+const NOTE_GLYPHS = ['♪', '♫', '♬', '✦', '♩'];
+
 export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProps) {
   const [copied, setCopied] = useState(false);
+  const [dialogueIdx, setDialogueIdx] = useState(0);
+  const [bubbleVisible, setBubbleVisible] = useState(false);
+  const [bounceSeq, setBounceSeq] = useState(0);
+  const [noteBursts, setNoteBursts] = useState<NoteBurst[]>([]);
+  const bubbleTimerRef = useRef<number | null>(null);
+
+  const dialogues =
+    profile.dialogues && profile.dialogues.length > 0 ? profile.dialogues : DEFAULT_YUI_DIALOGUES;
+
+  useEffect(() => {
+    return () => {
+      if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    };
+  }, []);
+
+  const triggerYuiReaction = () => {
+    setBounceSeq((prev) => prev + 1);
+    setDialogueIdx((prev) => (bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length));
+    setBubbleVisible(true);
+
+    if (bubbleTimerRef.current !== null) {
+      window.clearTimeout(bubbleTimerRef.current);
+    }
+    bubbleTimerRef.current = window.setTimeout(() => {
+      setBubbleVisible(false);
+    }, 4600);
+
+    const seedBase = Date.now();
+    const spawned: NoteBurst[] = Array.from({ length: 5 }, (_, idx) => ({
+      id: seedBase + idx,
+      glyph: NOTE_GLYPHS[idx % NOTE_GLYPHS.length],
+      dx: (idx - 2) * 26 + (Math.random() - 0.5) * 14,
+      dy: -62 - idx * 12 - Math.random() * 20,
+      rot: (idx - 2) * 12,
+    }));
+    setNoteBursts((prev) => [...prev.slice(-10), ...spawned]);
+    window.setTimeout(() => {
+      setNoteBursts((prev) => prev.filter((item) => item.id < seedBase || item.id >= seedBase + 5));
+    }, 1150);
+  };
 
   // Back plane (sky-cyan backdrop & rotating halo) moves inversely to cursor
   const rawBackX = useMotionValue(0);
@@ -235,10 +285,87 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ ...SPRING_GENTLE, delay: 0.1 }}
-          className="pointer-events-none relative order-1 flex h-[370px] w-full items-end justify-center overflow-hidden border-b border-sky-100/80 pt-4 sm:h-[400px] md:order-2 md:col-span-5 md:h-full md:self-stretch md:justify-end md:overflow-visible md:border-b-0 md:pt-0"
+          className="relative order-1 flex h-[370px] w-full items-end justify-center overflow-hidden border-b border-sky-100/80 pt-4 sm:h-[400px] md:order-2 md:col-span-5 md:h-full md:self-stretch md:justify-end md:overflow-visible md:border-b-0 md:pt-0"
         >
-          {/* Shared w-fit relative stage: Halo ring and character share identical center axis */}
-          <div className="relative flex h-full w-fit items-end justify-center md:ml-auto md:justify-end">
+          {/* Shared w-fit relative stage: Halo ring and interactive character share identical center axis */}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="与立绘角色互动查看对话"
+            onClick={triggerYuiReaction}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerYuiReaction();
+              }
+            }}
+            className="group/yui relative flex h-full w-fit cursor-pointer items-end justify-center select-none focus:outline-none md:ml-auto md:justify-end"
+          >
+            {/* Galgame Speech Bubble inside hero bounds (zero nav overlap) */}
+            <AnimatePresence mode="wait">
+              {bubbleVisible ? (
+                <motion.div
+                  key={`dialogue-${dialogueIdx}`}
+                  initial={{ opacity: 0, y: 8, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  transition={SPRING_SNAPPY}
+                  className="pointer-events-none absolute top-4 left-1/2 z-30 w-60 -translate-x-1/2 rounded-2xl border border-sky-200/95 bg-white/95 px-3.5 py-2.5 text-left shadow-[0_14px_30px_-14px_rgba(14,165,233,0.42)] backdrop-blur-md sm:w-64 md:top-5 md:right-4 md:left-auto md:translate-x-0"
+                >
+                  <div className="font-mono-tech flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-sky-600">
+                    <span className="inline-flex items-center gap-1">
+                      <Music className="h-3 w-3" />
+                      <span>YUI // 轻音部</span>
+                    </span>
+                    <span className="text-slate-400">
+                      {dialogueIdx + 1}/{dialogues.length}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-medium leading-relaxed text-slate-800">
+                    「{dialogues[dialogueIdx]}」
+                  </p>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-sky-200/95 bg-white md:right-14 md:left-auto md:translate-x-0"
+                  />
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+
+            {/* Floating Musical Note Burst on Click */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+              <AnimatePresence>
+                {noteBursts.map((note) => (
+                  <motion.span
+                    key={note.id}
+                    initial={{ opacity: 0.95, x: 0, y: 0, scale: 0.75, rotate: 0 }}
+                    animate={{
+                      opacity: 0,
+                      x: note.dx,
+                      y: note.dy,
+                      scale: 1.15,
+                      rotate: note.rot,
+                    }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 1.05, ease: 'easeOut' }}
+                    className="absolute top-[36%] left-1/2 text-base font-bold text-sky-500 drop-shadow-xs"
+                  >
+                    {note.glyph}
+                  </motion.span>
+                ))}
+              </AnimatePresence>
+            </div>
+
+            {/* Subtle Hover Interaction Cue */}
+            {!bubbleVisible ? (
+              <span
+                aria-hidden="true"
+                className="font-mono-tech pointer-events-none absolute right-3 bottom-4 z-30 rounded-full border border-sky-200/90 bg-white/90 px-2.5 py-0.5 text-[10px] font-medium text-sky-700 opacity-0 shadow-xs backdrop-blur-sm transition-opacity duration-200 group-hover/yui:opacity-100"
+              >
+                轻点互动 ♪
+              </span>
+            ) : null}
+
             {/* Back Plane Halo Ring locked to character horizontal/vertical center */}
             <div
               aria-hidden="true"
@@ -265,9 +392,13 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
               </motion.div>
             </div>
 
-            {/* Mid Plane: 100% Upright Character Art (zero tilt, flush right-bottom tuck) */}
+            {/* Mid Plane: 100% Upright Character Art (zero tilt, flush right-bottom tuck + playful click bounce) */}
             <motion.div
+              key={bounceSeq}
               style={{ x: midX, y: midY }}
+              initial={bounceSeq > 0 ? { scale: 0.96, y: 4 } : false}
+              animate={bounceSeq > 0 ? { scale: 1, y: 0 } : undefined}
+              transition={SPRING_SNAPPY}
               className="relative z-10 flex h-full items-end justify-center md:justify-end"
             >
               <img

@@ -43,6 +43,7 @@ export default function ManagePortal() {
   const [portal, setPortal] = useState<PortalConfig | null>(null);
   const [profile, setProfile] = useState<ProfileConfig | null>(null);
   const [rolesText, setRolesText] = useState('');
+  const [dialoguesText, setDialoguesText] = useState('');
 
   const [activeTab, setActiveTab] = useState<AdminTab>('projects');
   const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(null);
@@ -61,6 +62,7 @@ export default function ManagePortal() {
     setPortal(data.portal);
     setProfile(data.profile);
     setRolesText(data.profile.roles.join(', '));
+    setDialoguesText((data.profile.dialogues || []).join('\n'));
   }, []);
 
   useEffect(() => {
@@ -125,6 +127,10 @@ export default function ManagePortal() {
       roles: rolesText
         .split(',')
         .map((r) => r.trim())
+        .filter(Boolean),
+      dialogues: dialoguesText
+        .split('\n')
+        .map((d) => d.trim())
         .filter(Boolean),
     };
     try {
@@ -590,6 +596,19 @@ export default function ManagePortal() {
                   />
                 </label>
               </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>
+                Galgame 立绘点击互动台词 (每行一条，最多 20 条)
+              </label>
+              <textarea
+                rows={5}
+                className={INPUT_CLASS}
+                value={dialoguesText}
+                onChange={(e) => setDialoguesText(e.target.value)}
+                placeholder="每行输入一条呆唯互动气泡台词..."
+              />
             </div>
 
             <button

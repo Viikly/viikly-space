@@ -28,6 +28,14 @@ export type PortalConfig = z.infer<typeof PortalConfigSchema>;
 export const ProfileStatusStateSchema = z.enum(['ONLINE', 'BUILDING', 'AWAY']);
 export type ProfileStatusState = z.infer<typeof ProfileStatusStateSchema>;
 
+export const DEFAULT_YUI_DIALOGUES: string[] = [
+  '今天也是适合写代码和弹吉他的一天呢 ♪',
+  '欢迎来到 Viikly 的晴空数字空间！要喝杯放学后红茶吗？',
+  '按 Ctrl+K 可以立刻检索全站手记与子域名航线哦～',
+  '吉太已经调好音了，灵感随时准备起飞！',
+  '偶尔也要看看窗外的积雨云，休息一下再继续折腾吧 ✦',
+];
+
 export const ProfileConfigSchema = z.object({
   name: z.string().trim().min(1).max(60),
   handle: z.string().trim().min(1).max(40),
@@ -39,6 +47,7 @@ export const ProfileConfigSchema = z.object({
   statusState: ProfileStatusStateSchema.default('ONLINE'),
   location: z.string().trim().max(80).default(''),
   motto: z.string().trim().max(160).default(''),
+  dialogues: z.array(z.string().trim().min(1).max(120)).max(20).default(DEFAULT_YUI_DIALOGUES),
 });
 export type ProfileConfig = z.infer<typeof ProfileConfigSchema>;
 

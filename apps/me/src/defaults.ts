@@ -1,4 +1,4 @@
-import type { MePublicPayload } from '@viikly/shared';
+import { DEFAULT_YUI_DIALOGUES, type MePublicPayload } from '@viikly/shared';
 
 export const DEFAULT_ME_PAYLOAD: MePublicPayload = {
   compliance: {
@@ -22,6 +22,7 @@ export const DEFAULT_ME_PAYLOAD: MePublicPayload = {
     statusState: 'ONLINE',
     location: 'Earth · UTC+8',
     motto: 'Clarity in structure, warmth in motion.',
+    dialogues: DEFAULT_YUI_DIALOGUES,
   },
   projects: [
     {

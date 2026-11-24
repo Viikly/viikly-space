@@ -1,4 +1,9 @@
-import type { PortalConfig, ProfileConfig, SiteComplianceConfig } from '@viikly/shared';
+import {
+  DEFAULT_YUI_DIALOGUES,
+  type PortalConfig,
+  type ProfileConfig,
+  type SiteComplianceConfig,
+} from '@viikly/shared';
 import {
   createNote,
   createProject,
@@ -135,6 +140,7 @@ export function ensureSeeded(): void {
     statusState: 'ONLINE',
     location: 'Earth · UTC+8',
     motto: 'Clarity in structure, warmth in motion.',
+    dialogues: DEFAULT_YUI_DIALOGUES,
   };
 
   setConfigValue('compliance', compliance);

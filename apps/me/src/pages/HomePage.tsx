@@ -3,6 +3,7 @@ import { ArrowLeft, Compass, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MePublicPayload, SpotlightPublicPayload } from '@viikly/shared';
 import { AmbientSkyBackdrop } from '../components/anime/AmbientSkyBackdrop';
+import { BackToTopButton } from '../components/anime/BackToTopButton';
 import { SpotlightModal } from '../components/anime/SpotlightModal';
 import { ChronicleTimeline } from '../components/bento/ChronicleTimeline';
 import { CommLinkBar } from '../components/bento/CommLinkBar';
@@ -121,8 +122,23 @@ export function HomePage() {
       { rootMargin: '-20% 0px -55% 0px', threshold: [0.1, 0.35, 0.65] }
     );
 
+    const onScrollEdge = () => {
+      if (window.scrollY < 90) {
+        setActiveSection('identity');
+      } else if (
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 40
+      ) {
+        setActiveSection('comm');
+      }
+    };
+
     for (const el of elements) observer.observe(el);
-    return () => observer.disconnect();
+    window.addEventListener('scroll', onScrollEdge, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', onScrollEdge);
+    };
   }, [data]);
 
   const emailSocial = data.socials.find(
@@ -228,6 +244,8 @@ export function HomePage() {
       </main>
 
       <ComplianceFooter compliance={data.compliance} />
+
+      <BackToTopButton />
 
       <SpotlightModal
         open={spotlightOpen}
