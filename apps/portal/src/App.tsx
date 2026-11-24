@@ -1,12 +1,18 @@
 import { motion } from 'framer-motion';
-import { Compass, Sparkles, Waves } from 'lucide-react';
+import { Compass, Search, Sparkles, Waves } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { PortalPublicPayload, ProbeResponsePayload, SubdomainProbeItem } from '@viikly/shared';
+import type {
+  PortalPublicPayload,
+  ProbeResponsePayload,
+  SpotlightPublicPayload,
+  SubdomainProbeItem,
+} from '@viikly/shared';
 import { DualClockCapsule, SkyThemeSwitcher } from './components/AtmosphereControls';
 import { ComplianceFooter } from './components/ComplianceFooter';
 import { PortalCard } from './components/PortalCard';
 import { SkyWaterCanvas, type SkyTheme } from './components/SkyWaterCanvas';
 import { SoundscapeCapsule } from './components/SoundscapeCapsule';
+import { SpotlightModal } from './components/SpotlightModal';
 import { DEFAULT_PORTAL_PAYLOAD } from './defaults';
 
 const REVEAL_SPRING = {
@@ -35,6 +41,12 @@ export default function App() {
   const [data, setData] = useState<PortalPublicPayload>(DEFAULT_PORTAL_PAYLOAD);
   const [probesBySlug, setProbesBySlug] = useState<Record<string, SubdomainProbeItem>>({});
   const [skyTheme, setSkyTheme] = useState<SkyTheme>(readInitialTheme);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [spotlightData, setSpotlightData] = useState<SpotlightPublicPayload>({
+    projects: DEFAULT_PORTAL_PAYLOAD.projects,
+    notes: [],
+    socials: [],
+  });
 
   const handleThemeChange = (theme: SkyTheme) => {
     setSkyTheme(theme);
@@ -46,12 +58,32 @@ export default function App() {
   };
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSpotlightOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     fetch('/api/public/portal')
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: PortalPublicPayload | null) => {
         if (active && payload) {
           setData(payload);
+        }
+      })
+      .catch(() => undefined);
+
+    fetch('/api/public/spotlight')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: SpotlightPublicPayload | null) => {
+        if (active && payload) {
+          setSpotlightData(payload);
         }
       })
       .catch(() => undefined);
@@ -130,6 +162,18 @@ export default function App() {
           transition={{ ...REVEAL_SPRING, delay: 0.06 }}
           className="flex flex-wrap items-center gap-2"
         >
+          <button
+            type="button"
+            onClick={() => setSpotlightOpen(true)}
+            aria-label="打开快捷指令搜索"
+            className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-white/85 bg-white/75 px-3 py-1.5 text-[11px] font-medium text-sky-950/75 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/90 hover:text-sky-800"
+          >
+            <Search className="h-3.5 w-3.5 text-sky-600" />
+            <span className="hidden sm:inline">搜索</span>
+            <kbd className="rounded border border-sky-200/80 bg-white/90 px-1.5 py-0.2 text-[9px] text-sky-700">
+              ⌘K
+            </kbd>
+          </button>
           <SoundscapeCapsule />
           <SkyThemeSwitcher value={skyTheme} onChange={handleThemeChange} />
           <DualClockCapsule skyTheme={skyTheme} />
@@ -228,6 +272,17 @@ export default function App() {
       </main>
 
       <ComplianceFooter compliance={data.compliance} />
+
+      <SpotlightModal
+        open={spotlightOpen}
+        onClose={() => setSpotlightOpen(false)}
+        spotlightData={
+          spotlightData.projects.length > 0
+            ? spotlightData
+            : { projects: data.projects, notes: spotlightData.notes, socials: spotlightData.socials }
+        }
+        onSelectSkyTheme={handleThemeChange}
+      />
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import { motion, useScroll, useSpring } from 'framer-motion';
-import { ArrowLeft, Compass } from 'lucide-react';
+import { ArrowLeft, Compass, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { MePublicPayload } from '@viikly/shared';
+import type { MePublicPayload, SpotlightPublicPayload } from '@viikly/shared';
 import { AmbientSkyBackdrop } from '../components/anime/AmbientSkyBackdrop';
+import { SpotlightModal } from '../components/anime/SpotlightModal';
 import { ChronicleTimeline } from '../components/bento/ChronicleTimeline';
 import { CommLinkBar } from '../components/bento/CommLinkBar';
 import { ComplianceFooter } from '../components/bento/ComplianceFooter';
@@ -23,6 +24,8 @@ const NAV_SECTIONS = [
 export function HomePage() {
   const [data, setData] = useState<MePublicPayload>(DEFAULT_ME_PAYLOAD);
   const [activeSection, setActiveSection] = useState<string>('identity');
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [spotlightExtraNotes, setSpotlightExtraNotes] = useState<SpotlightPublicPayload['notes']>([]);
 
   const { scrollYProgress } = useScroll();
   const scrollBarScale = useSpring(scrollYProgress, {
@@ -32,12 +35,32 @@ export function HomePage() {
   });
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSpotlightOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     fetch('/api/public/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: MePublicPayload | null) => {
         if (active && payload) {
           setData(payload);
+        }
+      })
+      .catch(() => undefined);
+
+    fetch('/api/public/spotlight')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: SpotlightPublicPayload | null) => {
+        if (active && payload?.notes) {
+          setSpotlightExtraNotes(payload.notes);
         }
       })
       .catch(() => undefined);
@@ -120,16 +143,31 @@ export function HomePage() {
             })}
           </div>
 
-          <a
-            href="https://viikly.com"
-            className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-200 bg-sky-50/75 px-3.5 py-1.5 text-xs font-semibold text-sky-700"
-          >
-            <span className="anime-unskew inline-flex items-center gap-1.5">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>viikly.com</span>
-              <Compass className="h-3.5 w-3.5" />
-            </span>
-          </a>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSpotlightOpen(true)}
+              aria-label="打开快捷指令搜索"
+              className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-sky-200/90 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-sky-800 shadow-2xs transition-colors hover:border-sky-400 hover:bg-sky-50"
+            >
+              <Search className="h-3.5 w-3.5 text-sky-600" />
+              <span className="hidden sm:inline">搜索</span>
+              <kbd className="rounded border border-sky-200 bg-sky-50 px-1.5 text-[9px] text-sky-700">
+                ⌘K
+              </kbd>
+            </button>
+
+            <a
+              href="https://viikly.com"
+              className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-200 bg-sky-50/75 px-3.5 py-1.5 text-xs font-semibold text-sky-700"
+            >
+              <span className="anime-unskew inline-flex items-center gap-1.5">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>viikly.com</span>
+                <Compass className="h-3.5 w-3.5" />
+              </span>
+            </a>
+          </div>
         </div>
 
         <motion.div
@@ -154,6 +192,19 @@ export function HomePage() {
       </main>
 
       <ComplianceFooter compliance={data.compliance} />
+
+      <SpotlightModal
+        open={spotlightOpen}
+        onClose={() => setSpotlightOpen(false)}
+        spotlightData={{
+          projects: data.projects,
+          notes: spotlightExtraNotes,
+          socials: data.socials,
+        }}
+        onOpenNote={(slug) => {
+          window.location.hash = `note-${slug}`;
+        }}
+      />
     </div>
   );
 }

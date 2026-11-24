@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { MePublicPayload, PortalPublicPayload } from '@viikly/shared';
+import type { MePublicPayload, PortalPublicPayload, SpotlightPublicPayload } from '@viikly/shared';
 import {
   getComplianceConfig,
   getPortalConfig,
@@ -46,6 +46,16 @@ publicRoutes.get('/public/me', (c) => {
 
 publicRoutes.get('/public/probe', async (c) => {
   const payload = await getSubdomainProbes();
+  c.header('Cache-Control', 'no-store');
+  return c.json(payload);
+});
+
+publicRoutes.get('/public/spotlight', (c) => {
+  const payload: SpotlightPublicPayload = {
+    projects: listProjects(),
+    notes: [],
+    socials: listSocials(),
+  };
   c.header('Cache-Control', 'no-store');
   return c.json(payload);
 });
