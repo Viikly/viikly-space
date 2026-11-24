@@ -2,8 +2,10 @@
 
 @layer base {
   :root {
-    --font-sans: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI",
-      system-ui, -apple-system, sans-serif;
+    --font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
+      sans-serif;
+    --font-sans: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
+      "HarmonyOS Sans SC", system-ui, sans-serif;
     --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo,
       Consolas, monospace;
   }
@@ -13,6 +15,9 @@
     padding: 0;
     min-height: 100%;
     font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     color: #0f172a;
     background: linear-gradient(
       180deg,
@@ -28,12 +33,21 @@
     margin: 0;
     padding: 0;
     min-height: 100%;
+    font-family: var(--font-sans);
+    line-height: 1.68;
+    letter-spacing: 0.01em;
     background: transparent;
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
 .font-mono-tech {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .writing-vertical {

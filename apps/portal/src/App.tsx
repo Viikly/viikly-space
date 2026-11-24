@@ -128,7 +128,7 @@ export default function App() {
                     initial={{ y: '105%', opacity: 0 }}
                     animate={{ y: '0%', opacity: 1 }}
                     transition={{ ...REVEAL_SPRING, delay: 0.14 }}
-                    className="text-3xl font-bold tracking-tight text-slate-900 drop-shadow-[0_2px_18px_rgba(255,255,255,0.95)] sm:text-4xl xl:text-5xl xl:leading-[1.15]"
+                    className="font-display text-3xl font-bold text-slate-900 drop-shadow-[0_2px_18px_rgba(255,255,255,0.95)] sm:text-4xl xl:text-5xl xl:leading-[1.15]"
                   >
                     {data.portal.headline}
                   </motion.h1>

@@ -148,7 +148,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
             ) : null}
           </div>
 
-          <h1 className="mt-4 max-w-lg text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+          <h1 className="font-display mt-4 max-w-lg text-3xl font-extrabold text-slate-900 sm:text-5xl">
             {profile.name}
           </h1>
 
