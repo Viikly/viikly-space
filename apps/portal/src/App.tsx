@@ -53,39 +53,36 @@ export default function App() {
     <div className="relative flex min-h-screen flex-col justify-between overflow-x-hidden">
       <SkyWaterCanvas />
 
-      {/* Minimal 1px Translucent Observatory Frame & Vertical Side Rails */}
+      {/* Opening Clear-Sky Curtain Sweep */}
+      <motion.div
+        aria-hidden="true"
+        initial={{ opacity: 0.95 }}
+        animate={{ opacity: 0 }}
+        transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+        className="pointer-events-none fixed inset-0 z-40 bg-gradient-to-br from-white via-sky-50 to-sky-100"
+      />
+
+      {/* Minimalist Translucent Observatory Frame & Vertical Side Rails (xl+ only so split-screen never overlaps) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-3 z-10 hidden rounded-2xl border border-white/35 sm:inset-5 sm:block"
+        data-side-rails="true"
+        className="pointer-events-none fixed inset-5 z-10 hidden rounded-2xl border border-white/40 xl:block"
       >
-        <span className="font-mono-tech absolute -top-2 left-3 bg-transparent px-1 text-[10px] text-white/80">
-          +
-        </span>
-        <span className="font-mono-tech absolute -top-2 right-3 bg-transparent px-1 text-[10px] text-white/80">
-          +
-        </span>
-        <span className="font-mono-tech absolute -bottom-2 left-3 bg-transparent px-1 text-[10px] text-sky-900/35">
-          +
-        </span>
-        <span className="font-mono-tech absolute right-3 -bottom-2 bg-transparent px-1 text-[10px] text-sky-900/35">
-          +
-        </span>
-
-        <div className="font-mono-tech writing-vertical absolute top-1/2 left-3 -translate-y-1/2 text-[10px] tracking-[0.28em] text-sky-950/45 uppercase lg:left-4">
+        <div className="font-mono-tech writing-vertical absolute top-1/2 left-4 -translate-y-1/2 text-[10px] tracking-[0.28em] text-sky-950/50 uppercase">
           CLEAR HORIZON // VIIKLY
         </div>
-        <div className="font-mono-tech writing-vertical absolute top-1/2 right-3 -translate-y-1/2 text-[10px] tracking-[0.28em] text-sky-950/45 uppercase lg:right-4">
-          OPTICAL PRISM · UTC+8 {clock}
+        <div className="font-mono-tech writing-vertical absolute top-1/2 right-4 -translate-y-1/2 text-[10px] tracking-[0.28em] text-sky-950/50 uppercase">
+          SUMMER SKY · UTC+8 {clock}
         </div>
       </div>
 
-      {/* Top Subtle Sky Telemetry Strip */}
-      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-6 pt-7 text-xs text-sky-950/80 sm:px-10 sm:pt-9">
+      {/* Top Subtle Telemetry Header */}
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 pt-6 text-xs text-sky-950/80 sm:px-8 sm:pt-8 xl:px-14">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={REVEAL_SPRING}
-          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/55 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
+          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/70 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
         >
           <Compass className="h-3.5 w-3.5 text-sky-600" />
           <span className="tracking-wider">{data.portal.coordLabel || 'VIIKLY.COM'}</span>
@@ -95,7 +92,7 @@ export default function App() {
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...REVEAL_SPRING, delay: 0.06 }}
-          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/55 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
+          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/70 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
         >
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
@@ -105,113 +102,90 @@ export default function App() {
         </motion.div>
       </header>
 
-      {/* Center Airy Title with Optical Compass Ring & 3D Frosted Prism Cards */}
-      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-6 py-10 sm:px-10">
-        <div className="relative mx-auto max-w-2xl text-center">
-          {/* Slowly Rotating SVG Glass Optical Compass Ring */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 360 360"
-            className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-64 w-64 -translate-x-1/2 -translate-y-1/2 opacity-65 sm:h-80 sm:w-80"
-            fill="none"
-          >
-            <g className="origin-center animate-compass-slow">
-              <circle
-                cx="180"
-                cy="180"
-                r="164"
-                stroke="rgba(255,255,255,0.68)"
-                strokeWidth="1"
-                strokeDasharray="6 8"
-              />
-              <circle cx="180" cy="16" r="2.5" fill="rgba(255,255,255,0.9)" />
-              <circle cx="180" cy="344" r="2.5" fill="rgba(186,230,253,0.9)" />
-            </g>
-            <g className="origin-center animate-compass-reverse">
-              <circle
-                cx="180"
-                cy="180"
-                r="132"
-                stroke="rgba(255,255,255,0.48)"
-                strokeWidth="1"
-              />
-              <path
-                d="M180 38 V52 M180 308 V322 M38 180 H52 M308 180 H322"
-                stroke="rgba(255,255,255,0.75)"
-                strokeWidth="1.2"
-              />
-            </g>
-          </svg>
-
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ ...REVEAL_SPRING, delay: 0.05 }}
-            className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/90 bg-white/65 px-4 py-1 text-[11px] font-medium tracking-[0.22em] text-sky-800 shadow-xs backdrop-blur-md"
-          >
-            <Sparkles className="h-3 w-3 text-sky-600" />
-            <span>{data.portal.eyebrow}</span>
-          </motion.div>
-
-          {/* Split-Mask Reveal Headline */}
-          <div className="mt-5 overflow-hidden py-1">
-            <motion.h1
-              initial={{ y: '105%', opacity: 0 }}
-              animate={{ y: '0%', opacity: 1 }}
-              transition={{ ...REVEAL_SPRING, delay: 0.12 }}
-              className="text-3xl font-semibold tracking-tight text-slate-900 drop-shadow-[0_4px_18px_rgba(255,255,255,0.95)] sm:text-5xl"
+      {/* Responsive Asymmetric Layout (centered max-w-2xl on <lg; balanced 7/5 on lg+) */}
+      <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 items-center px-5 py-8 sm:px-8 lg:max-w-6xl lg:py-10 xl:px-14">
+        <div className="grid w-full grid-cols-1 items-center gap-9 lg:grid-cols-12 lg:gap-10">
+          {/* Left: Vertical Accent Motif + Poetic Headline */}
+          <div className="lg:col-span-6 xl:col-span-7">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...REVEAL_SPRING, delay: 0.06 }}
+              className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/90 bg-white/78 px-4 py-1 text-[11px] font-medium tracking-[0.22em] text-sky-800 shadow-xs backdrop-blur-md"
             >
-              {data.portal.headline}
-            </motion.h1>
-          </div>
+              <Sparkles className="h-3 w-3 text-sky-600" />
+              <span>{data.portal.eyebrow}</span>
+            </motion.div>
 
-          <div className="mt-3 overflow-hidden">
-            <motion.p
-              initial={{ y: '100%', opacity: 0 }}
-              animate={{ y: '0%', opacity: 1 }}
-              transition={{ ...REVEAL_SPRING, delay: 0.2 }}
-              className="text-base leading-relaxed text-slate-700 sm:text-lg"
-            >
-              {data.portal.subheadline}
-            </motion.p>
-          </div>
+            <div className="mt-5 flex items-start gap-4">
+              <div
+                aria-hidden="true"
+                className="mt-2 hidden h-20 w-1 shrink-0 rounded-full bg-gradient-to-b from-sky-500 via-sky-300 to-transparent sm:block"
+              />
+              <div>
+                <div className="overflow-hidden py-1">
+                  <motion.h1
+                    initial={{ y: '105%', opacity: 0 }}
+                    animate={{ y: '0%', opacity: 1 }}
+                    transition={{ ...REVEAL_SPRING, delay: 0.14 }}
+                    className="text-3xl font-bold tracking-tight text-slate-900 drop-shadow-[0_2px_18px_rgba(255,255,255,0.95)] sm:text-4xl xl:text-5xl xl:leading-[1.15]"
+                  >
+                    {data.portal.headline}
+                  </motion.h1>
+                </div>
 
-          {data.portal.ambientNote ? (
-            <motion.p
+                <motion.p
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...REVEAL_SPRING, delay: 0.22 }}
+                  className="mt-3.5 max-w-xl text-base leading-relaxed text-slate-700 drop-shadow-[0_1px_10px_rgba(255,255,255,0.85)] sm:text-lg"
+                >
+                  {data.portal.subheadline}
+                </motion.p>
+
+                {data.portal.ambientNote ? (
+                  <motion.p
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.6, delay: 0.34 }}
+                    className="mt-3 max-w-lg border-l-2 border-sky-400/70 pl-3 text-xs leading-relaxed tracking-wide text-slate-600 sm:text-sm"
+                  >
+                    {data.portal.ambientNote}
+                  </motion.p>
+                ) : null}
+              </div>
+            </div>
+
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.34 }}
-              className="mt-2.5 text-xs tracking-wide text-slate-600/95 sm:text-sm"
+              transition={{ duration: 0.7, delay: 0.55 }}
+              className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-[11px] tracking-wider text-sky-900/80 shadow-xs backdrop-blur-md"
             >
-              {data.portal.ambientNote}
-            </motion.p>
-          ) : null}
+              <Waves className="h-3.5 w-3.5 text-sky-600" />
+              <span>轻拂画面泛起晴空水光 · 轻点激起湖面微澜</span>
+            </motion.div>
+          </div>
+
+          {/* Right: Frosted Glass Bookmark Portal Strips */}
+          <section
+            aria-label="子域名数字航线入口"
+            className="flex flex-col gap-4 lg:col-span-6 xl:col-span-5"
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="font-mono-tech text-[11px] font-semibold tracking-[0.22em] text-sky-900/75">
+                SUBDOMAIN GATEWAYS
+              </span>
+              <span className="font-mono-tech text-[11px] text-sky-900/60">
+                {String(data.projects.length).padStart(2, '0')} ROUTES
+              </span>
+            </div>
+
+            {data.projects.map((project, index) => (
+              <PortalCard key={project.id} project={project} index={index} />
+            ))}
+          </section>
         </div>
-
-        <section
-          aria-label="子域名数字航线入口"
-          className={`mt-11 grid gap-5 ${
-            data.projects.length <= 2
-              ? 'mx-auto w-full max-w-3xl grid-cols-1 md:grid-cols-2'
-              : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-          }`}
-        >
-          {data.projects.map((project, index) => (
-            <PortalCard key={project.id} project={project} index={index} />
-          ))}
-        </section>
-
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.65 }}
-          className="mt-7 flex justify-center"
-        >
-          <span className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/75 bg-white/50 px-3.5 py-1 text-[10px] tracking-widest text-sky-900/75 backdrop-blur-sm">
-            <Waves className="h-3 w-3 text-sky-600" />
-            <span>CLICK ANYWHERE · 轻触晴空水面激起涟漪</span>
-          </span>
-        </motion.div>
       </main>
 
       <ComplianceFooter compliance={data.compliance} />

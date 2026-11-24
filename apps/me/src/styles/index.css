@@ -18,7 +18,7 @@
     min-height: 100vh;
     font-family: var(--font-sans);
     color: #0f172a;
-    background-color: #f2f5f9;
+    background-color: #f4f8fc;
   }
 }
 
@@ -26,74 +26,67 @@
   font-family: var(--font-mono);
 }
 
-/* Architectural 45deg top-right chamfer clip */
-.fui-chamfer {
-  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+/* Blue Archive inspired crisp skewed accent pill & button sweep */
+.anime-skew {
+  transform: skewX(-12deg);
 }
 
-.fui-chamfer-sm {
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+.anime-unskew {
+  transform: skewX(12deg);
 }
 
-/* Endfield-inspired diagonal ink-sweep button */
-.fui-btn-sweep {
+.anime-btn-sweep {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  transition: color 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+  transition:
+    color 0.28s ease,
+    border-color 0.28s ease,
+    box-shadow 0.28s ease,
+    transform 0.22s ease;
 }
 
-.fui-btn-sweep::before {
+.anime-btn-sweep::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(110deg, #0ea5e9 0%, #0284c7 100%);
-  transform: translateX(-105%) skewX(-16deg);
+  background: linear-gradient(110deg, #0ea5e9 0%, #38bdf8 100%);
+  transform: translateX(-106%) skewX(-14deg);
   transform-origin: left center;
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.fui-btn-sweep:hover::before {
-  transform: translateX(-4%) skewX(-16deg) scaleX(1.18);
+.anime-btn-sweep:hover::before {
+  transform: translateX(-4%) skewX(-14deg) scaleX(1.18);
 }
 
-.fui-btn-sweep:hover {
+.anime-btn-sweep:hover {
   color: #ffffff;
   border-color: #0ea5e9;
+  box-shadow: 0 12px 26px -12px rgba(14, 165, 233, 0.55);
 }
 
-/* Dark slate variant for secondary sweep button */
-.fui-btn-sweep-dark::before {
+.anime-btn-sweep-warm::before {
   background: linear-gradient(110deg, #0f172a 0%, #1e293b 100%);
 }
 
-.fui-btn-sweep-dark:hover {
+.anime-btn-sweep-warm:hover {
   border-color: #0f172a;
+  box-shadow: 0 12px 26px -12px rgba(15, 23, 42, 0.32);
 }
 
-/* Tactical diagonal stripes */
-.fui-stripe {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(14, 165, 233, 0.16),
-    rgba(14, 165, 233, 0.16) 4px,
-    transparent 4px,
-    transparent 9px
-  );
+@keyframes tachie-breathe {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
-.fui-stripe-amber {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(245, 158, 11, 0.22),
-    rgba(245, 158, 11, 0.22) 4px,
-    transparent 4px,
-    transparent 9px
-  );
-}
-
-@keyframes orbit-cw {
+@keyframes halo-spin {
   from {
     transform: rotate(0deg);
   }
@@ -102,26 +95,10 @@
   }
 }
 
-@keyframes orbit-ccw {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
+.animate-tachie-breathe {
+  animation: tachie-breathe 5.5s ease-in-out infinite;
 }
 
-.animate-orbit-cw {
-  animation: orbit-cw 28s linear infinite;
-}
-
-.animate-orbit-ccw {
-  animation: orbit-ccw 20s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-orbit-cw,
-  .animate-orbit-ccw {
-    animation: none;
-  }
+.animate-halo-spin {
+  animation: halo-spin 42s linear infinite;
 }

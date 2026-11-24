@@ -2,22 +2,21 @@ import { motion, useScroll, useSpring } from 'framer-motion';
 import { ArrowLeft, Compass } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MePublicPayload } from '@viikly/shared';
+import { AmbientSkyBackdrop } from '../components/anime/AmbientSkyBackdrop';
 import { ChronicleTimeline } from '../components/bento/ChronicleTimeline';
 import { CommLinkBar } from '../components/bento/CommLinkBar';
 import { ComplianceFooter } from '../components/bento/ComplianceFooter';
 import { HeroIdentityCard } from '../components/bento/HeroIdentityCard';
 import { ProjectsMatrix } from '../components/bento/ProjectsMatrix';
 import { SkillsMatrix } from '../components/bento/SkillsMatrix';
-import { StatusTelemetryCard } from '../components/bento/StatusTelemetryCard';
-import { InteractiveGridCanvas } from '../components/fui/InteractiveGridCanvas';
-import { BENTO_CONTAINER, SPRING_SNAPPY } from '../components/fui/MotionTokens';
+import { SPRING_SNAPPY } from '../components/fui/MotionTokens';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 
 const NAV_SECTIONS = [
   { id: 'identity', label: '档案' },
-  { id: 'projects', label: '项目矩阵' },
-  { id: 'skills', label: '技能栈' },
-  { id: 'chronicle', label: '时间线' },
+  { id: 'works', label: '作品' },
+  { id: 'skills', label: '技能' },
+  { id: 'chronicle', label: '物语' },
   { id: 'comm', label: '联系' },
 ] as const;
 
@@ -79,26 +78,24 @@ export function HomePage() {
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between overflow-x-clip">
-      <InteractiveGridCanvas />
+      <AmbientSkyBackdrop />
 
-      {/* Top Daylight FUI HUD Navigation Strip (strictly public, zero admin references) */}
-      <nav className="sticky top-0 z-30 border-b border-slate-200/85 bg-white/85 backdrop-blur-md">
+      {/* Top Luminous Daylight Navigation Bar (z-40 so scrolling cleanly glides above pop-out character) */}
+      <nav className="sticky top-0 z-40 border-b border-sky-100/90 bg-white/88 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="fui-chamfer-sm flex h-7 w-7 items-center justify-center bg-sky-500 text-xs font-bold text-white shadow-xs">
-              V
+          <a href="#identity" className="flex items-center gap-2.5">
+            <span className="anime-skew flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-cyan-400 text-xs font-bold text-white shadow-xs">
+              <span className="anime-unskew">{data.profile.name.slice(0, 1).toUpperCase()}</span>
             </span>
             <div className="leading-tight">
-              <p className="font-mono-tech text-xs font-bold tracking-wider text-slate-900">
-                ME.VIIKLY.COM
+              <p className="text-sm font-bold tracking-tight text-slate-900">
+                {data.profile.name}
               </p>
-              <p className="font-mono-tech text-[10px] text-slate-400">
-                {data.profile.codeId}
-              </p>
+              <p className="font-mono-tech text-[10px] text-sky-600/80">ME.VIIKLY.COM</p>
             </div>
-          </div>
+          </a>
 
-          <div className="hidden items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50/80 p-1 md:flex">
+          <div className="hidden items-center gap-1 rounded-full border border-sky-100 bg-sky-50/70 p-1 md:flex">
             {NAV_SECTIONS.map((sec) => {
               const isActive = activeSection === sec.id;
               return (
@@ -106,7 +103,7 @@ export function HomePage() {
                   key={sec.id}
                   href={`#${sec.id}`}
                   onClick={() => setActiveSection(sec.id)}
-                  className={`relative rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`relative rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
                     isActive ? 'text-sky-700' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -114,7 +111,7 @@ export function HomePage() {
                     <motion.span
                       layoutId="nav-active-pill"
                       transition={SPRING_SNAPPY}
-                      className="absolute inset-0 rounded-md bg-white shadow-xs ring-1 ring-slate-200/80"
+                      className="absolute inset-0 rounded-full bg-white shadow-xs ring-1 ring-sky-100"
                     />
                   ) : null}
                   <span className="relative z-10">{sec.label}</span>
@@ -125,44 +122,35 @@ export function HomePage() {
 
           <a
             href="https://viikly.com"
-            className="fui-btn-sweep fui-chamfer-sm font-mono-tech inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-700"
+            className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-200 bg-sky-50/75 px-3.5 py-1.5 text-xs font-semibold text-sky-700"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>viikly.com</span>
-            <Compass className="h-3 w-3 text-sky-500" />
+            <span className="anime-unskew inline-flex items-center gap-1.5">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>viikly.com</span>
+              <Compass className="h-3.5 w-3.5" />
+            </span>
           </a>
         </div>
 
-        {/* 2px Live Scroll Progress Rail */}
         <motion.div
           aria-hidden="true"
           style={{ scaleX: scrollBarScale }}
-          className="h-[2px] w-full origin-left bg-gradient-to-r from-sky-400 via-sky-500 to-cyan-400"
+          className="h-0.5 w-full origin-left bg-gradient-to-r from-sky-400 via-sky-500 to-cyan-400"
         />
       </nav>
 
-      {/* 12-Column Swiss Bento Grid */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        <motion.div
-          variants={BENTO_CONTAINER}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 gap-5 lg:grid-cols-12"
-        >
-          <HeroIdentityCard
-            profile={data.profile}
-            emailAddress={emailSocial?.urlOrValue}
-          />
-          <StatusTelemetryCard
-            profile={data.profile}
-            compliance={data.compliance}
-            projectCount={data.projects.length}
-          />
-          <ProjectsMatrix projects={data.projects} />
+      {/* Clean Japanese Anime Official-Site Vertical Rhythm across all viewports */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-9 px-4 pt-6 pb-8 sm:gap-11 sm:px-6 sm:pt-8 sm:pb-12 lg:gap-12 lg:px-8">
+        <HeroIdentityCard profile={data.profile} emailAddress={emailSocial?.urlOrValue} />
+
+        <ProjectsMatrix projects={data.projects} />
+
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <SkillsMatrix skills={data.skills} />
           <ChronicleTimeline timeline={data.timeline} />
-          <CommLinkBar socials={data.socials} />
-        </motion.div>
+        </div>
+
+        <CommLinkBar socials={data.socials} />
       </main>
 
       <ComplianceFooter compliance={data.compliance} />
