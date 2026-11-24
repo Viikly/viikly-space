@@ -9,6 +9,7 @@ import {
   listSocials,
   listTimeline,
 } from '../db/database.js';
+import { getSubdomainProbes } from '../services/probe.js';
 
 export const publicRoutes = new Hono();
 
@@ -39,6 +40,12 @@ publicRoutes.get('/public/me', (c) => {
     timeline: listTimeline(),
     socials: listSocials(),
   };
+  c.header('Cache-Control', 'no-store');
+  return c.json(payload);
+});
+
+publicRoutes.get('/public/probe', async (c) => {
+  const payload = await getSubdomainProbes();
   c.header('Cache-Control', 'no-store');
   return c.json(payload);
 });

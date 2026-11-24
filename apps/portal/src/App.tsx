@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Compass, Sparkles, Waves } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { PortalPublicPayload } from '@viikly/shared';
+import type { PortalPublicPayload, ProbeResponsePayload, SubdomainProbeItem } from '@viikly/shared';
 import { DualClockCapsule, SkyThemeSwitcher } from './components/AtmosphereControls';
 import { ComplianceFooter } from './components/ComplianceFooter';
 import { PortalCard } from './components/PortalCard';
@@ -33,6 +33,7 @@ function readInitialTheme(): SkyTheme {
 
 export default function App() {
   const [data, setData] = useState<PortalPublicPayload>(DEFAULT_PORTAL_PAYLOAD);
+  const [probesBySlug, setProbesBySlug] = useState<Record<string, SubdomainProbeItem>>({});
   const [skyTheme, setSkyTheme] = useState<SkyTheme>(readInitialTheme);
 
   const handleThemeChange = (theme: SkyTheme) => {
@@ -55,8 +56,26 @@ export default function App() {
       })
       .catch(() => undefined);
 
+    const loadProbes = () => {
+      fetch('/api/public/probe')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload: ProbeResponsePayload | null) => {
+          if (!active || !payload?.items) return;
+          const mapped: Record<string, SubdomainProbeItem> = {};
+          for (const item of payload.items) {
+            mapped[item.slug] = item;
+          }
+          setProbesBySlug(mapped);
+        })
+        .catch(() => undefined);
+    };
+
+    loadProbes();
+    const probeTimer = window.setInterval(loadProbes, 60_000);
+
     return () => {
       active = false;
+      window.clearInterval(probeTimer);
     };
   }, []);
 
@@ -197,7 +216,12 @@ export default function App() {
             </div>
 
             {data.projects.map((project, index) => (
-              <PortalCard key={project.id} project={project} index={index} />
+              <PortalCard
+                key={project.id}
+                project={project}
+                index={index}
+                probe={probesBySlug[project.slug]}
+              />
             ))}
           </section>
         </div>

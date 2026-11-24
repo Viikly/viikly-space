@@ -142,7 +142,48 @@ export interface SocialLinkItem extends SocialLinkInput {
 }
 
 // ==========================================
-// 6. Media Assets & Composite Payloads
+// 6. Live Subdomain Probe & Study Notes Summary
+// ==========================================
+
+export const ProbeStateSchema = z.enum(['ONLINE', 'DEGRADED', 'DEV', 'OFFLINE']);
+export type ProbeState = z.infer<typeof ProbeStateSchema>;
+
+export interface SubdomainProbeItem {
+  projectId: number;
+  slug: string;
+  subdomainLabel: string;
+  url: string;
+  state: ProbeState;
+  statusCode: number | null;
+  latencyMs: number | null;
+  checkedAt: string;
+}
+
+export interface ProbeResponsePayload {
+  items: SubdomainProbeItem[];
+  cached: boolean;
+  ttlSeconds: number;
+}
+
+export interface NoteSummaryItem {
+  id: number;
+  slug: string;
+  title: string;
+  category: string;
+  tags: string[];
+  excerpt: string;
+  readingMinutes: number;
+  publishedAt: string;
+}
+
+export interface SpotlightPublicPayload {
+  projects: ProjectItem[];
+  notes: NoteSummaryItem[];
+  socials: SocialLinkItem[];
+}
+
+// ==========================================
+// 7. Media Assets & Composite Payloads
 // ==========================================
 
 export interface MediaAssetItem {
