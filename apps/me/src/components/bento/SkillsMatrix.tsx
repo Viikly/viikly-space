@@ -23,7 +23,7 @@ export function SkillsMatrix({ skills }: SkillsMatrixProps) {
 
   return (
     <section id="skills" className="scroll-mt-20 lg:col-span-7">
-      <SectionHeading index="02" enTitle="SKILLS" zhTitle="能力图鉴" />
+      <SectionHeading index="03" enTitle="SKILLS" zhTitle="能力图鉴" />
 
       <div className="rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
         <div className="mb-5 flex flex-wrap items-center gap-1.5 rounded-full border border-sky-100 bg-sky-50/55 p-1">

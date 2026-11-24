@@ -1,14 +1,108 @@
 import type { PortalConfig, ProfileConfig, SiteComplianceConfig } from '@viikly/shared';
 import {
+  createNote,
   createProject,
   createSkill,
   createSocial,
   createTimeline,
   hasAnyConfig,
+  hasAnyNotes,
   setConfigValue,
 } from './database.js';
 
+export function ensureNotesSeeded(): void {
+  if (hasAnyNotes()) return;
+
+  const seedNotes = [
+    {
+      slug: 'aliyun-2c2g-sqlite-wal-tuning',
+      title: '阿里云 2核2G 轻量全栈实践：Node 24 内置 node:sqlite + WAL 与 Nginx 泛域名配置手记',
+      summary:
+        '记录如何用单进程 Node 24 + 原生 node:sqlite 替代重型 MySQL/Redis，在 2C2G 小内存 ECS 上稳定支撑双站与泛域名矩阵。',
+      category: 'Architecture',
+      tags: ['Node 24', 'SQLite WAL', 'Nginx', '2C2G'],
+      published: true,
+      sortOrder: 10,
+      contentMd: `## 为什么放弃 MySQL，选择内置 \`node:sqlite\`？
+
+在一台只有 **2 核 2GB 内存** 的阿里云轻量 / ECS 上运行个人站点，如果同时拉起 MySQL、Redis 和多个容器，光常驻内存就吃掉一半以上。Node.js 24 内置的 \`node:sqlite\`（\`DatabaseSync\`）省去了 C++ 原生编译与独立数据库守护进程开销，配合 **WAL（Write-Ahead Logging）** 模式，读并发互不阻塞，内存占用常年控制在 **60MB 左右**。
+
+### 1. \`tsup\` / \`esbuild\` 打包避坑指南
+
+\`esbuild\` 默认会剥离标准库前缀，将 \`import { DatabaseSync } from 'node:sqlite'\` 编译为 \`from "sqlite"\`——而 Node 运行时强制要求保留 \`node:\` 前缀。最稳妥的写法是通过 \`createRequire\` 显式加载：
+
+\`\`\`ts
+import { createRequire } from 'node:module';
+import type * as NodeSqlite from 'node:sqlite';
+
+const require = createRequire(import.meta.url);
+const { DatabaseSync, backup } = require('node:sqlite') as typeof NodeSqlite;
+
+export const db = new DatabaseSync('/var/lib/viikly/viikly.db');
+db.exec(\`
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+  PRAGMA busy_timeout = 5000;
+\`);
+\`\`\`
+
+### 2. 双域名分流与隐藏控制台隔离
+
+| 域名 | 职责边界 | 管理路径隔离策略 |
+| :--- | :--- | :--- |
+| \`viikly.com\` | 晴空水镜门户与合规页 | Nginx 直接拦截 \`/manage-portal\` 与 \`/api/admin/\` 返回 \`404\` |
+| \`me.viikly.com\` | 个人档案、手记与隐身管理 | \`auth_basic\` 第一重门禁 + Hono HMAC Cookie 第二重校验 |
+
+### 3. 一键热备份与灾难恢复
+
+借助 \`node:sqlite\` 原生 \`backup()\` API，无需停服即可导出一致性完整的 \`.db\` 快照文件；即便重装系统，只需挂载 \`/var/lib/viikly\` 目录即可分钟级拉起全部配置、作品与学习手记。`,
+    },
+    {
+      slug: 'webgl-daylight-water-mirror-shader',
+      title: '新海诚风白昼晴空水镜：WebGL 片元着色器折射波与高分屏锐化调优笔记',
+      summary:
+        '拆解 viikly.com 首屏全画幅晴空水镜的 GLSL 着色器细节：上半屏积雨云 4-Tap 微锐化、下半屏透视湖面波纹与局部点击光学色散。',
+      category: 'Graphics',
+      tags: ['WebGL', 'GLSL', 'Canvas 2D', 'Motion'],
+      published: true,
+      sortOrder: 20,
+      contentMd: `## 让静止的二次元壁纸「活在晴空里」
+
+想做出《你的名字》或《天气之子》海报那种清澈的白昼光影感，关键不是堆砌厚重的模糊遮罩，而是把**上半片天空的锐利云边**与**下半片湖面的微澜倒影**精确拆分开来。
+
+### 1. 地平线分界：上半屏微锐化 + 下半屏透视波纹
+
+在片元着色器中以 \`horizonY = 0.395\` 作为天际线分割：
+
+\`\`\`glsl
+// 上半屏积雨云 4-Tap Micro-Sharpen
+if (uv.y >= horizonY) {
+  vec2 texel = 1.0 / max(u_imgSize, vec2(1.0));
+  vec3 blurAvg = (
+    texture2D(u_tex, clamp(baseUvG + vec2(texel.x, 0.0), 0.001, 0.999)).rgb +
+    texture2D(u_tex, clamp(baseUvG - vec2(texel.x, 0.0), 0.001, 0.999)).rgb +
+    texture2D(u_tex, clamp(baseUvG + vec2(0.0, texel.y), 0.001, 0.999)).rgb +
+    texture2D(u_tex, clamp(baseUvG - vec2(0.0, texel.y), 0.001, 0.999)).rgb
+  ) * 0.25;
+  color = clamp(color + (color - blurAvg) * 0.24, 0.0, 1.0);
+}
+\`\`\`
+
+### 2. 克制的光学色散与水花微粒物理
+
+* **零静态色偏**：静止状态下 RGB 通道完全对齐，只在鼠标点击波峰经过的区域（\`crestIntensity\`）产生极轻微的棱镜折射闪光。
+* **时间步长归一化**：前景 2D Canvas 的抛物线水珠按 \`dtFactor = clamp((now - prev) / 16.667, 0.2, 2.5)\` 更新速度，保证 60Hz 与 144Hz 屏幕下的水花抛物线手感一致。
+* **节能守则**：监听 \`document.hidden\` 自动暂停 \`requestAnimationFrame\`，切回标签页再恢复帧循环，不空耗笔记本电量。`,
+    },
+  ];
+
+  for (const note of seedNotes) {
+    createNote(note);
+  }
+}
+
 export function ensureSeeded(): void {
+  ensureNotesSeeded();
   if (hasAnyConfig()) return;
 
   const compliance: SiteComplianceConfig = {

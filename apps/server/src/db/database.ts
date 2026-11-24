@@ -8,6 +8,8 @@ const require = createRequire(import.meta.url);
 const { DatabaseSync, backup } = require('node:sqlite') as typeof NodeSqlite;
 import type {
   MediaAssetItem,
+  NoteInput,
+  NoteItem,
   PortalConfig,
   ProfileConfig,
   ProjectInput,
@@ -96,6 +98,20 @@ db.exec(`
     mime_type TEXT NOT NULL,
     size_bytes INTEGER NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    content_md TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Engineering',
+    tags TEXT NOT NULL DEFAULT '[]',
+    published INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
 
@@ -489,6 +505,123 @@ export function recordMediaAsset(
 
 export function deleteMediaAssetByFilename(filename: string): boolean {
   return Number(db.prepare('DELETE FROM media_assets WHERE filename = ?').run(filename).changes) > 0;
+}
+
+interface RawNoteRow {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  content_md: string;
+  category: string;
+  tags: string;
+  published: number;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function estimateReadingMinutes(contentMd: string): number {
+  return Math.max(1, Math.ceil(contentMd.trim().length / 420));
+}
+
+function mapNoteRow(row: RawNoteRow): NoteItem {
+  let tags: string[] = [];
+  try {
+    const parsed = JSON.parse(row.tags);
+    if (Array.isArray(parsed)) tags = parsed.map(String);
+  } catch {
+    tags = [];
+  }
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary,
+    contentMd: row.content_md,
+    category: row.category,
+    tags,
+    published: Boolean(row.published),
+    sortOrder: row.sort_order,
+    readingMinutes: estimateReadingMinutes(row.content_md),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function hasAnyNotes(): boolean {
+  const row = db.prepare('SELECT COUNT(*) AS count FROM notes').get() as { count: number };
+  return row.count > 0;
+}
+
+export function listNotes(filter?: { publishedOnly?: boolean }): NoteItem[] {
+  const where = filter?.publishedOnly ? 'WHERE published = 1' : '';
+  const rows = db
+    .prepare(`SELECT * FROM notes ${where} ORDER BY sort_order ASC, id DESC`)
+    .all() as unknown as RawNoteRow[];
+  return rows.map(mapNoteRow);
+}
+
+export function getNoteById(id: number): NoteItem | null {
+  const row = db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as RawNoteRow | undefined;
+  return row ? mapNoteRow(row) : null;
+}
+
+export function getNoteBySlug(slug: string, filter?: { publishedOnly?: boolean }): NoteItem | null {
+  const query = filter?.publishedOnly
+    ? 'SELECT * FROM notes WHERE slug = ? AND published = 1'
+    : 'SELECT * FROM notes WHERE slug = ?';
+  const row = db.prepare(query).get(slug) as RawNoteRow | undefined;
+  return row ? mapNoteRow(row) : null;
+}
+
+export function createNote(input: NoteInput): NoteItem {
+  const result = db
+    .prepare(
+      `INSERT INTO notes (
+        slug, title, summary, content_md, category, tags, published, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      input.slug,
+      input.title,
+      input.summary,
+      input.contentMd,
+      input.category,
+      JSON.stringify(input.tags),
+      input.published ? 1 : 0,
+      input.sortOrder
+    );
+  const created = getNoteById(Number(result.lastInsertRowid));
+  if (!created) throw new Error('Failed to load newly created note');
+  return created;
+}
+
+export function updateNote(id: number, input: NoteInput): NoteItem | null {
+  const result = db
+    .prepare(
+      `UPDATE notes SET
+        slug = ?, title = ?, summary = ?, content_md = ?, category = ?,
+        tags = ?, published = ?, sort_order = ?, updated_at = datetime('now')
+       WHERE id = ?`
+    )
+    .run(
+      input.slug,
+      input.title,
+      input.summary,
+      input.contentMd,
+      input.category,
+      JSON.stringify(input.tags),
+      input.published ? 1 : 0,
+      input.sortOrder,
+      id
+    );
+  if (result.changes === 0) return null;
+  return getNoteById(id);
+}
+
+export function deleteNote(id: number): boolean {
+  return Number(db.prepare('DELETE FROM notes WHERE id = ?').run(id).changes) > 0;
 }
 
 export function getComplianceConfig(): SiteComplianceConfig {

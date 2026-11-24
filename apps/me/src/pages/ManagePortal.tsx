@@ -17,6 +17,7 @@ import type {
   SiteComplianceConfig,
 } from '@viikly/shared';
 import { apiRequest, uploadImageAsset } from './admin/adminApi';
+import { NotesEditor } from './admin/NotesEditor';
 import {
   ProjectsEditor,
   SkillsEditor,
@@ -24,7 +25,7 @@ import {
   TimelineEditor,
 } from './admin/ResourceEditors';
 
-type AdminTab = 'compliance' | 'profile' | 'projects' | 'skills' | 'timeline' | 'socials';
+type AdminTab = 'compliance' | 'profile' | 'projects' | 'notes' | 'skills' | 'timeline' | 'socials';
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-sky-400 focus:ring-2 focus:ring-sky-100';
@@ -291,6 +292,7 @@ export default function ManagePortal() {
           {(
             [
               ['projects', '项目矩阵 & 传送门同步'],
+              ['notes', '学习手记 (Markdown)'],
               ['compliance', '备案合规 & 主站文案'],
               ['profile', '个人档案 & 实时状态'],
               ['skills', '技能栈'],
@@ -315,6 +317,10 @@ export default function ManagePortal() {
 
         {activeTab === 'projects' && snapshot ? (
           <ProjectsEditor items={snapshot.projects} onNotify={notify} onRefresh={loadSnapshot} />
+        ) : null}
+
+        {activeTab === 'notes' && snapshot ? (
+          <NotesEditor items={snapshot.notes} onNotify={notify} onRefresh={loadSnapshot} />
         ) : null}
 
         {activeTab === 'compliance' && compliance && portal ? (

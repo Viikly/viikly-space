@@ -28,7 +28,7 @@ export function ChronicleTimeline({ timeline }: ChronicleTimelineProps) {
 
   return (
     <section id="chronicle" className="scroll-mt-20 lg:col-span-5">
-      <SectionHeading index="03" enTitle="STORY" zhTitle="成长物语" />
+      <SectionHeading index="04" enTitle="STORY" zhTitle="成长物语" />
 
       <div className="rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
         <div ref={containerRef} className="relative pl-6">

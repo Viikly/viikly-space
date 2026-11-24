@@ -4,6 +4,7 @@ import {
   getComplianceConfig,
   getPortalConfig,
   getProfileConfig,
+  listNotes,
   listProjects,
   listSkills,
   listSocials,
@@ -36,12 +37,27 @@ publicRoutes.get('/public/me', (c) => {
     compliance: getComplianceConfig(),
     profile: getProfileConfig(),
     projects: listProjects({ meOnly: true }),
+    notes: listNotes({ publishedOnly: true }),
     skills: listSkills(),
     timeline: listTimeline(),
     socials: listSocials(),
   };
   c.header('Cache-Control', 'no-store');
   return c.json(payload);
+});
+
+publicRoutes.get('/public/notes', (c) => {
+  const notes = listNotes({ publishedOnly: true });
+  c.header('Cache-Control', 'no-store');
+  return c.json({ items: notes });
+});
+
+publicRoutes.get('/public/notes/:slug', (c) => {
+  const slug = c.req.param('slug').trim();
+  const note = listNotes({ publishedOnly: true }).find((n) => n.slug === slug);
+  if (!note) return c.json({ error: 'Note not found' }, 404);
+  c.header('Cache-Control', 'no-store');
+  return c.json(note);
 });
 
 publicRoutes.get('/public/probe', async (c) => {
@@ -51,9 +67,19 @@ publicRoutes.get('/public/probe', async (c) => {
 });
 
 publicRoutes.get('/public/spotlight', (c) => {
+  const publishedNotes = listNotes({ publishedOnly: true });
   const payload: SpotlightPublicPayload = {
     projects: listProjects(),
-    notes: [],
+    notes: publishedNotes.map((n) => ({
+      id: n.id,
+      slug: n.slug,
+      title: n.title,
+      category: n.category,
+      tags: n.tags,
+      excerpt: n.summary,
+      readingMinutes: n.readingMinutes,
+      publishedAt: n.updatedAt || n.createdAt,
+    })),
     socials: listSocials(),
   };
   c.header('Cache-Control', 'no-store');

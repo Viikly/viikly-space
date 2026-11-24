@@ -10,22 +10,52 @@ import { ComplianceFooter } from '../components/bento/ComplianceFooter';
 import { HeroIdentityCard } from '../components/bento/HeroIdentityCard';
 import { ProjectsMatrix } from '../components/bento/ProjectsMatrix';
 import { SkillsMatrix } from '../components/bento/SkillsMatrix';
+import { StudyNotesSection } from '../components/bento/StudyNotesSection';
 import { SPRING_SNAPPY } from '../components/fui/MotionTokens';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 
 const NAV_SECTIONS = [
   { id: 'identity', label: '档案' },
   { id: 'works', label: '作品' },
+  { id: 'notes', label: '手记' },
   { id: 'skills', label: '技能' },
   { id: 'chronicle', label: '物语' },
   { id: 'comm', label: '联系' },
 ] as const;
+
+function parseHashNoteSlug(): string | null {
+  if (typeof window === 'undefined') return null;
+  const hash = window.location.hash;
+  if (hash.startsWith('#note-')) {
+    return decodeURIComponent(hash.slice('#note-'.length)) || null;
+  }
+  return null;
+}
 
 export function HomePage() {
   const [data, setData] = useState<MePublicPayload>(DEFAULT_ME_PAYLOAD);
   const [activeSection, setActiveSection] = useState<string>('identity');
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [spotlightExtraNotes, setSpotlightExtraNotes] = useState<SpotlightPublicPayload['notes']>([]);
+  const [activeNoteSlug, setActiveNoteSlug] = useState<string | null>(parseHashNoteSlug);
+
+  useEffect(() => {
+    const syncHash = () => {
+      const slug = parseHashNoteSlug();
+      if (slug) setActiveNoteSlug(slug);
+    };
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
+
+  const handleActiveNoteChange = (slug: string | null) => {
+    setActiveNoteSlug(slug);
+    if (slug) {
+      window.history.replaceState(null, '', `#note-${encodeURIComponent(slug)}`);
+    } else if (window.location.hash.startsWith('#note-')) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  };
 
   const { scrollYProgress } = useScroll();
   const scrollBarScale = useSpring(scrollYProgress, {
@@ -183,6 +213,12 @@ export function HomePage() {
 
         <ProjectsMatrix projects={data.projects} />
 
+        <StudyNotesSection
+          notes={data.notes}
+          activeSlug={activeNoteSlug}
+          onActiveSlugChange={handleActiveNoteChange}
+        />
+
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <SkillsMatrix skills={data.skills} />
           <ChronicleTimeline timeline={data.timeline} />
@@ -198,12 +234,22 @@ export function HomePage() {
         onClose={() => setSpotlightOpen(false)}
         spotlightData={{
           projects: data.projects,
-          notes: spotlightExtraNotes,
+          notes:
+            spotlightExtraNotes.length > 0
+              ? spotlightExtraNotes
+              : data.notes.map((n) => ({
+                  id: n.id,
+                  slug: n.slug,
+                  title: n.title,
+                  category: n.category,
+                  tags: n.tags,
+                  excerpt: n.summary,
+                  readingMinutes: n.readingMinutes,
+                  publishedAt: n.updatedAt || n.createdAt,
+                })),
           socials: data.socials,
         }}
-        onOpenNote={(slug) => {
-          window.location.hash = `note-${slug}`;
-        }}
+        onOpenNote={(slug) => handleActiveNoteChange(slug)}
       />
     </div>
   );

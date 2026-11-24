@@ -115,3 +115,139 @@
 .animate-halo-spin {
   animation: halo-spin 42s linear infinite;
 }
+
+/* Daylight Study Notes Markdown Prose & Syntax Highlighting */
+.study-prose {
+  color: #334155;
+  font-size: 0.95rem;
+  line-height: 1.82;
+}
+
+.study-prose h1,
+.study-prose h2,
+.study-prose h3 {
+  font-family: var(--font-display);
+  color: #0f172a;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 1.65em;
+  margin-bottom: 0.65em;
+}
+
+.study-prose h2 {
+  font-size: 1.32rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid #e0f2fe;
+}
+
+.study-prose h3 {
+  font-size: 1.08rem;
+}
+
+.study-prose p {
+  margin-top: 0.85em;
+  margin-bottom: 0.85em;
+}
+
+.study-prose ul,
+.study-prose ol {
+  padding-left: 1.35rem;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.study-prose ul {
+  list-style-type: disc;
+}
+
+.study-prose ol {
+  list-style-type: decimal;
+}
+
+.study-prose li {
+  margin-top: 0.35em;
+}
+
+.study-prose blockquote {
+  border-left: 3px solid #38bdf8;
+  background: #f0f9ff;
+  padding: 0.65rem 1rem;
+  border-radius: 0 0.75rem 0.75rem 0;
+  color: #0369a1;
+  margin: 1rem 0;
+}
+
+.study-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: #f0f9ff;
+  color: #0284c7;
+  padding: 0.14rem 0.4rem;
+  border-radius: 0.375rem;
+}
+
+.study-prose pre {
+  margin: 1rem 0;
+  overflow-x: auto;
+  border-radius: 0.9rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  padding: 1rem 1.15rem;
+}
+
+.study-prose pre code {
+  background: transparent;
+  color: #1e293b;
+  padding: 0;
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+
+.study-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.1rem 0;
+  font-size: 0.86rem;
+}
+
+.study-prose th,
+.study-prose td {
+  border: 1px solid #e2e8f0;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+}
+
+.study-prose th {
+  background: #f0f9ff;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+/* Crisp Daylight Code Tokens (highlight.js) */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in {
+  color: #0284c7;
+  font-weight: 600;
+}
+
+.hljs-string,
+.hljs-attr {
+  color: #059669;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-function {
+  color: #4f46e5;
+}
+
+.hljs-number,
+.hljs-literal {
+  color: #d97706;
+}
+
+.hljs-comment {
+  color: #94a3b8;
+  font-style: italic;
+}

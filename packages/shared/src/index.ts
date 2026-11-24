@@ -176,6 +176,30 @@ export interface NoteSummaryItem {
   publishedAt: string;
 }
 
+export const NoteInputSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens'),
+  title: z.string().trim().min(1).max(120),
+  summary: z.string().trim().min(1).max(300),
+  contentMd: z.string().trim().min(1).max(50000),
+  category: z.string().trim().min(1).max(40).default('Engineering'),
+  tags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
+  published: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+});
+export type NoteInput = z.infer<typeof NoteInputSchema>;
+
+export interface NoteItem extends NoteInput {
+  id: number;
+  readingMinutes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SpotlightPublicPayload {
   projects: ProjectItem[];
   notes: NoteSummaryItem[];
@@ -205,6 +229,7 @@ export interface MePublicPayload {
   compliance: SiteComplianceConfig;
   profile: ProfileConfig;
   projects: ProjectItem[];
+  notes: NoteItem[];
   skills: SkillItem[];
   timeline: TimelineItem[];
   socials: SocialLinkItem[];
@@ -215,6 +240,7 @@ export interface AdminSnapshotPayload {
   portal: PortalConfig;
   profile: ProfileConfig;
   projects: ProjectItem[];
+  notes: NoteItem[];
   skills: SkillItem[];
   timeline: TimelineItem[];
   socials: SocialLinkItem[];

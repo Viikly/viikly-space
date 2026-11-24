@@ -62,7 +62,7 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
   return (
     <>
       <section id="comm" className="scroll-mt-20">
-        <SectionHeading index="04" enTitle="CONTACT" zhTitle="联络方式" />
+        <SectionHeading index="05" enTitle="CONTACT" zhTitle="联络方式" />
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {socials.map((item) => {
@@ -133,7 +133,7 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={SPRING_SNAPPY}
-            className="fixed right-5 bottom-5 z-50 overflow-hidden rounded-2xl border border-sky-200 bg-white px-4 py-3 text-xs font-medium text-slate-800 shadow-lg"
+            className="fixed right-5 bottom-20 z-50 overflow-hidden rounded-2xl border border-sky-200 bg-white px-4 py-3 text-xs font-medium text-slate-800 shadow-lg"
           >
             <div className="flex items-center gap-2">
               <Check className="h-4 w-4 text-emerald-500" />
