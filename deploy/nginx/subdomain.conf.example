@@ -1,0 +1,43 @@
+# =====================================================================
+# 新子域名项目 Nginx 接入模板（以 aster.viikly.com 为例）
+# 复制到 /etc/nginx/conf.d/aster.conf 后修改域名和目录/端口，
+# 然后执行: sudo nginx -t && sudo systemctl reload nginx
+# =====================================================================
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name aster.viikly.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name aster.viikly.com;
+
+    # 直接复用 *.viikly.com 泛域名证书，无需重新申请
+    ssl_certificate     /etc/nginx/ssl/viikly.com/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/viikly.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    # 方案 A：若该项目是纯前端静态站点（如 Vite / Astro 产物）
+    root /var/www/aster;
+    index index.html;
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 方案 B：若该项目有独立后端/全栈服务跑在本地端口（如 127.0.0.1:4000），
+    # 请注释掉上方 root/location 并启用下面这段：
+    # location / {
+    #     proxy_pass http://127.0.0.1:4000;
+    #     proxy_http_version 1.1;
+    #     proxy_set_header Upgrade $http_upgrade;
+    #     proxy_set_header Connection "upgrade";
+    #     proxy_set_header Host $host;
+    #     proxy_set_header X-Real-IP $remote_addr;
+    #     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    #     proxy_set_header X-Forwarded-Proto $scheme;
+    # }
+}

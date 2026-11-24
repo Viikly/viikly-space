@@ -1,0 +1,19 @@
+[Unit]
+Description=Viikly Personal Space API (Hono + SQLite)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/viikly/server
+EnvironmentFile=/opt/viikly/.env
+ExecStart=/usr/bin/node /opt/viikly/server/dist/index.js
+Restart=always
+RestartSec=3
+MemoryMax=256M
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

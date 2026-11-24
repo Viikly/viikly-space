@@ -1,0 +1,20 @@
+{
+  "name": "viikly-space",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.11.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"@viikly/*\" dev",
+    "dev:server": "pnpm --filter @viikly/server dev",
+    "dev:portal": "pnpm --filter @viikly/portal dev",
+    "dev:me": "pnpm --filter @viikly/me dev",
+    "build": "pnpm --filter @viikly/shared build && pnpm --parallel --filter @viikly/server --filter @viikly/portal --filter @viikly/me build",
+    "typecheck": "pnpm --filter @viikly/shared build && pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

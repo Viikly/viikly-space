@@ -1,0 +1,76 @@
+name: Build and Deploy viikly.com
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Typecheck & Build all workspaces
+        env:
+          VITE_ADMIN_PATH: ${{ vars.VITE_ADMIN_PATH || '/manage-portal' }}
+        run: |
+          pnpm run typecheck
+          pnpm run build
+
+      - name: Prepare server production bundle
+        run: |
+          mkdir -p /tmp/viikly-deploy/server /tmp/viikly-deploy/portal /tmp/viikly-deploy/me
+          cp -r apps/portal/dist/* /tmp/viikly-deploy/portal/
+          cp -r apps/me/dist/* /tmp/viikly-deploy/me/
+          cp -r apps/server/dist /tmp/viikly-deploy/server/dist
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("apps/server/package.json", "utf8"));
+            delete pkg.dependencies["@viikly/shared"];
+            delete pkg.devDependencies;
+            pkg.scripts = { start: "node dist/index.js" };
+            fs.writeFileSync("/tmp/viikly-deploy/server/package.json", JSON.stringify(pkg, null, 2));
+          '
+          cd /tmp/viikly-deploy/server && npm install --omit=dev
+
+      - name: Deploy & restart on Aliyun ECS
+        env:
+          ECS_HOST: ${{ secrets.ECS_HOST }}
+          ECS_USER: ${{ secrets.ECS_USER }}
+          ECS_PORT: ${{ secrets.ECS_PORT || '22' }}
+          ECS_SSH_KEY: ${{ secrets.ECS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$ECS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          SSH_OPTS="-i ~/.ssh/id_deploy -p ${ECS_PORT:-22} -o StrictHostKeyChecking=no"
+
+          ssh $SSH_OPTS "${ECS_USER}@${ECS_HOST}" "sudo mkdir -p /var/www/viikly/portal /var/www/viikly/me /opt/viikly/server /var/lib/viikly/uploads && sudo chown -R ${ECS_USER}:${ECS_USER} /var/www/viikly /opt/viikly/server"
+          rsync -az --delete -e "ssh $SSH_OPTS" /tmp/viikly-deploy/portal/ "${ECS_USER}@${ECS_HOST}:/var/www/viikly/portal/"
+          rsync -az --delete -e "ssh $SSH_OPTS" /tmp/viikly-deploy/me/ "${ECS_USER}@${ECS_HOST}:/var/www/viikly/me/"
+          rsync -az --delete -e "ssh $SSH_OPTS" /tmp/viikly-deploy/server/ "${ECS_USER}@${ECS_HOST}:/opt/viikly/server/"
+
+          ssh $SSH_OPTS "${ECS_USER}@${ECS_HOST}" "
+            sudo chown -R www-data:www-data /var/www/viikly /opt/viikly /var/lib/viikly &&
+            sudo systemctl restart viikly-api &&
+            sleep 2 &&
+            curl -fsS http://127.0.0.1:3100/api/health
+          "

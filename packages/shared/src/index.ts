@@ -1,0 +1,181 @@
+import { z } from 'zod';
+
+// ==========================================
+// 1. Site Compliance & Portal & Profile
+// ==========================================
+
+export const SiteComplianceConfigSchema = z.object({
+  siteName: z.string().trim().min(1).max(80),
+  icpNumber: z.string().trim().min(1).max(60),
+  icpUrl: z.string().trim().url().default('https://beian.miit.gov.cn/'),
+  psbNumber: z.string().trim().max(80).default(''),
+  psbCode: z.string().trim().max(40).default(''),
+  showPsb: z.boolean().default(false),
+  copyrightOwner: z.string().trim().min(1).max(60),
+  siteLaunchDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format must be YYYY-MM-DD'),
+});
+export type SiteComplianceConfig = z.infer<typeof SiteComplianceConfigSchema>;
+
+export const PortalConfigSchema = z.object({
+  eyebrow: z.string().trim().min(1).max(80),
+  headline: z.string().trim().min(1).max(80),
+  subheadline: z.string().trim().min(1).max(200),
+  ambientNote: z.string().trim().max(240).default(''),
+  coordLabel: z.string().trim().max(80).default(''),
+});
+export type PortalConfig = z.infer<typeof PortalConfigSchema>;
+
+export const ProfileStatusStateSchema = z.enum(['ONLINE', 'BUILDING', 'AWAY']);
+export type ProfileStatusState = z.infer<typeof ProfileStatusStateSchema>;
+
+export const ProfileConfigSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  handle: z.string().trim().min(1).max(40),
+  codeId: z.string().trim().min(1).max(40),
+  roles: z.array(z.string().trim().min(1).max(40)).max(8),
+  bio: z.string().trim().min(1).max(600),
+  avatarUrl: z.string().trim().max(300).default(''),
+  statusText: z.string().trim().max(140).default(''),
+  statusState: ProfileStatusStateSchema.default('ONLINE'),
+  location: z.string().trim().max(80).default(''),
+  motto: z.string().trim().max(160).default(''),
+});
+export type ProfileConfig = z.infer<typeof ProfileConfigSchema>;
+
+// ==========================================
+// 2. Projects
+// ==========================================
+
+export const ProjectStatusSchema = z.enum(['LIVE', 'DEV', 'ARCHIVED']);
+export type ProjectStatus = z.infer<typeof ProjectStatusSchema>;
+
+export const ProjectInputSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens'),
+  title: z.string().trim().min(1).max(80),
+  subdomainUrl: z.string().trim().url(),
+  subdomainLabel: z.string().trim().min(1).max(80),
+  summary: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(1000).default(''),
+  coverUrl: z.string().trim().max(300).default(''),
+  accentColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9A-Fa-f]{6}$/, 'Accent color must be a 6-digit hex color')
+    .default('#0EA5E9'),
+  category: z.string().trim().min(1).max(40),
+  techTags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
+  status: ProjectStatusSchema.default('LIVE'),
+  showOnPortal: z.boolean().default(false),
+  showOnMe: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+});
+export type ProjectInput = z.infer<typeof ProjectInputSchema>;
+
+export interface ProjectItem extends ProjectInput {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ==========================================
+// 3. Skills
+// ==========================================
+
+export const SkillInputSchema = z.object({
+  category: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(50),
+  level: z.number().int().min(1).max(5),
+  badgeText: z.string().trim().max(30).default(''),
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+});
+export type SkillInput = z.infer<typeof SkillInputSchema>;
+
+export interface SkillItem extends SkillInput {
+  id: number;
+}
+
+// ==========================================
+// 4. Timeline
+// ==========================================
+
+export const TimelineTagSchema = z.enum(['EDU', 'WORK', 'MILESTONE']);
+export type TimelineTag = z.infer<typeof TimelineTagSchema>;
+
+export const TimelineInputSchema = z.object({
+  period: z.string().trim().min(1).max(40),
+  title: z.string().trim().min(1).max(100),
+  subtitle: z.string().trim().max(100).default(''),
+  content: z.string().trim().max(500).default(''),
+  tag: TimelineTagSchema.default('MILESTONE'),
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+});
+export type TimelineInput = z.infer<typeof TimelineInputSchema>;
+
+export interface TimelineItem extends TimelineInput {
+  id: number;
+}
+
+// ==========================================
+// 5. Social Links
+// ==========================================
+
+export const SocialActionTypeSchema = z.enum(['LINK', 'COPY']);
+export type SocialActionType = z.infer<typeof SocialActionTypeSchema>;
+
+export const SocialLinkInputSchema = z.object({
+  platform: z.string().trim().min(1).max(40),
+  handle: z.string().trim().min(1).max(80),
+  urlOrValue: z.string().trim().min(1).max(240),
+  actionType: SocialActionTypeSchema.default('LINK'),
+  iconKey: z.string().trim().min(1).max(30).default('globe'),
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+});
+export type SocialLinkInput = z.infer<typeof SocialLinkInputSchema>;
+
+export interface SocialLinkItem extends SocialLinkInput {
+  id: number;
+}
+
+// ==========================================
+// 6. Media Assets & Composite Payloads
+// ==========================================
+
+export interface MediaAssetItem {
+  id: number;
+  filename: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface PortalPublicPayload {
+  compliance: SiteComplianceConfig;
+  portal: PortalConfig;
+  projects: ProjectItem[];
+}
+
+export interface MePublicPayload {
+  compliance: SiteComplianceConfig;
+  profile: ProfileConfig;
+  projects: ProjectItem[];
+  skills: SkillItem[];
+  timeline: TimelineItem[];
+  socials: SocialLinkItem[];
+}
+
+export interface AdminSnapshotPayload {
+  compliance: SiteComplianceConfig;
+  portal: PortalConfig;
+  profile: ProfileConfig;
+  projects: ProjectItem[];
+  skills: SkillItem[];
+  timeline: TimelineItem[];
+  socials: SocialLinkItem[];
+  media: MediaAssetItem[];
+}
