@@ -111,3 +111,14 @@
 .group:hover .portal-bookmark-sheen {
   transform: translateX(115%);
 }
+
+@keyframes eq-pulse {
+  0% {
+    transform: scaleY(0.35);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}

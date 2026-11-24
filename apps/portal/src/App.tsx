@@ -6,6 +6,7 @@ import { DualClockCapsule, SkyThemeSwitcher } from './components/AtmosphereContr
 import { ComplianceFooter } from './components/ComplianceFooter';
 import { PortalCard } from './components/PortalCard';
 import { SkyWaterCanvas, type SkyTheme } from './components/SkyWaterCanvas';
+import { SoundscapeCapsule } from './components/SoundscapeCapsule';
 import { DEFAULT_PORTAL_PAYLOAD } from './defaults';
 
 const REVEAL_SPRING = {
@@ -110,6 +111,7 @@ export default function App() {
           transition={{ ...REVEAL_SPRING, delay: 0.06 }}
           className="flex flex-wrap items-center gap-2"
         >
+          <SoundscapeCapsule />
           <SkyThemeSwitcher value={skyTheme} onChange={handleThemeChange} />
           <DualClockCapsule skyTheme={skyTheme} />
         </motion.div>
