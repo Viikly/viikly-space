@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
+export type SkyTheme = 'morning' | 'clear' | 'sunset';
+
+const THEME_WEIGHT_TARGETS: Record<SkyTheme, [number, number, number]> = {
+  morning: [1, 0, 0],
+  clear: [0, 1, 0],
+  sunset: [0, 0, 1],
+};
+
 const VERTEX_SHADER = `
   attribute vec2 a_pos;
   varying vec2 v_uv;
@@ -23,6 +31,7 @@ const FRAGMENT_SHADER = `
   uniform vec2 u_pointer;
   uniform float u_pointer_active;
   uniform vec3 u_ripples[6];
+  uniform vec3 u_themeWeights;
 
   vec2 toCoverUv(vec2 uv, vec2 res, vec2 imgSize, vec2 parallax, float zoom) {
     float screenAspect = res.x / max(res.y, 1.0);
@@ -122,6 +131,27 @@ const FRAGMENT_SHADER = `
     float horizonLine = exp(-abs(uv.y - horizonY) * 115.0);
     color = mix(color, vec3(1.0, 0.996, 0.985), horizonLine * (0.18 + 0.08 * sin(u_time * 1.8)));
 
+    // 3. Time-of-Day Luminous Color Grading (Morning / Clear Sky / Sunset)
+    float wMorning = u_themeWeights.x;
+    float wSunset = u_themeWeights.z;
+
+    if (wMorning > 0.005) {
+      float mHorizon = exp(-abs(uv.y - horizonY) * 4.5);
+      vec3 morningColor = mix(color * vec3(0.96, 1.04, 1.06) + vec3(0.03, 0.06, 0.07), vec3(0.95, 0.98, 0.97), mHorizon * 0.28);
+      morningColor += vec3(0.08, 0.05, 0.01) * exp(-abs(uv.y - horizonY) * 9.0);
+      color = mix(color, clamp(morningColor, 0.0, 1.0), wMorning * 0.82);
+    }
+
+    if (wSunset > 0.005) {
+      float sHorizon = exp(-abs(uv.y - horizonY) * 3.8);
+      float sZenith = smoothstep(0.45, 0.98, uv.y);
+      vec3 sunsetTint = color * vec3(1.08, 0.93, 0.87);
+      sunsetTint = mix(sunsetTint, vec3(1.0, 0.72, 0.50), sHorizon * 0.42);
+      sunsetTint = mix(sunsetTint, sunsetTint * vec3(0.86, 0.88, 1.08), sZenith * 0.34);
+      sunsetTint += vec3(1.0, 0.76, 0.46) * waterShimmer * 1.15;
+      color = mix(color, clamp(sunsetTint, 0.0, 1.0), wSunset * 0.88);
+    }
+
     float crest = clamp(crestIntensity, 0.0, 1.0);
     color = mix(color, clamp(color + vec3(0.18, 0.26, 0.32), 0.0, 1.0), crest * 0.35);
 
@@ -151,11 +181,22 @@ interface SplashBead {
   tone: 'bead-sky' | 'bead-white' | 'star';
 }
 
-export function SkyWaterCanvas() {
+interface SkyWaterCanvasProps {
+  skyTheme?: SkyTheme;
+}
+
+export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const skyThemeRef = useRef<SkyTheme>(skyTheme);
+  const requestPaintRef = useRef<(() => void) | null>(null);
   const [texReady, setTexReady] = useState(false);
   const [glUnsupported, setGlUnsupported] = useState(false);
+
+  useEffect(() => {
+    skyThemeRef.current = skyTheme;
+    requestPaintRef.current?.();
+  }, [skyTheme]);
 
   useEffect(() => {
     const glCanvas = glCanvasRef.current;
@@ -181,6 +222,7 @@ export function SkyWaterCanvas() {
     let uPointer: WebGLUniformLocation | null = null;
     let uPointerActive: WebGLUniformLocation | null = null;
     let uRipples: WebGLUniformLocation | null = null;
+    let uThemeWeights: WebGLUniformLocation | null = null;
 
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
@@ -230,6 +272,7 @@ export function SkyWaterCanvas() {
             uPointer = gl.getUniformLocation(program, 'u_pointer');
             uPointerActive = gl.getUniformLocation(program, 'u_pointer_active');
             uRipples = gl.getUniformLocation(program, 'u_ripples');
+            uThemeWeights = gl.getUniformLocation(program, 'u_themeWeights');
 
             texture = gl.createTexture();
             const img = new Image();
@@ -266,6 +309,7 @@ export function SkyWaterCanvas() {
 
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
+    const themeWeights: [number, number, number] = [...THEME_WEIGHT_TARGETS[skyThemeRef.current]];
     const splashBeads: SplashBead[] = [];
 
     let width = 0;
@@ -418,16 +462,30 @@ export function SkyWaterCanvas() {
       if (!fgCtx) return;
       fgCtx.clearRect(0, 0, width, height);
 
-      // 1. Cinematic Upper-Right Sunlight Lens Flare
+      // 1. Cinematic Upper-Right Sunlight Lens Flare harmonized with SkyTheme
       const sunX = width * 0.86;
       const sunY = height * 0.11;
       const shiftX = (curNormX - 0.5) * -36;
       const shiftY = (curNormY - 0.5) * 24;
-      const flareDiscs = [
-        { k: 0.22, r: 85, c: '255, 248, 225', a: 0.11 },
-        { k: 0.44, r: 42, c: '186, 230, 253', a: 0.13 },
-        { k: 0.68, r: 58, c: '254, 243, 199', a: 0.09 },
-      ];
+      const activeTheme = skyThemeRef.current;
+      const flareDiscs =
+        activeTheme === 'sunset'
+          ? [
+              { k: 0.22, r: 92, c: '255, 214, 170', a: 0.14 },
+              { k: 0.44, r: 48, c: '253, 186, 116', a: 0.14 },
+              { k: 0.68, r: 62, c: '254, 215, 170', a: 0.11 },
+            ]
+          : activeTheme === 'morning'
+            ? [
+                { k: 0.22, r: 88, c: '236, 253, 245', a: 0.12 },
+                { k: 0.44, r: 44, c: '165, 243, 252', a: 0.13 },
+                { k: 0.68, r: 58, c: '254, 249, 195', a: 0.1 },
+              ]
+            : [
+                { k: 0.22, r: 85, c: '255, 248, 225', a: 0.11 },
+                { k: 0.44, r: 42, c: '186, 230, 253', a: 0.13 },
+                { k: 0.68, r: 58, c: '254, 243, 199', a: 0.09 },
+              ];
       for (const f of flareDiscs) {
         const fx = sunX + (width * 0.5 - sunX) * f.k + shiftX * (1 + f.k);
         const fy = sunY + (height * 0.5 - sunY) * f.k + shiftY * (1 + f.k);
@@ -572,6 +630,12 @@ export function SkyWaterCanvas() {
       curNormY += (targetNormY - curNormY) * 0.11;
       pointerActive *= Math.pow(0.985, dtFactor);
 
+      const targetWeights = THEME_WEIGHT_TARGETS[skyThemeRef.current];
+      const themeBlend = prefersReducedMotion ? 1 : Math.min(1, 0.055 * dtFactor);
+      themeWeights[0] += (targetWeights[0] - themeWeights[0]) * themeBlend;
+      themeWeights[1] += (targetWeights[1] - themeWeights[1]) * themeBlend;
+      themeWeights[2] += (targetWeights[2] - themeWeights[2]) * themeBlend;
+
       if (gl && program && textureUploaded) {
         gl.uniform1f(uTime, prefersReducedMotion ? 1.0 : t);
         gl.uniform2f(uRes, glCanvas.width, glCanvas.height);
@@ -579,6 +643,7 @@ export function SkyWaterCanvas() {
         gl.uniform2f(uPointer, curNormX, curNormY);
         gl.uniform1f(uPointerActive, prefersReducedMotion ? 0.0 : pointerActive);
         gl.uniform3fv(uRipples, glRipples);
+        gl.uniform3f(uThemeWeights, themeWeights[0], themeWeights[1], themeWeights[2]);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
 
@@ -601,6 +666,11 @@ export function SkyWaterCanvas() {
     };
 
     resize();
+    requestPaintRef.current = () => {
+      if (prefersReducedMotion) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
@@ -608,6 +678,7 @@ export function SkyWaterCanvas() {
     rafId = requestAnimationFrame(renderFrame);
 
     return () => {
+      requestPaintRef.current = null;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);

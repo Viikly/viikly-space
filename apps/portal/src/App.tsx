@@ -2,18 +2,11 @@ import { motion } from 'framer-motion';
 import { Compass, Sparkles, Waves } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PortalPublicPayload } from '@viikly/shared';
+import { DualClockCapsule, SkyThemeSwitcher } from './components/AtmosphereControls';
 import { ComplianceFooter } from './components/ComplianceFooter';
 import { PortalCard } from './components/PortalCard';
-import { SkyWaterCanvas } from './components/SkyWaterCanvas';
+import { SkyWaterCanvas, type SkyTheme } from './components/SkyWaterCanvas';
 import { DEFAULT_PORTAL_PAYLOAD } from './defaults';
-
-function formatClock(): string {
-  return new Date().toLocaleTimeString('zh-CN', {
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 const REVEAL_SPRING = {
   type: 'spring' as const,
@@ -21,9 +14,34 @@ const REVEAL_SPRING = {
   damping: 26,
 };
 
+const SIDE_RAIL_LABEL: Record<SkyTheme, string> = {
+  morning: 'MORNING HORIZON · UTC+8',
+  clear: 'SUMMER SKY · UTC+8',
+  sunset: 'GOLDEN SUNSET · UTC+8',
+};
+
+function readInitialTheme(): SkyTheme {
+  try {
+    const saved = window.sessionStorage.getItem('viikly_sky_theme');
+    if (saved === 'morning' || saved === 'clear' || saved === 'sunset') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'clear';
+}
+
 export default function App() {
   const [data, setData] = useState<PortalPublicPayload>(DEFAULT_PORTAL_PAYLOAD);
-  const [clock, setClock] = useState<string>(formatClock);
+  const [skyTheme, setSkyTheme] = useState<SkyTheme>(readInitialTheme);
+
+  const handleThemeChange = (theme: SkyTheme) => {
+    setSkyTheme(theme);
+    try {
+      window.sessionStorage.setItem('viikly_sky_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -36,10 +54,8 @@ export default function App() {
       })
       .catch(() => undefined);
 
-    const timer = window.setInterval(() => setClock(formatClock()), 30_000);
     return () => {
       active = false;
-      window.clearInterval(timer);
     };
   }, []);
 
@@ -51,7 +67,7 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between overflow-x-hidden">
-      <SkyWaterCanvas />
+      <SkyWaterCanvas skyTheme={skyTheme} />
 
       {/* Opening Clear-Sky Curtain Sweep */}
       <motion.div
@@ -72,17 +88,17 @@ export default function App() {
           CLEAR HORIZON // VIIKLY
         </div>
         <div className="font-mono-tech writing-vertical absolute top-1/2 right-4 -translate-y-1/2 text-[10px] tracking-[0.28em] text-sky-950/50 uppercase">
-          SUMMER SKY · UTC+8 {clock}
+          {SIDE_RAIL_LABEL[skyTheme]}
         </div>
       </div>
 
-      {/* Top Subtle Telemetry Header */}
-      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 pt-6 text-xs text-sky-950/80 sm:px-8 sm:pt-8 xl:px-14">
+      {/* Top Subtle Telemetry & Atmosphere Controls Header */}
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2.5 px-5 pt-6 text-xs text-sky-950/80 sm:px-8 sm:pt-8 xl:px-14">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={REVEAL_SPRING}
-          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/70 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
+          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/75 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
         >
           <Compass className="h-3.5 w-3.5 text-sky-600" />
           <span className="tracking-wider">{data.portal.coordLabel || 'VIIKLY.COM'}</span>
@@ -92,13 +108,10 @@ export default function App() {
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...REVEAL_SPRING, delay: 0.06 }}
-          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/70 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
+          className="flex flex-wrap items-center gap-2"
         >
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-500" />
-          </span>
-          <span>CLEAR SKY · {clock}</span>
+          <SkyThemeSwitcher value={skyTheme} onChange={handleThemeChange} />
+          <DualClockCapsule skyTheme={skyTheme} />
         </motion.div>
       </header>
 
