@@ -2,12 +2,12 @@ import { DEFAULT_YUI_DIALOGUES, type MePublicPayload } from '@viikly/shared';
 
 export const DEFAULT_ME_PAYLOAD: MePublicPayload = {
   compliance: {
-    siteName: 'Viikly 的个人数字空间',
-    icpNumber: '京ICP备XXXXXXXX号-1',
+    siteName: 'Viikly的学习笔记',
+    icpNumber: '闽ICP备2026046989号-1',
     icpUrl: 'https://beian.miit.gov.cn/',
-    psbNumber: '京公网安备XXXXXXXXXXXXXX号',
-    psbCode: '11010502000000',
-    showPsb: true,
+    psbNumber: '',
+    psbCode: '',
+    showPsb: false,
     copyrightOwner: 'Viikly',
     siteLaunchDate: '2026-11-24',
   },

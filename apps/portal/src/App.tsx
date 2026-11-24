@@ -9,6 +9,7 @@ import type {
 } from '@viikly/shared';
 import { DualClockCapsule, SkyThemeSwitcher } from './components/AtmosphereControls';
 import { ComplianceFooter } from './components/ComplianceFooter';
+import { NotFoundPage } from './components/NotFoundPage';
 import { PortalCard } from './components/PortalCard';
 import { SkyWaterCanvas, type SkyTheme } from './components/SkyWaterCanvas';
 import { SoundscapeCapsule } from './components/SoundscapeCapsule';
@@ -38,6 +39,15 @@ function readInitialTheme(): SkyTheme {
 }
 
 export default function App() {
+  const pathname =
+    typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/';
+  if (pathname !== '/') {
+    return <NotFoundPage />;
+  }
+  return <PortalHome />;
+}
+
+function PortalHome() {
   const [data, setData] = useState<PortalPublicPayload>(DEFAULT_PORTAL_PAYLOAD);
   const [probesBySlug, setProbesBySlug] = useState<Record<string, SubdomainProbeItem>>({});
   const [skyTheme, setSkyTheme] = useState<SkyTheme>(readInitialTheme);

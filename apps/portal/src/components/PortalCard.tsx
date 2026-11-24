@@ -131,10 +131,14 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
         </div>
       </a>
 
-      {/* Desktop Frosted Glass Live-Probe Hover Preview Popover (floats leftward cleanly, zero CLS) */}
+      {/* Desktop Frosted Glass Live-Probe Hover Preview Popover (floats vertically within right column so left headline stays 100% clear) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none invisible absolute top-1/2 right-[calc(100%+16px)] z-30 hidden w-80 -translate-y-1/2 translate-x-2 rounded-2xl border border-white/95 bg-white/90 p-4 opacity-0 shadow-[0_24px_48px_-18px_rgba(14,116,184,0.34)] backdrop-blur-xl transition-all duration-200 group-focus-within:visible group-focus-within:translate-x-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 lg:block"
+        className={`pointer-events-none invisible absolute right-0 left-0 z-30 hidden rounded-2xl border border-white/95 bg-white/92 p-4 opacity-0 shadow-[0_24px_48px_-18px_rgba(14,116,184,0.34)] backdrop-blur-xl transition-all duration-200 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 lg:block ${
+          index === 0
+            ? 'bottom-[calc(100%+12px)] translate-y-2'
+            : 'top-[calc(100%+12px)] -translate-y-2'
+        }`}
       >
         <div className="flex items-center justify-between gap-2 border-b border-sky-100 pb-2.5">
           <span className="font-mono-tech truncate text-[11px] font-semibold text-sky-700">

@@ -301,17 +301,21 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
             }}
             className="group/yui relative flex h-full w-fit cursor-pointer items-end justify-center select-none focus:outline-none md:ml-auto md:justify-end"
           >
-            {/* Galgame Speech Bubble inside hero bounds (zero nav overlap) */}
+            {/* Galgame Speech Bubble anchored in lower corner so Yui's face & hands stay 100% unobstructed */}
             <AnimatePresence mode="wait">
               {bubbleVisible ? (
                 <motion.div
                   key={`dialogue-${dialogueIdx}`}
                   initial={{ opacity: 0, y: 8, scale: 0.94 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
                   transition={SPRING_SNAPPY}
-                  className="pointer-events-none absolute top-4 left-1/2 z-30 w-60 -translate-x-1/2 rounded-2xl border border-sky-200/95 bg-white/95 px-3.5 py-2.5 text-left shadow-[0_14px_30px_-14px_rgba(14,165,233,0.42)] backdrop-blur-md sm:w-64 md:top-5 md:right-4 md:left-auto md:translate-x-0"
+                  className="pointer-events-none absolute right-2 bottom-4 left-2 z-30 mx-auto w-[92%] max-w-[265px] rounded-2xl border border-sky-200/95 bg-white/95 px-3.5 py-2.5 text-left shadow-[0_14px_30px_-14px_rgba(14,165,233,0.42)] backdrop-blur-md md:right-5 md:bottom-5 md:left-auto md:mx-0 md:w-64"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-t border-l border-sky-200/95 bg-white md:right-14 md:left-auto md:translate-x-0"
+                  />
                   <div className="font-mono-tech flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-sky-600">
                     <span className="inline-flex items-center gap-1">
                       <Music className="h-3 w-3" />
@@ -324,10 +328,6 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
                   <p className="mt-1 text-xs font-medium leading-relaxed text-slate-800">
                     「{dialogues[dialogueIdx]}」
                   </p>
-                  <span
-                    aria-hidden="true"
-                    className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-r border-b border-sky-200/95 bg-white md:right-14 md:left-auto md:translate-x-0"
-                  />
                 </motion.div>
               ) : null}
             </AnimatePresence>

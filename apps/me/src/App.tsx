@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react';
+import { NotFoundPage } from './components/anime/NotFoundPage';
 import { HomePage } from './pages/HomePage';
 
 const ADMIN_PATH = (import.meta.env.VITE_ADMIN_PATH || '/manage-portal').replace(/\/+$/, '') || '/manage-portal';
@@ -24,6 +25,10 @@ export default function App() {
         <LazyManagePortal />
       </Suspense>
     );
+  }
+
+  if (currentPath !== '/') {
+    return <NotFoundPage />;
   }
 
   return <HomePage />;
