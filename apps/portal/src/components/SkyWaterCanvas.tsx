@@ -140,13 +140,7 @@ interface Mote {
   kind: 'orb' | 'diamond' | 'petal';
 }
 
-interface TrailNode {
-  x: number;
-  y: number;
-  born: number;
-}
-
-interface SprayDrop {
+interface SplashBead {
   x: number;
   y: number;
   vx: number;
@@ -154,7 +148,7 @@ interface SprayDrop {
   size: number;
   born: number;
   lifeMs: number;
-  tone: 'sky' | 'white' | 'spark';
+  tone: 'bead-sky' | 'bead-white' | 'star';
 }
 
 export function SkyWaterCanvas() {
@@ -187,6 +181,10 @@ export function SkyWaterCanvas() {
     let uPointer: WebGLUniformLocation | null = null;
     let uPointerActive: WebGLUniformLocation | null = null;
     let uRipples: WebGLUniformLocation | null = null;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let imgW = 1920;
     let imgH = 1080;
@@ -248,6 +246,9 @@ export function SkyWaterCanvas() {
               gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
               textureUploaded = true;
               setTexReady(true);
+              if (prefersReducedMotion) {
+                rafId = requestAnimationFrame(renderFrame);
+              }
             };
             img.src = '/images/sky-mirror-bg.webp';
           } else {
@@ -265,8 +266,7 @@ export function SkyWaterCanvas() {
 
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
-    const trailNodes: TrailNode[] = [];
-    const sprayDrops: SprayDrop[] = [];
+    const splashBeads: SplashBead[] = [];
 
     let width = 0;
     let height = 0;
@@ -274,6 +274,7 @@ export function SkyWaterCanvas() {
     let fgDpr = 1;
     let rafId = 0;
     const startTs = performance.now();
+    let prevNow = startTs;
 
     let targetNormX = 0.5;
     let targetNormY = 0.5;
@@ -298,6 +299,13 @@ export function SkyWaterCanvas() {
       kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
     }));
 
+    const pickTone = (): SplashBead['tone'] => {
+      const r = Math.random();
+      if (r < 0.5) return 'bead-sky';
+      if (r < 0.84) return 'bead-white';
+      return 'star';
+    };
+
     const spawnClickSplash = (px: number, py: number) => {
       const now = performance.now();
       const elapsed = (now - startTs) / 1000;
@@ -310,22 +318,23 @@ export function SkyWaterCanvas() {
       glRipples[base + 2] = Math.max(0.01, elapsed);
       glRippleIdx = (glRippleIdx + 1) % 6;
 
-      // 7 localized delicate blue-white water splash droplets
-      for (let i = 0; i < 7; i++) {
-        const angle = (Math.PI * 2 * i) / 7 + (Math.random() - 0.5) * 0.4;
-        const speed = 0.75 + Math.random() * 1.15;
-        sprayDrops.push({
-          x: px,
-          y: py,
+      // 14 crisp crystal sky-blue & pure-white water-splash droplets on click
+      const count = 14;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.36;
+        const speed = 1.3 + Math.random() * 2.1;
+        splashBeads.push({
+          x: px + (Math.random() - 0.5) * 4,
+          y: py + (Math.random() - 0.5) * 4,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.75,
-          size: 1.9 + Math.random() * 2.1,
+          vy: Math.sin(angle) * speed - (0.85 + Math.random() * 1.15),
+          size: 1.5 + Math.random() * 2.3,
           born: now,
-          lifeMs: 560 + Math.random() * 200,
-          tone: i % 3 === 0 ? 'spark' : i % 2 === 0 ? 'sky' : 'white',
+          lifeMs: 380 + Math.random() * 240,
+          tone: i % 4 === 0 ? 'star' : i % 2 === 0 ? 'bead-sky' : 'bead-white',
         });
       }
-      if (sprayDrops.length > 90) sprayDrops.splice(0, sprayDrops.length - 90);
+      if (splashBeads.length > 140) splashBeads.splice(0, splashBeads.length - 140);
     };
 
     const resize = () => {
@@ -363,27 +372,28 @@ export function SkyWaterCanvas() {
       const dy = e.clientY - lastPxY;
       const dist = Math.hypot(dx, dy);
 
-      if (dist >= 4 && now - lastSampleTs >= 14) {
-        trailNodes.push({ x: e.clientX, y: e.clientY, born: now });
-        if (trailNodes.length > 15) trailNodes.shift();
-
-        // Spawn 1-2 sparkling sky-blue & white water-spray droplets along movement
-        const count = dist > 22 ? 2 : 1;
-        for (let i = 0; i < count; i++) {
-          const jitterAngle = Math.atan2(-dy, -dx) + (Math.random() - 0.5) * 1.4;
-          const speed = 0.4 + Math.random() * 1.05;
-          sprayDrops.push({
-            x: e.clientX + (Math.random() - 0.5) * 6,
-            y: e.clientY + (Math.random() - 0.5) * 6,
-            vx: Math.cos(jitterAngle) * speed + dx * 0.025,
-            vy: Math.sin(jitterAngle) * speed - 0.45,
-            size: 1.5 + Math.random() * 2.2,
-            born: now,
-            lifeMs: 460 + Math.random() * 280,
-            tone: Math.random() < 0.52 ? 'sky' : Math.random() < 0.8 ? 'white' : 'spark',
-          });
+      if (dist >= 3 && now - lastSampleTs >= 12) {
+        if (!prefersReducedMotion) {
+          // 2-4 crisp water beads scattering outward with subtle parabolic gravity
+          const count = dist > 20 ? 4 : dist > 9 ? 3 : 2;
+          const moveAngle = Math.atan2(dy, dx);
+          for (let i = 0; i < count; i++) {
+            const outwardAngle = Math.random() * Math.PI * 2;
+            const blendAngle = i === 0 ? moveAngle + (Math.random() - 0.5) * 1.1 : outwardAngle;
+            const speed = 0.8 + Math.random() * (dist > 18 ? 2.1 : 1.45);
+            splashBeads.push({
+              x: e.clientX + (Math.random() - 0.5) * 8,
+              y: e.clientY + (Math.random() - 0.5) * 8,
+              vx: Math.cos(blendAngle) * speed + Math.max(-1.4, Math.min(1.4, dx * 0.04)),
+              vy: Math.sin(blendAngle) * speed - (0.65 + Math.random() * 0.95),
+              size: 1.3 + Math.random() * 2.4,
+              born: now,
+              lifeMs: 340 + Math.random() * 260,
+              tone: pickTone(),
+            });
+          }
+          if (splashBeads.length > 140) splashBeads.splice(0, splashBeads.length - 140);
         }
-        if (sprayDrops.length > 90) sprayDrops.splice(0, sprayDrops.length - 90);
 
         lastPxX = e.clientX;
         lastPxY = e.clientY;
@@ -399,10 +409,12 @@ export function SkyWaterCanvas() {
       targetNormX = e.clientX / Math.max(width, 1);
       targetNormY = 1.0 - e.clientY / Math.max(height, 1);
       pointerActive = 1.0;
-      spawnClickSplash(e.clientX, e.clientY);
+      if (!prefersReducedMotion) {
+        spawnClickSplash(e.clientX, e.clientY);
+      }
     };
 
-    const drawForeground = (now: number, t: number) => {
+    const drawForeground = (now: number, t: number, dtFactor: number) => {
       if (!fgCtx) return;
       fgCtx.clearRect(0, 0, width, height);
 
@@ -431,8 +443,8 @@ export function SkyWaterCanvas() {
 
       // 2. Floating summer-breeze particles (gently pushed away by pointer)
       for (const m of motes) {
-        m.x += m.vx + Math.sin(t * 0.9 + m.phase) * 0.00018;
-        m.y += m.vy;
+        m.x += (m.vx + Math.sin(t * 0.9 + m.phase) * 0.00018) * dtFactor;
+        m.y += m.vy * dtFactor;
         if (m.y < -0.05) m.y = 1.05;
         if (m.x > 1.05) m.x = -0.05;
 
@@ -485,125 +497,105 @@ export function SkyWaterCanvas() {
         fgCtx.restore();
       }
 
-      // 3. Smooth Quadratic-Bezier Midpoint Aqua Light Trail (ZERO sharp polyline angles)
-      for (let i = trailNodes.length - 1; i >= 0; i--) {
-        if (now - trailNodes[i].born > 320) trailNodes.splice(i, 1);
-      }
-      if (trailNodes.length >= 3) {
-        fgCtx.save();
-        fgCtx.lineCap = 'round';
-        fgCtx.lineJoin = 'round';
-
-        for (let i = 1; i < trailNodes.length - 1; i++) {
-          const p0 = trailNodes[i - 1];
-          const p1 = trailNodes[i];
-          const p2 = trailNodes[i + 1];
-          const mx1 = (p0.x + p1.x) * 0.5;
-          const my1 = (p0.y + p1.y) * 0.5;
-          const mx2 = (p1.x + p2.x) * 0.5;
-          const my2 = (p1.y + p2.y) * 0.5;
-
-          const life = Math.max(0, 1 - (now - p1.born) / 320);
-          const taper = (i / trailNodes.length) * life;
-          if (taper <= 0.02) continue;
-
-          // Soft sky-blue outer mist glow
-          fgCtx.strokeStyle = `rgba(56, 189, 248, ${0.26 * taper})`;
-          fgCtx.lineWidth = 10 * taper + 1.5;
-          fgCtx.beginPath();
-          fgCtx.moveTo(mx1, my1);
-          fgCtx.quadraticCurveTo(p1.x, p1.y, mx2, my2);
-          fgCtx.stroke();
-
-          // Crisp pure-white inner water-light core
-          fgCtx.strokeStyle = `rgba(255, 255, 255, ${0.65 * taper})`;
-          fgCtx.lineWidth = 3.2 * taper + 0.5;
-          fgCtx.beginPath();
-          fgCtx.moveTo(mx1, my1);
-          fgCtx.quadraticCurveTo(p1.x, p1.y, mx2, my2);
-          fgCtx.stroke();
-        }
-        fgCtx.restore();
-      }
-
-      // 4. Cerulean Blue & White Water-Spray Droplets (pointer move & click splash)
-      for (let i = sprayDrops.length - 1; i >= 0; i--) {
-        const d = sprayDrops[i];
+      // 3. Crisp Crystal Water-Splash Beads & Stars (ZERO blurry fog ribbon)
+      const dragX = Math.pow(0.94, dtFactor);
+      const dragY = Math.pow(0.96, dtFactor);
+      for (let i = splashBeads.length - 1; i >= 0; i--) {
+        const d = splashBeads[i];
         const ageMs = now - d.born;
         if (ageMs >= d.lifeMs) {
-          sprayDrops.splice(i, 1);
+          splashBeads.splice(i, 1);
           continue;
         }
         const progress = ageMs / d.lifeMs;
-        const fade = Math.pow(1 - progress, 1.45);
-        d.x += d.vx;
-        d.y += d.vy;
-        d.vx *= 0.95;
-        d.vy = d.vy * 0.95 + 0.035; // gentle gravity arc for water spray
+        const fade = Math.pow(1 - progress, 1.35);
+        d.x += d.vx * dtFactor;
+        d.y += d.vy * dtFactor;
+        d.vx *= dragX;
+        d.vy = d.vy * dragY + 0.13 * dtFactor;
 
         fgCtx.save();
-        fgCtx.globalAlpha = fade * 0.9;
-        if (d.tone === 'spark') {
+        fgCtx.globalAlpha = fade * 0.95;
+
+        if (d.tone === 'star') {
           fgCtx.translate(d.x, d.y);
-          fgCtx.rotate(progress * 2.2);
+          fgCtx.rotate(progress * 1.8);
+          const arm = d.size * (1.25 - progress * 0.3);
           fgCtx.fillStyle = '#FFFFFF';
-          fgCtx.shadowColor = 'rgba(14, 165, 233, 0.75)';
-          fgCtx.shadowBlur = 5;
+          fgCtx.shadowColor = 'rgba(14, 165, 233, 0.8)';
+          fgCtx.shadowBlur = 4;
           fgCtx.beginPath();
-          fgCtx.moveTo(0, -d.size * 1.4);
-          fgCtx.lineTo(d.size * 0.75, 0);
-          fgCtx.lineTo(0, d.size * 1.4);
-          fgCtx.lineTo(-d.size * 0.75, 0);
+          fgCtx.moveTo(0, -arm * 1.45);
+          fgCtx.lineTo(arm * 0.42, -arm * 0.42);
+          fgCtx.lineTo(arm * 1.45, 0);
+          fgCtx.lineTo(arm * 0.42, arm * 0.42);
+          fgCtx.lineTo(0, arm * 1.45);
+          fgCtx.lineTo(-arm * 0.42, arm * 0.42);
+          fgCtx.lineTo(-arm * 1.45, 0);
+          fgCtx.lineTo(-arm * 0.42, -arm * 0.42);
           fgCtx.closePath();
           fgCtx.fill();
-        } else {
-          const r = d.size * (0.9 + progress * 0.45);
-          const grad = fgCtx.createRadialGradient(d.x, d.y, 0, d.x, d.y, r * 2.1);
-          if (d.tone === 'sky') {
-            grad.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
-            grad.addColorStop(0.45, 'rgba(56, 189, 248, 0.75)');
-            grad.addColorStop(1, 'rgba(14, 165, 233, 0)');
-          } else {
-            grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-            grad.addColorStop(0.55, 'rgba(186, 230, 253, 0.55)');
-            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          }
-          fgCtx.fillStyle = grad;
+        } else if (d.tone === 'bead-sky') {
+          const r = d.size * (1.0 - progress * 0.25);
+          fgCtx.fillStyle = '#38BDF8';
+          fgCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          fgCtx.lineWidth = 0.8;
           fgCtx.beginPath();
-          fgCtx.arc(d.x, d.y, r * 2.1, 0, Math.PI * 2);
+          fgCtx.arc(d.x, d.y, r, 0, Math.PI * 2);
           fgCtx.fill();
+          fgCtx.stroke();
+
+          // Tiny crisp white specular highlight dot
+          fgCtx.fillStyle = '#FFFFFF';
+          fgCtx.beginPath();
+          fgCtx.arc(d.x - r * 0.3, d.y - r * 0.3, Math.max(0.55, r * 0.28), 0, Math.PI * 2);
+          fgCtx.fill();
+        } else {
+          const r = d.size * (0.95 - progress * 0.25);
+          fgCtx.fillStyle = '#FFFFFF';
+          fgCtx.strokeStyle = 'rgba(14, 165, 233, 0.45)';
+          fgCtx.lineWidth = 0.9;
+          fgCtx.beginPath();
+          fgCtx.arc(d.x, d.y, r, 0, Math.PI * 2);
+          fgCtx.fill();
+          fgCtx.stroke();
         }
         fgCtx.restore();
       }
     };
 
     const renderFrame = (now: number) => {
+      const dtFactor = Math.min(Math.max((now - prevNow) / 16.667, 0.2), 2.5);
+      prevNow = now;
       const t = (now - startTs) / 1000;
       curNormX += (targetNormX - curNormX) * 0.11;
       curNormY += (targetNormY - curNormY) * 0.11;
-      pointerActive *= 0.985;
+      pointerActive *= Math.pow(0.985, dtFactor);
 
       if (gl && program && textureUploaded) {
-        gl.uniform1f(uTime, t);
+        gl.uniform1f(uTime, prefersReducedMotion ? 1.0 : t);
         gl.uniform2f(uRes, glCanvas.width, glCanvas.height);
         gl.uniform2f(uImgSize, imgW, imgH);
         gl.uniform2f(uPointer, curNormX, curNormY);
-        gl.uniform1f(uPointerActive, pointerActive);
+        gl.uniform1f(uPointerActive, prefersReducedMotion ? 0.0 : pointerActive);
         gl.uniform3fv(uRipples, glRipples);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
 
-      drawForeground(now, t);
+      if (!prefersReducedMotion) {
+        drawForeground(now, t, dtFactor);
+      }
 
-      if (!document.hidden) {
+      if (!prefersReducedMotion && !document.hidden) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
 
     const onVisibility = () => {
-      if (document.hidden) {
+      if (document.hidden || prefersReducedMotion) {
         cancelAnimationFrame(rafId);
       } else {
+        prevNow = performance.now();
         rafId = requestAnimationFrame(renderFrame);
       }
     };
