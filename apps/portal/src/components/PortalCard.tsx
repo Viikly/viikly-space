@@ -1,5 +1,6 @@
-import { motion } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import { Activity, ArrowUpRight, Clock } from 'lucide-react';
+import { useRef, type PointerEvent } from 'react';
 import type { ProbeState, ProjectItem, SubdomainProbeItem } from '@viikly/shared';
 
 interface PortalCardProps {
@@ -8,34 +9,107 @@ interface PortalCardProps {
   probe?: SubdomainProbeItem;
 }
 
-const STATIC_BADGE: Record<ProjectItem['status'], { label: string; dotClass: string }> = {
-  LIVE: { label: 'ONLINE', dotClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]' },
-  DEV: { label: 'BUILDING', dotClass: 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.55)]' },
-  ARCHIVED: { label: 'ARCHIVE', dotClass: 'bg-slate-400' },
-};
+interface ProbePresentation {
+  label: string;
+  popoverPill: string;
+  dotClass: string;
+  pillClass: string;
+  footerHint: string;
+}
 
-const PROBE_BADGE: Record<ProbeState, { label: string; dotClass: string; pillClass: string }> = {
-  ONLINE: {
-    label: 'ONLINE',
-    dotClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]',
-    pillClass: 'border-emerald-200 bg-emerald-50/90 text-emerald-700',
-  },
-  DEGRADED: {
-    label: 'DEGRADED',
-    dotClass: 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.55)]',
-    pillClass: 'border-amber-200 bg-amber-50/90 text-amber-700',
-  },
-  DEV: {
-    label: 'BUILDING',
-    dotClass: 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.55)]',
-    pillClass: 'border-amber-200 bg-amber-50/90 text-amber-700',
-  },
-  OFFLINE: {
-    label: 'OFFLINE',
-    dotClass: 'bg-rose-400',
-    pillClass: 'border-rose-200 bg-rose-50/90 text-rose-700',
-  },
-};
+const TILT_SPRING = { stiffness: 240, damping: 24, mass: 0.7 };
+
+function resolveProbePresentation(
+  project: ProjectItem,
+  probe: SubdomainProbeItem | undefined,
+  isLocalPreview: boolean
+): ProbePresentation {
+  const state: ProbeState | 'STATIC' = probe ? probe.state : 'STATIC';
+
+  if (project.status === 'ARCHIVED') {
+    return {
+      label: 'ARCHIVE',
+      popoverPill: 'ARCHIVE',
+      dotClass: 'bg-slate-400',
+      pillClass: 'border-slate-200 bg-slate-50/95 text-slate-600',
+      footerHint: project.category,
+    };
+  }
+
+  if (state === 'ONLINE') {
+    const label = probe?.latencyMs !== null && probe?.latencyMs !== undefined
+      ? `ONLINE · ${probe.latencyMs}ms`
+      : 'ONLINE';
+    return {
+      label,
+      popoverPill: label,
+      dotClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]',
+      pillClass: 'border-emerald-200 bg-emerald-50/90 text-emerald-700',
+      footerHint: probe?.statusCode ? `HTTP ${probe.statusCode}` : project.category,
+    };
+  }
+
+  if (state === 'DEGRADED') {
+    const label = probe?.latencyMs !== null && probe?.latencyMs !== undefined
+      ? `SLOW · ${probe.latencyMs}ms`
+      : 'DEGRADED';
+    return {
+      label,
+      popoverPill: label,
+      dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.55)]',
+      pillClass: 'border-amber-200 bg-amber-50/90 text-amber-700',
+      footerHint: probe?.statusCode ? `HTTP ${probe.statusCode}` : '响应较慢',
+    };
+  }
+
+  if (state === 'DEV' || project.status === 'DEV') {
+    const reachableLatency =
+      probe?.latencyMs !== null && probe?.latencyMs !== undefined ? ` · ${probe.latencyMs}ms` : '';
+    return {
+      label: isLocalPreview ? `IN DEV${reachableLatency}` : `BUILDING${reachableLatency}`,
+      popoverPill: isLocalPreview ? 'IN DEV · 构建中' : `BUILDING${reachableLatency}`,
+      dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.55)]',
+      pillClass: 'border-amber-200 bg-amber-50/90 text-amber-700',
+      footerHint: isLocalPreview ? '开发中 · 敬请期待' : project.category,
+    };
+  }
+
+  if (state === 'OFFLINE') {
+    if (isLocalPreview) {
+      return {
+        label: 'LOCAL PREVIEW',
+        popoverPill: 'LOCAL · READY',
+        dotClass: 'bg-sky-500 animate-pulse shadow-[0_0_8px_rgba(14,165,233,0.6)]',
+        pillClass: 'border-sky-200 bg-sky-50/95 text-sky-700',
+        footerHint: '本地预览 · 线上自动探测延迟',
+      };
+    }
+    return {
+      label: 'STANDBY',
+      popoverPill: 'STANDBY',
+      dotClass: 'bg-sky-300',
+      pillClass: 'border-slate-200 bg-slate-50/95 text-slate-600',
+      footerHint: '待唤醒 / 探测超时',
+    };
+  }
+
+  // Initial static state prior to async /api/public/probe completion
+  return isLocalPreview
+    ? {
+        label: 'LOCAL PREVIEW',
+        popoverPill: 'LOCAL · READY',
+        dotClass: 'bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.55)]',
+        pillClass: 'border-sky-200 bg-sky-50/95 text-sky-700',
+        footerHint: '本地预览 · 线上自动探测延迟',
+      }
+    : {
+        label: 'ONLINE',
+        popoverPill: 'ONLINE',
+        dotClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]',
+        pillClass: 'border-emerald-200 bg-emerald-50/90 text-emerald-700',
+        footerHint: project.category,
+      };
+}
 
 function formatCheckedTime(iso: string | undefined): string {
   if (!iso) return '本地预设';
@@ -52,9 +126,38 @@ function formatCheckedTime(iso: string | undefined): string {
 }
 
 export function PortalCard({ project, index, probe }: PortalCardProps) {
-  const badge = probe ? PROBE_BADGE[probe.state] : STATIC_BADGE[project.status];
-  const metaRight =
-    probe && probe.latencyMs !== null ? `${badge.label} · ${probe.latencyMs}ms` : badge.label;
+  const cardRef = useRef<HTMLAnchorElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const rawRotateX = useMotionValue(0);
+  const rawRotateY = useMotionValue(0);
+  const rotateX = useSpring(rawRotateX, TILT_SPRING);
+  const rotateY = useSpring(rawRotateY, TILT_SPRING);
+
+  const isLocalPreview =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+  const statusMeta = resolveProbePresentation(project, probe, isLocalPreview);
+
+  const handlePointerMove = (e: PointerEvent<HTMLAnchorElement>) => {
+    if (prefersReducedMotion || e.pointerType === 'touch' || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    const relY = e.clientY - rect.top;
+    cardRef.current.style.setProperty('--spot-x', `${relX.toFixed(1)}px`);
+    cardRef.current.style.setProperty('--spot-y', `${relY.toFixed(1)}px`);
+
+    const nx = relX / Math.max(rect.width, 1) - 0.5;
+    const ny = relY / Math.max(rect.height, 1) - 0.5;
+    rawRotateY.set(nx * 5.6);
+    rawRotateX.set(-ny * 4.4);
+  };
+
+  const handlePointerLeave = () => {
+    rawRotateX.set(0);
+    rawRotateY.set(0);
+  };
 
   return (
     <motion.div
@@ -66,23 +169,37 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
         damping: 25,
         delay: 0.25 + index * 0.09,
       }}
-      whileHover={{ x: 6 }}
-      whileTap={{ scale: 0.99 }}
+      whileHover={prefersReducedMotion ? undefined : { x: 5 }}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.992 }}
       className="group relative"
     >
-      <a
+      <motion.a
+        ref={cardRef}
         href={project.subdomainUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="portal-bookmark relative block overflow-hidden rounded-2xl px-5 py-4.5 sm:px-6 sm:py-5"
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        style={
+          prefersReducedMotion
+            ? undefined
+            : { transformPerspective: 900, rotateX, rotateY }
+        }
+        className="portal-bookmark relative block overflow-hidden rounded-2xl px-5 py-4.5 will-change-transform sm:px-6 sm:py-5"
       >
+        {/* Cursor-following frosted glass refraction highlight */}
+        <span
+          aria-hidden="true"
+          className="portal-card-spotlight pointer-events-none absolute inset-0 z-[1] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        />
+
         {/* Specular diagonal sweep */}
-        <span aria-hidden="true" className="portal-bookmark-sheen" />
+        <span aria-hidden="true" className="portal-bookmark-sheen z-[2]" />
 
         {/* Left vertical cerulean accent bar */}
         <span
           aria-hidden="true"
-          className="absolute top-3 bottom-3 left-0 w-1 rounded-r-full bg-sky-400/75 transition-all duration-300 group-hover:top-2 group-hover:bottom-2 group-hover:bg-sky-500"
+          className="absolute top-3 bottom-3 left-0 z-[3] w-1 rounded-r-full bg-sky-400/75 transition-all duration-300 group-hover:top-2 group-hover:bottom-2 group-hover:bg-sky-500"
         />
 
         <div className="relative z-10 flex items-center justify-between gap-4">
@@ -95,11 +212,11 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
               </span>
               <span aria-hidden="true" className="h-3 w-px shrink-0 bg-sky-900/15" />
               <span className="font-mono-tech inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-200/90 bg-white/85 px-2.5 py-0.5 text-[11px] font-medium text-sky-900">
-                <span className={`h-1.5 w-1.5 rounded-full ${badge.dotClass}`} />
+                <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
                 {project.subdomainLabel}
               </span>
               <span className="font-mono-tech hidden shrink-0 text-[10px] tracking-wider text-slate-500 sm:inline">
-                {metaRight}
+                {statusMeta.label}
               </span>
             </div>
 
@@ -129,7 +246,7 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
             <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </div>
         </div>
-      </a>
+      </motion.a>
 
       {/* Desktop Frosted Glass Live-Probe Hover Preview Popover (floats vertically within right column so left headline stays 100% clear) */}
       <div
@@ -145,12 +262,10 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
             {project.subdomainLabel}
           </span>
           <span
-            className={`font-mono-tech inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-              probe ? PROBE_BADGE[probe.state].pillClass : 'border-sky-200 bg-sky-50 text-sky-700'
-            }`}
+            className={`font-mono-tech inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusMeta.pillClass}`}
           >
             <Activity className="h-3 w-3" />
-            <span>{metaRight}</span>
+            <span>{statusMeta.popoverPill}</span>
           </span>
         </div>
 
@@ -169,14 +284,12 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
           ))}
         </div>
 
-        <div className="font-mono-tech mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[10px] text-slate-400">
-          <span className="inline-flex items-center gap-1">
+        <div className="font-mono-tech mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400">
+          <span className="inline-flex shrink-0 items-center gap-1">
             <Clock className="h-3 w-3 text-sky-500" />
             <span>探测: {formatCheckedTime(probe?.checkedAt)}</span>
           </span>
-          <span>
-            {probe?.statusCode ? `HTTP ${probe.statusCode}` : project.category}
-          </span>
+          <span className="truncate">{statusMeta.footerHint}</span>
         </div>
       </div>
     </motion.div>
