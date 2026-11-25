@@ -254,7 +254,7 @@ function PortalHome() {
               className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-[11px] tracking-wider text-sky-900/80 shadow-xs backdrop-blur-md"
             >
               <Waves className="h-3.5 w-3.5 text-sky-600" />
-              <span>轻拂晴空唤起夏风星尘 · 掠过湖面漾起绵密浪花</span>
+              <span>轻拂晴空点亮微光星芒 · 掠过湖面漾起清透波光</span>
             </motion.div>
           </div>
 

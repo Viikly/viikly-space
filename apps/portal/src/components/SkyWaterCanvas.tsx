@@ -21,7 +21,7 @@ const VERTEX_SHADER = `
 
 // Crisp full-frame 1920x1080 sky-mirror shader:
 // upper sky/clouds stay 100% razor-sharp with GPU micro-sharpening (zero water distortion above horizon),
-// lower lake flows smoothly with perspective-foreshortened elliptical ripples and continuous wake trails.
+// lower lake renders perspective elliptical ripples, continuous segment wake, and shader-native horizontal glint foam.
 const FRAGMENT_SHADER = `
   precision mediump float;
   varying vec2 v_uv;
@@ -75,14 +75,15 @@ const FRAGMENT_SHADER = `
     float zoom = mix(1.035, 1.008, settle) + 0.004 * sin(u_time * 0.38);
 
     float horizonY = 0.395;
-    // Strictly confine optical water refraction & ripples to the mirrored lake below horizonY
-    float lakeMask = smoothstep(horizonY, horizonY - 0.018, uv.y);
+    // Strictly confine optical water refraction, wake, and glint foam below horizonY
+    float lakeMask = smoothstep(horizonY, horizonY - 0.016, uv.y);
     float lakeDepth = clamp((horizonY - uv.y) / horizonY, 0.0, 1.0);
-    float yPersp = mix(2.75, 1.85, lakeDepth);
+    float yPersp = mix(2.85, 1.85, lakeDepth);
 
     // 1. Lake-only perspective elliptical ripples & continuous capsule-segment wake
     vec2 refractOffset = vec2(0.0);
     float crestIntensity = 0.0;
+    float wakeFoamMask = 0.0;
 
     if (lakeMask > 0.001) {
       vec2 pDiff = vec2((uv.x - u_pointer.x) * aspect, (uv.y - u_pointer.y) * yPersp);
@@ -91,8 +92,9 @@ const FRAGMENT_SHADER = `
       vec2 pDir = pDist > 0.0001
         ? normalize(vec2(pDiff.x, pDiff.y / yPersp))
         : vec2(0.0);
-      refractOffset += pDir * pWave * 0.0038;
+      refractOffset += pDir * pWave * 0.0044;
       crestIntensity += abs(pWave) * 0.28;
+      wakeFoamMask += exp(-pDist * 18.0) * u_pointer_active * 0.32;
 
       for (int i = 0; i < 6; i++) {
         vec3 r = u_ripples[i];
@@ -101,19 +103,20 @@ const FRAGMENT_SHADER = `
           if (age >= 0.0 && age < 1.15) {
             vec2 rDiff = vec2((uv.x - r.x) * aspect, (uv.y - r.y) * yPersp);
             float d = length(rDiff);
-            float radius = age * 0.25;
+            float radius = age * 0.26;
             float band = exp(-pow((d - radius) * 20.0, 2.0));
-            float ring = sin((d - radius) * 56.0) * band * exp(-age * 2.1);
+            float ring = sin((d - radius) * 54.0) * band * exp(-age * 1.9);
             vec2 dir = d > 0.0001
               ? normalize(vec2(rDiff.x, rDiff.y / yPersp))
               : vec2(0.0);
-            refractOffset += dir * ring * 0.010 * lakeMask;
-            crestIntensity += abs(ring) * 0.68 * lakeMask;
+            refractOffset += dir * ring * 0.012 * lakeMask;
+            crestIntensity += abs(ring) * 0.72 * lakeMask;
+            wakeFoamMask += band * exp(-age * 2.2) * 0.85;
           }
         }
       }
 
-      // Continuous capsule-segment water wake across ordered u_wake[0..11] trajectory
+      // Continuous capsule-segment water wake across ordered u_wake[0..11]
       vec2 pPersp = vec2(uv.x * aspect, uv.y * yPersp);
       vec3 wA = u_wake[0];
       for (int i = 1; i < 12; i++) {
@@ -121,23 +124,25 @@ const FRAGMENT_SHADER = `
         if (wA.z > 0.0 && wB.z > 0.0) {
           float dtNode = abs(wB.z - wA.z);
           float distNode = distance(wA.xy, wB.xy);
-          if (dtNode < 0.24 && distNode < 0.18) {
+          if (dtNode < 0.26 && distNode < 0.20) {
             vec2 a = vec2(wA.x * aspect, wA.y * yPersp);
             vec2 b = vec2(wB.x * aspect, wB.y * yPersp);
             vec2 ab = b - a;
             float tSeg = clamp(dot(pPersp - a, ab) / max(dot(ab, ab), 0.00001), 0.0, 1.0);
             vec2 closest = mix(a, b, tSeg);
             float segAge = u_time - mix(wA.z, wB.z, tSeg);
-            if (segAge >= 0.0 && segAge < 0.95) {
+            if (segAge >= 0.0 && segAge < 1.05) {
               float sd = length(pPersp - closest);
-              float wr = 0.006 + segAge * 0.135;
-              float wBand = exp(-pow((sd - wr) * 26.0, 2.0));
-              float wRing = sin((sd - wr) * 62.0) * wBand * exp(-segAge * 2.5);
+              float wr = 0.008 + segAge * 0.145;
+              float wBand = exp(-pow((sd - wr) * 20.0, 2.0));
+              float wRing = sin((sd - wr) * 54.0) * wBand * exp(-segAge * 2.1);
+              float wCore = exp(-pow(sd * 24.0, 2.0)) * exp(-segAge * 2.6);
               vec2 wDir = sd > 0.0001
                 ? normalize(vec2(pPersp.x - closest.x, (pPersp.y - closest.y) / yPersp))
                 : vec2(0.0);
-              refractOffset += wDir * wRing * 0.0062 * lakeMask;
-              crestIntensity += abs(wRing) * 0.58 * lakeMask;
+              refractOffset += wDir * wRing * 0.0082 * lakeMask;
+              crestIntensity += abs(wRing) * 0.62 * lakeMask;
+              wakeFoamMask += (wBand * exp(-segAge * 2.1) * 0.72 + wCore * 0.62);
             }
           }
         }
@@ -218,8 +223,17 @@ const FRAGMENT_SHADER = `
       color = mix(color, clamp(sunsetTint, 0.0, 1.0), wSunset * 0.88);
     }
 
-    float crest = clamp(crestIntensity, 0.0, 1.0);
-    color = mix(color, clamp(color + vec3(0.16, 0.24, 0.30), 0.0, 1.0), crest * 0.34);
+    // 4. Shader-Native Horizontal Broken Anime Glint Foam along Lake Ripples & Wake Spine (pure luminous white across all themes)
+    if (lakeMask > 0.001 && (wakeFoamMask > 0.005 || crestIntensity > 0.005)) {
+      float wf1 = vnoise(vec2(uv.x * 26.0 + u_time * 0.65, lakeDepth * 140.0 - u_time * 0.8));
+      float wf2 = vnoise(vec2(uv.x * 54.0 - u_time * 0.45, lakeDepth * 225.0 + u_time * 0.55));
+      float horizFoam = smoothstep(0.28, 0.72, wf1 * 0.62 + wf2 * 0.38);
+      float crispGlint = smoothstep(0.54, 0.82, wf1 * wf2 * 1.95);
+      float foamLuma = clamp(wakeFoamMask, 0.0, 1.25) * (0.24 + 0.58 * horizFoam + 0.55 * crispGlint);
+      float waveHighlight = clamp(crestIntensity, 0.0, 1.0) * (0.24 + 0.32 * horizFoam);
+      float lakeGlow = clamp((foamLuma * 0.72 + waveHighlight * 0.42) * lakeMask, 0.0, 0.84);
+      color = mix(color, vec3(0.96, 0.995, 1.0), lakeGlow);
+    }
 
     gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
   }
@@ -236,39 +250,7 @@ interface Mote {
   kind: 'orb' | 'diamond' | 'petal';
 }
 
-interface LakeFoam {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  angle: number;
-  spin: number;
-  aspect: number;
-  age: number;
-  life: number;
-  kind: 'bubble' | 'flake' | 'spray';
-  gravity: number;
-}
-
-interface WindPoint {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  age: number;
-  life: number;
-}
-
-interface WindRibbon {
-  points: WindPoint[];
-  detached: boolean;
-  width: number;
-  phase: number;
-  companionOffset: number;
-}
-
-interface SkyStardust {
+interface SkySparkle {
   x: number;
   y: number;
   vx: number;
@@ -276,16 +258,13 @@ interface SkyStardust {
   size: number;
   age: number;
   life: number;
-  kind: 'dust' | 'star';
+  kind: 'star' | 'dust';
   angle: number;
   spin: number;
   twinklePhase: number;
 }
 
-const MAX_LAKE_FOAM = 260;
-const MAX_WIND_RIBBONS = 10;
-const MAX_SKY_STARDUST = 64;
-const FOAM_FLAKE_RADII = [1.05, 0.72, 1.15, 0.68, 0.94];
+const MAX_SKY_SPARKLES = 72;
 
 interface SkyWaterCanvasProps {
   skyTheme?: SkyTheme;
@@ -417,7 +396,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
-    // FIFO chronological wake buffer (glWake[0..32] -> [33..35]) so shader segments connect seamlessly
     const glWake = new Float32Array(36);
     const themeWeights: [number, number, number] = [...THEME_WEIGHT_TARGETS[skyThemeRef.current]];
 
@@ -438,17 +416,14 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let pointerPxY = -9999;
     let prevMoveX = -9999;
     let prevMoveY = -9999;
-    let lastMoveTs = 0;
     let lastWakeX = -9999;
     let lastWakeY = -9999;
     let lastWakeTs = 0;
-    let lastRibbonX = -9999;
-    let lastRibbonY = -9999;
-    let lastDustX = -9999;
-    let lastDustY = -9999;
-    let lastDustTs = 0;
-    let nextDustDist = 14 + Math.random() * 10;
-    let nextDustInterval = 24 + Math.random() * 20;
+    let lastSparkleX = -9999;
+    let lastSparkleY = -9999;
+    let lastSparkleTs = 0;
+    let nextSparkleDist = 11 + Math.random() * 9;
+    let nextSparkleInterval = 18 + Math.random() * 16;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals (preserved untouched)
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -462,38 +437,16 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
     }));
 
-    // Lake Realm: Dense cohesive white sea-foam band & droplets
-    const lakeFoams: LakeFoam[] = [];
-
-    // Sky Realm: Anime summer wind ribbons + crisp sky stardust
-    const windRibbons: WindRibbon[] = [];
-    const skyStardust: SkyStardust[] = [];
-    let activeRibbon: WindRibbon | null = null;
-    let activeCompanion: WindRibbon | null = null;
+    // Sky Zone only: crisp anime 4-point needle sparkles (✦) & luminous micro stardust
+    const skySparkles: SkySparkle[] = [];
 
     const getHorizonPxY = () => height * (1 - HORIZON_UV_Y);
 
-    const pushLakeFoam = (foam: LakeFoam) => {
-      if (lakeFoams.length >= MAX_LAKE_FOAM) {
-        lakeFoams.shift();
+    const pushSparkle = (sparkle: SkySparkle) => {
+      if (skySparkles.length >= MAX_SKY_SPARKLES) {
+        skySparkles.shift();
       }
-      lakeFoams.push(foam);
-    };
-
-    const pushRibbon = (ribbon: WindRibbon) => {
-      if (windRibbons.length >= MAX_WIND_RIBBONS) {
-        const oldest = windRibbons.shift();
-        if (oldest === activeRibbon) activeRibbon = null;
-        if (oldest === activeCompanion) activeCompanion = null;
-      }
-      windRibbons.push(ribbon);
-    };
-
-    const pushStardust = (dust: SkyStardust) => {
-      if (skyStardust.length >= MAX_SKY_STARDUST) {
-        skyStardust.shift();
-      }
-      skyStardust.push(dust);
+      skySparkles.push(sparkle);
     };
 
     const pushWakeNode = (px: number, py: number) => {
@@ -520,209 +473,53 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       glRippleIdx = (glRippleIdx + 1) % 6;
     };
 
-    const detachSkyRibbons = () => {
-      if (activeRibbon) {
-        activeRibbon.detached = true;
-        activeRibbon = null;
-      }
-      if (activeCompanion) {
-        activeCompanion.detached = true;
-        activeCompanion = null;
-      }
-    };
-
-    const spawnLakeInterpolatedFoam = (
-      x0: number,
-      y0: number,
-      x1: number,
-      y1: number,
+    const spawnSkyMoveSparkles = (
+      cx: number,
+      cy: number,
       moveDx: number,
       moveDy: number,
-      moveDist: number
+      count: number
     ) => {
-      const horizonY = getHorizonPxY();
-      const segLen = Math.hypot(x1 - x0, y1 - y0);
-      const steps = Math.max(1, Math.min(16, Math.ceil(segLen / 3.5)));
-      const moveAngle = Math.atan2(moveDy, moveDx);
-
-      for (let s = 1; s <= steps; s++) {
-        const u = s / steps;
-        const px = x0 + (x1 - x0) * u;
-        const py = y0 + (y1 - y0) * u;
-        if (py < horizonY) continue;
-
-        const clusterCount = Math.random() < 0.65 ? 3 : 2;
-        for (let k = 0; k < clusterCount; k++) {
-          const roll = Math.random();
-          const latAngle = moveAngle + (Math.random() < 0.5 ? 1 : -1) * (Math.PI * 0.5 + (Math.random() - 0.5) * 0.7);
-          const latDist = 1.5 + Math.random() * 9.5;
-          const fx = px + Math.cos(latAngle) * latDist;
-          const fy = Math.max(horizonY, py + Math.sin(latAngle) * latDist * 0.55);
-
-          if (roll < 0.08 && moveDist > 10) {
-            // Tiny outer spray speck
-            pushLakeFoam({
-              x: fx,
-              y: fy,
-              vx: Math.cos(latAngle) * (0.65 + Math.random() * 1.1) + Math.max(-7, Math.min(7, moveDx)) * 0.1,
-              vy: -0.65 - Math.random() * 1.05,
-              size: 1.2 + Math.random() * 1.3,
-              angle: 0,
-              spin: 0,
-              aspect: 1,
-              age: 0,
-              life: 0.55 + Math.random() * 0.35,
-              kind: 'spray',
-              gravity: 0.075,
-            });
-          } else if (roll < 0.48) {
-            // Perspective-flattened irregular white sea-foam flake hugging the wake
-            pushLakeFoam({
-              x: fx,
-              y: fy,
-              vx: Math.cos(latAngle) * (0.08 + Math.random() * 0.34),
-              vy: Math.sin(latAngle) * (0.04 + Math.random() * 0.16),
-              size: 2.8 + Math.random() * 3.8,
-              angle: Math.random() * Math.PI * 2,
-              spin: (Math.random() - 0.5) * 0.85,
-              aspect: 0.44 + Math.random() * 0.26,
-              age: 0,
-              life: 1.0 + Math.random() * 0.45,
-              kind: 'flake',
-              gravity: 0,
-            });
-          } else {
-            // Cohesive creamy micro-bubble
-            pushLakeFoam({
-              x: fx,
-              y: fy,
-              vx: Math.cos(latAngle) * (0.12 + Math.random() * 0.42),
-              vy: Math.sin(latAngle) * (0.05 + Math.random() * 0.17),
-              size: 1.4 + Math.random() * 1.9,
-              angle: 0,
-              spin: 0,
-              aspect: 1,
-              age: 0,
-              life: 0.95 + Math.random() * 0.45,
-              kind: 'bubble',
-              gravity: 0,
-            });
-          }
-        }
-      }
-    };
-
-    const spawnLakeClickSplash = (cx: number, cy: number) => {
-      const horizonY = getHorizonPxY();
-      const foamCount = 18 + Math.floor(Math.random() * 5);
-      for (let i = 0; i < foamCount; i++) {
-        const theta = (i / foamCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-        const rx = 4 + Math.random() * 14;
-        const ry = 2 + Math.random() * 7;
-        const isFlake = i % 2 === 0;
-        pushLakeFoam({
-          x: cx + Math.cos(theta) * rx,
-          y: Math.max(horizonY, cy + Math.sin(theta) * ry),
-          vx: Math.cos(theta) * (0.25 + Math.random() * 0.65),
-          vy: Math.sin(theta) * (0.12 + Math.random() * 0.28),
-          size: isFlake ? 2.8 + Math.random() * 3.4 : 1.5 + Math.random() * 1.85,
-          angle: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 1.0,
-          aspect: 0.45 + Math.random() * 0.23,
-          age: 0,
-          life: isFlake ? 1.05 + Math.random() * 0.45 : 0.95 + Math.random() * 0.45,
-          kind: isFlake ? 'flake' : 'bubble',
-          gravity: 0,
-        });
-      }
-
-      const sprayCount = 14 + Math.floor(Math.random() * 5);
-      for (let i = 0; i < sprayCount; i++) {
-        const theta = (i / sprayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-        const speedH = 0.9 + Math.random() * 1.6;
-        pushLakeFoam({
-          x: cx + Math.cos(theta) * (3 + Math.random() * 8),
-          y: Math.max(horizonY, cy + Math.sin(theta) * (2 + Math.random() * 4)),
-          vx: Math.cos(theta) * speedH,
-          vy: -(1.2 + Math.random() * 1.6),
-          size: 1.0 + Math.random() * 1.15,
-          angle: 0,
-          spin: 0,
-          aspect: 1,
-          age: 0,
-          life: 0.48 + Math.random() * 0.28,
-          kind: 'spray',
-          gravity: 0.08,
-        });
-      }
-    };
-
-    const spawnSkyStardust = (cx: number, cy: number, vxBias: number, vyBias: number, count: number) => {
+      const vxBias = Math.max(-9, Math.min(9, moveDx)) * 0.16;
+      const vyBias = Math.max(-9, Math.min(9, moveDy)) * 0.16;
       for (let i = 0; i < count; i++) {
         const theta = Math.random() * Math.PI * 2;
-        const r = 6 + Math.random() * 14;
-        const isStar = Math.random() < 0.3;
-        pushStardust({
+        const r = 6 + Math.random() * 18;
+        const isStar = Math.random() < 0.45;
+        pushSparkle({
           x: cx + Math.cos(theta) * r,
           y: cy + Math.sin(theta) * r,
-          vx: vxBias + Math.cos(theta) * (0.2 + Math.random() * 0.45) + 0.28,
-          vy: vyBias + Math.sin(theta) * (0.2 + Math.random() * 0.45) - 0.16,
-          size: isStar ? 3.2 + Math.random() * 2.8 : 1.2 + Math.random() * 1.4,
+          vx: vxBias + Math.cos(theta) * (0.18 + Math.random() * 0.35) + 0.22,
+          vy: vyBias + Math.sin(theta) * (0.18 + Math.random() * 0.35) - 0.14,
+          size: isStar ? 3.2 + Math.random() * 3.6 : 1.0 + Math.random() * 1.1,
           age: 0,
-          life: 0.95 + Math.random() * 0.5,
+          life: 0.78 + Math.random() * 0.6,
           kind: isStar ? 'star' : 'dust',
           angle: Math.random() * Math.PI,
-          spin: (Math.random() - 0.5) * 1.4,
+          spin: (Math.random() - 0.5) * 1.1,
           twinklePhase: Math.random() * Math.PI * 2,
         });
       }
     };
 
-    const spawnSkyClickBurst = (cx: number, cy: number) => {
-      const dustCount = 14 + Math.floor(Math.random() * 5);
-      for (let i = 0; i < dustCount; i++) {
-        const angle = (i / dustCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-        const speed = 0.55 + Math.random() * 0.95;
-        const isStar = i % 3 === 0;
-        pushStardust({
-          x: cx + Math.cos(angle) * (4 + Math.random() * 8),
-          y: cy + Math.sin(angle) * (4 + Math.random() * 8),
-          vx: Math.cos(angle) * speed + 0.22,
+    const spawnSkyClickSparkles = (cx: number, cy: number) => {
+      const count = 12 + Math.floor(Math.random() * 5);
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
+        const speed = 0.5 + Math.random() * 0.6;
+        const isStar = i % 2 === 0;
+        pushSparkle({
+          x: cx + Math.cos(angle) * (4 + Math.random() * 10),
+          y: cy + Math.sin(angle) * (4 + Math.random() * 10),
+          vx: Math.cos(angle) * speed + 0.2,
           vy: Math.sin(angle) * speed - 0.15,
-          size: isStar ? 3.4 + Math.random() * 2.6 : 1.2 + Math.random() * 1.35,
+          size: isStar ? 3.6 + Math.random() * 3.2 : 1.05 + Math.random() * 1.05,
           age: 0,
-          life: 1.0 + Math.random() * 0.5,
+          life: 0.85 + Math.random() * 0.53,
           kind: isStar ? 'star' : 'dust',
           angle: Math.random() * Math.PI,
-          spin: (Math.random() - 0.5) * 1.6,
+          spin: (Math.random() - 0.5) * 1.25,
           twinklePhase: Math.random() * Math.PI * 2,
-        });
-      }
-
-      // Two short curving summer-breeze ribbons radiating softly into the upper-right wind
-      for (let g = 0; g < 2; g++) {
-        const baseAngle = g === 0 ? -0.48 + (Math.random() - 0.5) * 0.35 : 0.25 + (Math.random() - 0.5) * 0.35;
-        const pts: WindPoint[] = [];
-        const segCount = 9;
-        for (let k = 0; k < segCount; k++) {
-          const u = k / (segCount - 1);
-          const dist = 6 + u * 54;
-          const curveAng = baseAngle - u * 0.36 * (g === 0 ? 1 : -1);
-          pts.push({
-            x: cx + Math.cos(curveAng) * dist,
-            y: cy + Math.sin(curveAng) * dist,
-            vx: Math.cos(curveAng) * 0.72,
-            vy: Math.sin(curveAng) * 0.72 - 0.24,
-            age: u * 0.04,
-            life: 0.92 + Math.random() * 0.24,
-          });
-        }
-        pushRibbon({
-          points: pts,
-          detached: true,
-          width: 2.3 + Math.random() * 0.6,
-          phase: Math.random() * Math.PI * 2,
-          companionOffset: 0,
         });
       }
     };
@@ -757,119 +554,44 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       if (prevMoveX < -1000) {
         prevMoveX = e.clientX;
         prevMoveY = e.clientY;
-        lastMoveTs = now;
         lastWakeX = e.clientX;
         lastWakeY = e.clientY;
         lastWakeTs = now;
-        lastRibbonX = e.clientX;
-        lastRibbonY = e.clientY;
-        lastDustX = e.clientX;
-        lastDustY = e.clientY;
-        lastDustTs = now;
+        lastSparkleX = e.clientX;
+        lastSparkleY = e.clientY;
+        lastSparkleTs = now;
         return;
       }
 
-      const prevY = prevMoveY;
       const moveDx = e.clientX - prevMoveX;
       const moveDy = e.clientY - prevMoveY;
       const moveDist = Math.hypot(moveDx, moveDy);
-      const timeGap = now - lastMoveTs;
-      const x0 = prevMoveX;
-      const y0 = prevMoveY;
       prevMoveX = e.clientX;
       prevMoveY = e.clientY;
-      lastMoveTs = now;
 
       const horizonY = getHorizonPxY();
 
-      if (e.clientY >= horizonY) {
-        // Entered/Moving inside Lake Zone: detach sky wind ribbons and generate dense white foam + WebGL wake
-        detachSkyRibbons();
+      if (e.clientY >= horizonY - 4) {
+        // Lake Zone: feed shader-native horizontal glint wake & perspective elliptical ripples (zero 2D stickers)
         const distFromWake = Math.hypot(e.clientX - lastWakeX, e.clientY - lastWakeY);
-        if (distFromWake >= 14 && now - lastWakeTs >= 18) {
+        if (distFromWake >= 11 && now - lastWakeTs >= 14) {
           pushWakeNode(e.clientX, e.clientY);
           lastWakeX = e.clientX;
           lastWakeY = e.clientY;
           lastWakeTs = now;
         }
-        if (moveDist >= 1.5) {
-          spawnLakeInterpolatedFoam(x0, y0, e.clientX, e.clientY, moveDx, moveDy, moveDist);
-        }
-      } else {
-        // Sky Zone: zero water distortion/foam; render tapered anime wind ribbons + crisp stardust
-        if (moveDist > 120 || timeGap > 140 || prevY >= horizonY) {
-          detachSkyRibbons();
-          lastRibbonX = e.clientX;
-          lastRibbonY = e.clientY;
-        }
+      }
 
-        const ribbonDist = Math.hypot(e.clientX - lastRibbonX, e.clientY - lastRibbonY);
-        if (ribbonDist >= 6) {
-          if (!activeRibbon || activeRibbon.points.length >= 22) {
-            if (activeRibbon) activeRibbon.detached = true;
-            activeRibbon = {
-              points: [],
-              detached: false,
-              width: 2.4 + Math.random() * 0.7,
-              phase: Math.random() * Math.PI * 2,
-              companionOffset: 0,
-            };
-            pushRibbon(activeRibbon);
-          }
-
-          const clampedDx = Math.max(-10, Math.min(10, moveDx)) * 0.16;
-          const clampedDy = Math.max(-10, Math.min(10, moveDy)) * 0.16;
-          activeRibbon.points.push({
-            x: e.clientX,
-            y: e.clientY,
-            vx: clampedDx,
-            vy: clampedDy,
-            age: 0,
-            life: 0.92 + Math.random() * 0.24,
-          });
-          lastRibbonX = e.clientX;
-          lastRibbonY = e.clientY;
-
-          if (moveDist > 12) {
-            if (!activeCompanion || activeCompanion.points.length >= 14) {
-              if (activeCompanion) activeCompanion.detached = true;
-              const side = Math.random() < 0.5 ? 1 : -1;
-              activeCompanion = {
-                points: [],
-                detached: false,
-                width: 1.55 + Math.random() * 0.45,
-                phase: Math.random() * Math.PI * 2,
-                companionOffset: side * (10 + Math.random() * 8),
-              };
-              pushRibbon(activeCompanion);
-            }
-            const nx = -moveDy / Math.max(moveDist, 1);
-            const ny = moveDx / Math.max(moveDist, 1);
-            activeCompanion.points.push({
-              x: e.clientX + nx * activeCompanion.companionOffset,
-              y: e.clientY + ny * activeCompanion.companionOffset,
-              vx: clampedDx * 0.9,
-              vy: clampedDy * 0.9,
-              age: 0,
-              life: 0.85 + Math.random() * 0.18,
-            });
-          }
-        }
-
-        const dustDist = Math.hypot(e.clientX - lastDustX, e.clientY - lastDustY);
-        if (dustDist >= nextDustDist && now - lastDustTs >= nextDustInterval) {
-          spawnSkyStardust(
-            e.clientX,
-            e.clientY,
-            Math.max(-8, Math.min(8, moveDx)) * 0.15,
-            Math.max(-8, Math.min(8, moveDy)) * 0.15,
-            moveDist > 20 ? 2 : 1
-          );
-          lastDustX = e.clientX;
-          lastDustY = e.clientY;
-          lastDustTs = now;
-          nextDustDist = 14 + Math.random() * 10;
-          nextDustInterval = 24 + Math.random() * 20;
+      if (e.clientY < horizonY) {
+        // Sky Zone: scatter crisp anime 4-point needle sparkles (✦) & fine stardust (zero lines/wires)
+        const distFromSparkle = Math.hypot(e.clientX - lastSparkleX, e.clientY - lastSparkleY);
+        if (distFromSparkle >= nextSparkleDist && now - lastSparkleTs >= nextSparkleInterval) {
+          spawnSkyMoveSparkles(e.clientX, e.clientY, moveDx, moveDy, moveDist > 20 ? 2 : 1);
+          lastSparkleX = e.clientX;
+          lastSparkleY = e.clientY;
+          lastSparkleTs = now;
+          nextSparkleDist = 11 + Math.random() * 9;
+          nextSparkleInterval = 18 + Math.random() * 16;
         }
       }
     };
@@ -880,7 +602,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       pointerPxY = e.clientY;
       prevMoveX = e.clientX;
       prevMoveY = e.clientY;
-      lastMoveTs = now;
       targetNormX = e.clientX / Math.max(width, 1);
       targetNormY = 1.0 - e.clientY / Math.max(height, 1);
       pointerActive = 1.0;
@@ -888,16 +609,14 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       if (prefersReducedMotion) return;
       const horizonY = getHorizonPxY();
 
-      if (e.clientY >= horizonY) {
+      if (e.clientY >= horizonY - 4) {
         registerClickRipple(e.clientX, e.clientY);
         pushWakeNode(e.clientX, e.clientY);
         lastWakeX = e.clientX;
         lastWakeY = e.clientY;
         lastWakeTs = now;
-        spawnLakeClickSplash(e.clientX, e.clientY);
       } else {
-        detachSkyRibbons();
-        spawnSkyClickBurst(e.clientX, e.clientY);
+        spawnSkyClickSparkles(e.clientX, e.clientY);
       }
     };
 
@@ -998,226 +717,66 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         fgCtx.restore();
       }
 
-      const dtSec = (dtFactor * 16.667) / 1000;
-
-      // 3A. Sky Realm — Tapered Anime Summer Wind Ribbons
-      for (let rIdx = windRibbons.length - 1; rIdx >= 0; rIdx--) {
-        const ribbon = windRibbons[rIdx];
-        const pts = ribbon.points;
-        for (let i = pts.length - 1; i >= 0; i--) {
-          const pt = pts[i];
-          pt.age += dtSec;
-          if (pt.age >= pt.life) {
-            pts.splice(i, 1);
+      // 3. Sky Zone Interactive Sparkles (pure crisp 4-point needle stars ✦ & fine stardust; zero wind lines)
+      if (skySparkles.length > 0) {
+        const dtSec = (dtFactor * 16.667) / 1000;
+        for (let i = skySparkles.length - 1; i >= 0; i--) {
+          const s = skySparkles[i];
+          s.age += dtSec;
+          if (s.age >= s.life) {
+            skySparkles.splice(i, 1);
             continue;
           }
-          pt.vx *= Math.pow(0.94, dtFactor);
-          pt.vy *= Math.pow(0.94, dtFactor);
-          pt.x += (pt.vx + 0.52) * dtFactor;
-          pt.y += (pt.vy - 0.28 + Math.sin(t * 3.4 + ribbon.phase + i * 0.45) * 0.22) * dtFactor;
-        }
 
-        if (pts.length === 0 && ribbon.detached) {
-          windRibbons.splice(rIdx, 1);
-          continue;
-        }
-        if (pts.length < 3) continue;
+          s.vx = s.vx * Math.pow(0.96, dtFactor) + (0.36 - s.vx) * 0.03 * dtFactor;
+          s.vy = s.vy * Math.pow(0.96, dtFactor) + (-0.22 - s.vy) * 0.03 * dtFactor;
+          s.x += s.vx * dtFactor;
+          s.y += s.vy * dtFactor;
+          s.angle += s.spin * dtSec;
 
-        fgCtx.save();
-        fgCtx.lineCap = 'round';
-        fgCtx.lineJoin = 'round';
+          const prog = s.age / s.life;
+          const fadeIn = Math.min(1, 0.25 + prog * 12);
+          const fadeOut = Math.pow(1 - prog, 1.2);
+          const twinkle = 0.68 + 0.32 * Math.sin(t * 7.2 + s.twinklePhase);
+          const alpha = fadeIn * fadeOut * twinkle;
+          if (alpha <= 0.01) continue;
 
-        const n = pts.length;
-        for (let k = 0; k < n - 1; k++) {
-          const p0 = pts[Math.max(0, k - 1)];
-          const p1 = pts[k];
-          const p2 = pts[k + 1];
-          const p3 = pts[Math.min(n - 1, k + 2)];
+          fgCtx.save();
+          fgCtx.globalAlpha = alpha;
 
-          const mid1X = (p0.x + p1.x) * 0.5;
-          const mid1Y = (p0.y + p1.y) * 0.5;
-          const mid2X = (p1.x + p2.x) * 0.5;
-          const mid2Y = (p1.y + p2.y) * 0.5;
-          const mid3X = (p2.x + p3.x) * 0.5;
-          const mid3Y = (p2.y + p3.y) * 0.5;
-
-          const startX = k === 0 ? p1.x : mid1X;
-          const startY = k === 0 ? p1.y : mid1Y;
-          const endX = k === n - 2 ? p2.x : mid3X;
-          const endY = k === n - 2 ? p2.y : mid3Y;
-
-          const u = (k + 0.5) / (n - 1);
-          const taper = Math.pow(Math.sin(u * Math.PI), 0.75);
-          const prog = Math.min(1, ((p1.age / p1.life) + (p2.age / p2.life)) * 0.5);
-          const fadeIn = Math.min(1, 0.35 + prog * 18);
-          const fade = fadeIn * Math.pow(1 - prog, 1.05);
-          const segAlpha = taper * fade;
-          const segW = ribbon.width * taper * (1 - prog * 0.3);
-          if (segAlpha <= 0.015 || segW <= 0.08) continue;
-
-          // Pass 1: Soft luminous glacier-sky sheen (keeps wind visible against white cumulus clouds)
-          fgCtx.beginPath();
-          fgCtx.moveTo(k === 0 ? startX : mid2X, k === 0 ? startY : mid2Y);
-          fgCtx.quadraticCurveTo(p2.x, p2.y, endX, endY);
-          fgCtx.lineWidth = segW * 2.5;
-          fgCtx.strokeStyle = `rgba(14, 165, 233, ${(0.56 * segAlpha).toFixed(3)})`;
-          fgCtx.stroke();
-
-          // Pass 2: Crisp pure-white inner wind filament
-          fgCtx.lineWidth = segW * 1.1;
-          fgCtx.strokeStyle = `rgba(255, 255, 255, ${(0.96 * segAlpha).toFixed(3)})`;
-          fgCtx.stroke();
-        }
-        fgCtx.restore();
-      }
-
-      // 3B. Sky Realm — Crisp Sky Stardust & Slender 4-Point Needle Stars
-      for (let i = skyStardust.length - 1; i >= 0; i--) {
-        const s = skyStardust[i];
-        s.age += dtSec;
-        if (s.age >= s.life) {
-          skyStardust.splice(i, 1);
-          continue;
-        }
-        s.vx = s.vx * Math.pow(0.96, dtFactor) + (0.36 - s.vx) * 0.03 * dtFactor;
-        s.vy = s.vy * Math.pow(0.96, dtFactor) + (-0.22 - s.vy) * 0.03 * dtFactor;
-        s.x += s.vx * dtFactor;
-        s.y += s.vy * dtFactor;
-        s.angle += s.spin * dtSec;
-
-        const prog = s.age / s.life;
-        const fadeIn = Math.min(1, 0.3 + prog * 12);
-        const fadeOut = Math.pow(1 - prog, 1.15);
-        const twinkle = 0.72 + 0.28 * Math.sin(t * 6.4 + s.twinklePhase);
-        const alpha = fadeIn * fadeOut * twinkle;
-        if (alpha <= 0.01) continue;
-
-        fgCtx.save();
-        fgCtx.globalAlpha = alpha;
-
-        if (s.kind === 'star') {
-          const outerR = s.size * (1 - prog * 0.25);
-          const innerR = outerR * 0.18;
-          fgCtx.translate(s.x, s.y);
-          fgCtx.rotate(s.angle);
-          fgCtx.fillStyle = '#FFFFFF';
-          fgCtx.shadowColor = 'rgba(14, 165, 233, 0.65)';
-          fgCtx.shadowBlur = 6;
-          fgCtx.beginPath();
-          for (let k = 0; k < 8; k++) {
-            const rad = k % 2 === 0 ? outerR : innerR;
-            const a = (k * Math.PI) / 4;
-            const px = Math.cos(a) * rad;
-            const py = Math.sin(a) * rad;
-            if (k === 0) fgCtx.moveTo(px, py);
-            else fgCtx.lineTo(px, py);
-          }
-          fgCtx.closePath();
-          fgCtx.fill();
-        } else {
-          const r = s.size * (1 - prog * 0.22);
-          const grad = fgCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 1.8);
-          grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-          grad.addColorStop(0.55, 'rgba(125, 211, 252, 0.62)');
-          grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          fgCtx.fillStyle = grad;
-          fgCtx.beginPath();
-          fgCtx.arc(s.x, s.y, r * 1.8, 0, Math.PI * 2);
-          fgCtx.fill();
-        }
-
-        fgCtx.restore();
-      }
-
-      // 3C. Lake Realm — Dense Cohesive Creamy Sea-Foam Band & Droplets
-      for (let i = lakeFoams.length - 1; i >= 0; i--) {
-        const p = lakeFoams[i];
-        p.age += dtSec;
-        if (p.age >= p.life) {
-          lakeFoams.splice(i, 1);
-          continue;
-        }
-
-        if (p.kind === 'spray') {
-          p.vx *= Math.pow(0.955, dtFactor);
-          p.vy = p.vy * Math.pow(0.96, dtFactor) + p.gravity * dtFactor;
-        } else {
-          p.vx *= Math.pow(0.92, dtFactor);
-          p.vy *= Math.pow(0.92, dtFactor);
-          if (p.kind === 'flake') {
-            p.angle += p.spin * dtSec;
-          }
-        }
-        p.x += p.vx * dtFactor;
-        p.y += p.vy * dtFactor;
-
-        const prog = p.age / p.life;
-        const fadeIn = Math.min(1, prog / 0.08);
-        const fadeOut = Math.pow(1 - prog, 1.05);
-        const alpha = fadeIn * fadeOut;
-        if (alpha <= 0.01) continue;
-
-        fgCtx.save();
-        fgCtx.globalAlpha = alpha;
-
-        if (p.kind === 'flake') {
-          const scale = p.size * (1 + prog * 0.25);
-          fgCtx.translate(p.x, p.y);
-          fgCtx.rotate(p.angle);
-          fgCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-          fgCtx.shadowColor = 'rgba(14, 165, 233, 0.58)';
-          fgCtx.shadowBlur = 5;
-
-          const n = FOAM_FLAKE_RADII.length;
-          const pts: [number, number][] = [];
-          for (let k = 0; k < n; k++) {
-            const theta = (k / n) * Math.PI * 2;
-            const rad = scale * FOAM_FLAKE_RADII[k];
-            pts.push([Math.cos(theta) * rad, Math.sin(theta) * rad * p.aspect]);
-          }
-          fgCtx.beginPath();
-          const startMidX = (pts[n - 1][0] + pts[0][0]) * 0.5;
-          const startMidY = (pts[n - 1][1] + pts[0][1]) * 0.5;
-          fgCtx.moveTo(startMidX, startMidY);
-          for (let k = 0; k < n; k++) {
-            const next = (k + 1) % n;
-            const midX = (pts[k][0] + pts[next][0]) * 0.5;
-            const midY = (pts[k][1] + pts[next][1]) * 0.5;
-            fgCtx.quadraticCurveTo(pts[k][0], pts[k][1], midX, midY);
-          }
-          fgCtx.closePath();
-          fgCtx.fill();
-        } else if (p.kind === 'spray') {
-          const r = p.size * (1 - prog * 0.25);
-          if (r > 0.25) {
-            const sprayGrad = fgCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.5);
-            sprayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-            sprayGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.78)');
-            sprayGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
-            fgCtx.fillStyle = sprayGrad;
+          if (s.kind === 'star') {
+            const outerR = s.size * (1 - prog * 0.22);
+            const innerR = outerR * 0.16;
+            fgCtx.translate(s.x, s.y);
+            fgCtx.rotate(s.angle);
+            fgCtx.fillStyle = '#FFFFFF';
+            fgCtx.shadowColor = 'rgba(14, 165, 233, 0.62)';
+            fgCtx.shadowBlur = 6;
             fgCtx.beginPath();
-            fgCtx.arc(p.x, p.y, r * 1.5, 0, Math.PI * 2);
+            for (let k = 0; k < 8; k++) {
+              const rad = k % 2 === 0 ? outerR : innerR;
+              const a = (k * Math.PI) / 4;
+              const px = Math.cos(a) * rad;
+              const py = Math.sin(a) * rad;
+              if (k === 0) fgCtx.moveTo(px, py);
+              else fgCtx.lineTo(px, py);
+            }
+            fgCtx.closePath();
             fgCtx.fill();
-          }
-        } else {
-          // Perspective-flattened creamy sea-foam micro-bubble on lake surface
-          const r = p.size * (1 - prog * 0.16);
-          if (r > 0.25) {
-            fgCtx.translate(p.x, p.y);
-            fgCtx.scale(1, 0.72);
-            const grad = fgCtx.createRadialGradient(0, 0, 0, 0, 0, r * 1.45);
+          } else {
+            const r = s.size * (1 - prog * 0.22);
+            const grad = fgCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 1.75);
             grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-            grad.addColorStop(0.55, 'rgba(125, 211, 252, 0.78)');
-            grad.addColorStop(0.88, 'rgba(14, 165, 233, 0.42)');
+            grad.addColorStop(0.55, 'rgba(125, 211, 252, 0.65)');
             grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
             fgCtx.fillStyle = grad;
             fgCtx.beginPath();
-            fgCtx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+            fgCtx.arc(s.x, s.y, r * 1.75, 0, Math.PI * 2);
             fgCtx.fill();
           }
-        }
 
-        fgCtx.restore();
+          fgCtx.restore();
+        }
       }
     };
 
