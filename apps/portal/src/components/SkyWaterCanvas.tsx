@@ -196,45 +196,19 @@ interface Mote {
   kind: 'orb' | 'diamond' | 'petal';
 }
 
-interface CursorGlint {
+interface WaterDrop {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  size: number;
+  radius: number;
   age: number;
   life: number;
-  kind: 'prismOrb' | 'prismShard';
-  angle: number;
-  spin: number;
-  flipPhase: number;
-  flipSpeed: number;
-  swayPhase: number;
-  colorVariant: 0 | 1;
-  burstBoost: boolean;
+  kind: 'droplet' | 'mist';
+  gravity: number;
 }
 
-const MAX_CURSOR_GLINTS = 76;
-
-function getGlintPalette(
-  theme: SkyTheme,
-  variant: 0 | 1
-): { inner: string; outer: string } {
-  if (theme === 'morning') {
-    return variant === 0
-      ? { inner: '8, 145, 178', outer: '45, 212, 191' }
-      : { inner: '2, 132, 199', outer: '56, 189, 248' };
-  }
-  if (theme === 'sunset') {
-    // Clean luminous sakura-rose & dusk cobalt-sky refraction (pops cleanly on white clouds, zero muddy yellow)
-    return variant === 0
-      ? { inner: '236, 72, 153', outer: '244, 114, 182' }
-      : { inner: '37, 99, 235', outer: '56, 189, 248' };
-  }
-  return variant === 0
-    ? { inner: '2, 132, 199', outer: '56, 189, 248' }
-    : { inner: '14, 116, 144', outer: '34, 211, 238' };
-}
+const MAX_WATER_DROPS = 80;
 
 interface SkyWaterCanvasProps {
   skyTheme?: SkyTheme;
@@ -386,8 +360,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let lastSpawnX = -9999;
     let lastSpawnY = -9999;
     let lastSpawnTs = 0;
-    let nextDistThreshold = 10 + Math.random() * 11;
-    let nextMinIntervalMs = 20 + Math.random() * 28;
+    let nextDistThreshold = 9 + Math.random() * 10;
+    let nextMinIntervalMs = 18 + Math.random() * 24;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -401,23 +375,17 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
     }));
 
-    const cursorGlints: CursorGlint[] = [];
+    // Unified crystal-clear optical water splashes & mist beads (invariant across Morning / Clear Sky / Sunset)
+    const waterDrops: WaterDrop[] = [];
 
-    const pushGlint = (glint: CursorGlint) => {
-      if (cursorGlints.length >= MAX_CURSOR_GLINTS) {
-        cursorGlints.shift();
+    const pushDrop = (drop: WaterDrop) => {
+      if (waterDrops.length >= MAX_WATER_DROPS) {
+        waterDrops.shift();
       }
-      cursorGlints.push(glint);
+      waterDrops.push(drop);
     };
 
-    const pickSunsetVariant = (theme: SkyTheme): 0 | 1 => {
-      if (theme === 'sunset') {
-        return Math.random() < 0.65 ? 0 : 1;
-      }
-      return Math.random() < 0.58 ? 0 : 1;
-    };
-
-    const spawnDragGlints = (
+    const spawnDragSplash = (
       cx: number,
       cy: number,
       moveDx: number,
@@ -425,63 +393,51 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       count: number
     ) => {
       if (prefersReducedMotion) return;
-      const clampedDx = Math.max(-10, Math.min(10, moveDx)) * 0.22;
-      const clampedDy = Math.max(-10, Math.min(10, moveDy)) * 0.22;
-      const activeTheme = skyThemeRef.current;
+      const clampedDx = Math.max(-10, Math.min(10, moveDx)) * 0.24;
+      const clampedDy = Math.max(-10, Math.min(10, moveDy)) * 0.2;
 
       for (let i = 0; i < count; i++) {
         const theta = Math.random() * Math.PI * 2;
-        const r = 7 + Math.random() * 22;
+        const r = 4 + Math.random() * 14;
         const sx = cx + Math.cos(theta) * r;
         const sy = cy + Math.sin(theta) * r;
-        const scatterAngle = Math.random() * Math.PI * 2;
-        const scatterSpeed = Math.random() * 0.52;
-        const isBokehAccent = Math.random() < 0.18;
-        pushGlint({
+        const splashAngle = Math.random() * Math.PI * 2;
+        const isMist = Math.random() < 0.3;
+        pushDrop({
           x: sx,
           y: sy,
-          vx: clampedDx + Math.cos(scatterAngle) * scatterSpeed + 0.16,
-          vy: clampedDy + Math.sin(scatterAngle) * scatterSpeed - 0.1,
-          size: isBokehAccent ? 4.4 + Math.random() * 2.2 : 2.1 + Math.random() * 2.4,
+          vx: clampedDx + Math.cos(splashAngle) * (0.75 + Math.random() * 1.45),
+          vy:
+            clampedDy +
+            Math.sin(splashAngle) * (0.55 + Math.random() * 1.1) -
+            (0.35 + Math.random() * 0.75),
+          radius: isMist ? 0.9 + Math.random() * 0.85 : 1.6 + Math.random() * 2.5,
           age: 0,
-          life: 0.9 + Math.random() * 0.65,
-          kind: !isBokehAccent && Math.random() < 0.34 ? 'prismShard' : 'prismOrb',
-          angle: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 1.15,
-          flipPhase: Math.random() * Math.PI * 2,
-          flipSpeed: 2.2 + Math.random() * 2.1,
-          swayPhase: Math.random() * Math.PI * 2,
-          colorVariant: pickSunsetVariant(activeTheme),
-          burstBoost: false,
+          life: 0.55 + Math.random() * 0.4,
+          kind: isMist ? 'mist' : 'droplet',
+          gravity: 0.072 + Math.random() * 0.025,
         });
       }
     };
 
-    const spawnClickGlints = (cx: number, cy: number) => {
+    const spawnClickSplash = (cx: number, cy: number) => {
       if (prefersReducedMotion) return;
       const count = 14 + Math.floor(Math.random() * 5);
-      const activeTheme = skyThemeRef.current;
       for (let i = 0; i < count; i++) {
-        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
-        const initDist = 5 + Math.random() * 14;
-        const speed = 1.25 + Math.random() * 1.85;
-        const isBokehAccent = i % 5 === 0;
-        pushGlint({
+        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+        const initDist = 3 + Math.random() * 9;
+        const isMist = i % 3 === 0;
+        const speedH = 1.2 + Math.random() * 1.6;
+        pushDrop({
           x: cx + Math.cos(angle) * initDist,
           y: cy + Math.sin(angle) * initDist,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          size: isBokehAccent ? 4.8 + Math.random() * 2.2 : 2.2 + Math.random() * 2.5,
+          vx: Math.cos(angle) * speedH,
+          vy: Math.sin(angle) * (speedH * 0.8) - (1.0 + Math.random() * 1.5),
+          radius: isMist ? 0.95 + Math.random() * 0.8 : 1.8 + Math.random() * 2.3,
           age: 0,
-          life: 1.0 + Math.random() * 0.65,
-          kind: !isBokehAccent && Math.random() < 0.36 ? 'prismShard' : 'prismOrb',
-          angle: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 1.6,
-          flipPhase: Math.random() * Math.PI * 2,
-          flipSpeed: 2.6 + Math.random() * 2.3,
-          swayPhase: Math.random() * Math.PI * 2,
-          colorVariant: pickSunsetVariant(activeTheme),
-          burstBoost: true,
+          life: 0.65 + Math.random() * 0.4,
+          kind: isMist ? 'mist' : 'droplet',
+          gravity: 0.082 + Math.random() * 0.025,
         });
       }
     };
@@ -542,12 +498,12 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const distFromSpawn = Math.hypot(e.clientX - lastSpawnX, e.clientY - lastSpawnY);
       const now = performance.now();
       if (distFromSpawn >= nextDistThreshold && now - lastSpawnTs >= nextMinIntervalMs) {
-        spawnDragGlints(e.clientX, e.clientY, moveDx, moveDy, moveDist > 22 ? 3 : 2);
+        spawnDragSplash(e.clientX, e.clientY, moveDx, moveDy, moveDist > 20 ? 3 : 2);
         lastSpawnX = e.clientX;
         lastSpawnY = e.clientY;
         lastSpawnTs = now;
-        nextDistThreshold = 10 + Math.random() * 11;
-        nextMinIntervalMs = 20 + Math.random() * 28;
+        nextDistThreshold = 9 + Math.random() * 10;
+        nextMinIntervalMs = 18 + Math.random() * 24;
       }
     };
 
@@ -564,7 +520,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       pointerActive = 1.0;
       if (!prefersReducedMotion) {
         registerClickRipple(e.clientX, e.clientY);
-        spawnClickGlints(e.clientX, e.clientY);
+        spawnClickSplash(e.clientX, e.clientY);
       }
     };
 
@@ -665,79 +621,97 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         fgCtx.restore();
       }
 
-      // 3. Interactive Micro-Prism Glints (distinct chromatic refraction halo + crisp white core)
-      if (cursorGlints.length > 0) {
+      // 3. Interactive Crystal-Clear Glass Water Splashes (unified water tint across all SkyThemes)
+      if (waterDrops.length > 0) {
         const dtSec = (dtFactor * 16.667) / 1000;
-        const targetWindVx = 0.42;
-        const targetWindVy = -0.26;
 
-        for (let i = cursorGlints.length - 1; i >= 0; i--) {
-          const g = cursorGlints[i];
-          g.age += dtSec;
-          if (g.age >= g.life) {
-            cursorGlints.splice(i, 1);
+        for (let i = waterDrops.length - 1; i >= 0; i--) {
+          const d = waterDrops[i];
+          d.age += dtSec;
+          if (d.age >= d.life) {
+            waterDrops.splice(i, 1);
             continue;
           }
 
-          const damp = g.burstBoost && g.age < 0.28 ? Math.pow(0.915, dtFactor) : Math.pow(0.955, dtFactor);
-          const windBlend = g.burstBoost && g.age < 0.24 ? 0.014 * dtFactor : 0.045 * dtFactor;
-          g.vx = g.vx * damp + (targetWindVx - g.vx) * windBlend;
-          g.vy = g.vy * damp + (targetWindVy - g.vy) * windBlend;
+          d.vx *= Math.pow(0.972, dtFactor);
+          d.vy = d.vy * Math.pow(0.978, dtFactor) + d.gravity * dtFactor;
+          d.x += d.vx * dtFactor;
+          d.y += d.vy * dtFactor;
 
-          const flutterX = Math.sin(t * 2.8 + g.swayPhase) * 0.12 * dtFactor;
-          const flutterY = Math.cos(t * 2.4 + g.swayPhase) * 0.09 * dtFactor;
-          g.x += g.vx * dtFactor + flutterX;
-          g.y += g.vy * dtFactor + flutterY;
-          g.angle += g.spin * dtSec;
-          g.flipPhase += g.flipSpeed * dtSec;
-
-          const progress = g.age / g.life;
-          const fadeIn = Math.min(1, progress / 0.14);
-          const fadeOut = Math.pow(1 - progress, 1.4);
-          const shimmer = 0.78 + 0.22 * Math.sin(t * 7.0 + g.swayPhase);
-          const alpha = fadeIn * fadeOut * shimmer;
+          const p = d.age / d.life;
+          const fadeIn = Math.min(1, p / 0.08);
+          const fadeOut = Math.pow(1 - p, 1.35);
+          const alpha = fadeIn * fadeOut;
           if (alpha <= 0.01) continue;
 
-          const palette = getGlintPalette(activeTheme, g.colorVariant);
+          const r = d.radius * (1 - p * 0.28);
+          if (r <= 0.25) continue;
+
           fgCtx.save();
           fgCtx.globalAlpha = alpha;
 
-          // Saturated chromatic refraction aura: crystalline visibility over bright white clouds
-          const haloRadius = g.size * 3.2;
-          const haloGrad = fgCtx.createRadialGradient(g.x, g.y, 0, g.x, g.y, haloRadius);
-          haloGrad.addColorStop(0, `rgba(${palette.inner}, 0.78)`);
-          haloGrad.addColorStop(0.42, `rgba(${palette.outer}, 0.44)`);
-          haloGrad.addColorStop(1, `rgba(${palette.outer}, 0)`);
-          fgCtx.fillStyle = haloGrad;
-          fgCtx.beginPath();
-          fgCtx.arc(g.x, g.y, haloRadius, 0, Math.PI * 2);
-          fgCtx.fill();
-
-          if (g.kind === 'prismShard') {
-            const flipScale = 0.35 + 0.65 * Math.abs(Math.cos(g.flipPhase));
-            const halfW = g.size * 0.62 * flipScale;
-            const halfH = g.size * 1.65;
-            fgCtx.translate(g.x, g.y);
-            fgCtx.rotate(g.angle);
-            fgCtx.fillStyle = '#FFFFFF';
-            fgCtx.shadowColor = `rgba(${palette.inner}, 0.92)`;
-            fgCtx.shadowBlur = 9;
+          if (d.kind === 'mist') {
+            const mistGrad = fgCtx.createRadialGradient(
+              d.x - r * 0.2,
+              d.y - r * 0.2,
+              0,
+              d.x,
+              d.y,
+              r
+            );
+            mistGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+            mistGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.56)');
+            mistGrad.addColorStop(1, 'rgba(2, 132, 199, 0.28)');
+            fgCtx.fillStyle = mistGrad;
             fgCtx.beginPath();
-            fgCtx.moveTo(0, -halfH);
-            fgCtx.lineTo(halfW, 0);
-            fgCtx.lineTo(0, halfH);
-            fgCtx.lineTo(-halfW, 0);
-            fgCtx.closePath();
+            fgCtx.arc(d.x, d.y, r, 0, Math.PI * 2);
             fgCtx.fill();
           } else {
-            const coreRadius = Math.max(1.5, g.size * 0.78);
-            const coreGrad = fgCtx.createRadialGradient(g.x, g.y, 0, g.x, g.y, coreRadius);
-            coreGrad.addColorStop(0, '#FFFFFF');
-            coreGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.92)');
-            coreGrad.addColorStop(1, `rgba(${palette.inner}, 0)`);
-            fgCtx.fillStyle = coreGrad;
+            // Optical off-center crystal droplet: transparent sunlit upper half + cool aqua refraction base
+            const dropGrad = fgCtx.createRadialGradient(
+              d.x - r * 0.28,
+              d.y - r * 0.32,
+              r * 0.08,
+              d.x,
+              d.y,
+              r
+            );
+            dropGrad.addColorStop(0, 'rgba(255, 255, 255, 0.56)');
+            dropGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.42)');
+            dropGrad.addColorStop(0.84, 'rgba(56, 189, 248, 0.54)');
+            dropGrad.addColorStop(1, 'rgba(2, 132, 199, 0.48)');
+            fgCtx.fillStyle = dropGrad;
             fgCtx.beginPath();
-            fgCtx.arc(g.x, g.y, coreRadius, 0, Math.PI * 2);
+            fgCtx.arc(d.x, d.y, r, 0, Math.PI * 2);
+            fgCtx.fill();
+
+            // Delicate sunlit specular rim (never heavy cartoon stroke)
+            fgCtx.lineWidth = 0.65;
+            fgCtx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+            fgCtx.stroke();
+
+            // Upper-left crisp specular glint
+            fgCtx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            fgCtx.beginPath();
+            fgCtx.arc(
+              d.x - r * 0.31,
+              d.y - r * 0.31,
+              Math.max(0.65, r * 0.28),
+              0,
+              Math.PI * 2
+            );
+            fgCtx.fill();
+
+            // Lower-right tiny refraction caustic gleam
+            fgCtx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+            fgCtx.beginPath();
+            fgCtx.arc(
+              d.x + r * 0.26,
+              d.y + r * 0.28,
+              Math.max(0.45, r * 0.16),
+              0,
+              Math.PI * 2
+            );
             fgCtx.fill();
           }
 
