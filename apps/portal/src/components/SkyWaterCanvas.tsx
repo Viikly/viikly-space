@@ -185,16 +185,15 @@ const FRAGMENT_SHADER = `
   }
 `;
 
-interface BokehMote {
+interface Mote {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  radius: number;
+  size: number;
   alpha: number;
   phase: number;
-  tone: 'gold' | 'cyan';
-  layer: 'lens' | 'dust';
+  kind: 'orb' | 'diamond' | 'petal';
 }
 
 interface WaterSplashDrop {
@@ -354,27 +353,21 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let pointerActive = 0;
     let pointerPxX = -9999;
     let pointerPxY = -9999;
-    let pointerVelX = 0;
-    let pointerVelY = 0;
     let lastPxX = -9999;
     let lastPxY = -9999;
     let lastSampleTs = 0;
 
-    // 28 layered atmospheric Tyndall bokeh discs (7-19px) & tinted sunlit dust motes (2.4-4.6px)
-    const motes: BokehMote[] = Array.from({ length: 28 }, (_, i) => {
-      const isLens = i % 2 === 0;
-      return {
-        x: Math.random(),
-        y: Math.random(),
-        vx: 0.00024 + Math.random() * 0.00032,
-        vy: -0.00018 - Math.random() * 0.00024,
-        radius: isLens ? 7 + Math.random() * 12 : 2.4 + Math.random() * 2.2,
-        alpha: isLens ? 0.22 + Math.random() * 0.16 : 0.36 + Math.random() * 0.22,
-        phase: Math.random() * Math.PI * 2,
-        tone: i % 3 === 0 ? 'gold' : 'cyan',
-        layer: isLens ? 'lens' : 'dust',
-      };
-    });
+    // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals
+    const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      vx: 0.0004 + Math.random() * 0.00048,
+      vy: -0.00026 - Math.random() * 0.00038,
+      size: 2.3 + Math.random() * 4.2,
+      alpha: 0.34 + Math.random() * 0.48,
+      phase: Math.random() * Math.PI * 2,
+      kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
+    }));
 
     const spawnClickSplash = (px: number, py: number) => {
       const now = performance.now();
@@ -443,9 +436,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const dy = e.clientY - lastPxY;
       const dist = Math.hypot(dx, dy);
 
-      pointerVelX = Math.max(-2.2, Math.min(2.2, dx * 0.045));
-      pointerVelY = Math.max(-2.2, Math.min(2.2, dy * 0.045));
-
       if (dist >= 4 && now - lastSampleTs >= 14) {
         if (!prefersReducedMotion) {
           // 2-4 translucent water splash teardrops & fine micro-droplets with pointer inertia & gravity
@@ -492,36 +482,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       if (!prefersReducedMotion) {
         spawnClickSplash(e.clientX, e.clientY);
       }
-    };
-
-    const drawSoftBokeh = (
-      ctx: CanvasRenderingContext2D,
-      x: number,
-      y: number,
-      radius: number,
-      alpha: number,
-      tone: 'gold' | 'cyan',
-      activeTheme: SkyTheme
-    ) => {
-      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      const effectiveTone = activeTheme === 'sunset' ? 'gold' : tone;
-      if (effectiveTone === 'gold') {
-        const midRgb = activeTheme === 'sunset' ? '251, 191, 114' : '253, 214, 118';
-        grad.addColorStop(0, `rgba(255, 251, 232, ${Math.min(1, alpha * 1.15)})`);
-        grad.addColorStop(0.42, `rgba(${midRgb}, ${alpha * 0.78})`);
-        grad.addColorStop(0.78, `rgba(${midRgb}, ${alpha * 0.22})`);
-        grad.addColorStop(1, `rgba(${midRgb}, 0)`);
-      } else {
-        const midRgb = activeTheme === 'morning' ? '103, 232, 249' : '56, 189, 248';
-        grad.addColorStop(0, `rgba(244, 250, 255, ${Math.min(1, alpha * 1.1)})`);
-        grad.addColorStop(0.45, `rgba(${midRgb}, ${alpha * 0.72})`);
-        grad.addColorStop(0.8, `rgba(${midRgb}, ${alpha * 0.18})`);
-        grad.addColorStop(1, `rgba(${midRgb}, 0)`);
-      }
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
     };
 
     const drawWaterSplashDrop = (
@@ -641,12 +601,12 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         fgCtx.fill();
       }
 
-      // 2. Ambient Tyndall Air Bokeh & Sunlit Dust Motes
+      // 2. Floating summer-breeze particles (gently pushed away by pointer)
       for (const m of motes) {
-        m.x += (m.vx + Math.sin(t * 0.75 + m.phase) * 0.00014) * dtFactor;
+        m.x += (m.vx + Math.sin(t * 0.9 + m.phase) * 0.00018) * dtFactor;
         m.y += m.vy * dtFactor;
-        if (m.y < -0.06) m.y = 1.06;
-        if (m.x > 1.06) m.x = -0.06;
+        if (m.y < -0.05) m.y = 1.05;
+        if (m.x > 1.05) m.x = -0.05;
 
         let px = m.x * width;
         let py = m.y * height;
@@ -654,14 +614,47 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         const dx = px - pointerPxX;
         const dy = py - pointerPxY;
         const dist = Math.hypot(dx, dy);
-        if (dist > 1 && dist < 190) {
-          const breezeForce = 1 - dist / 190;
-          px += (dx / dist) * breezeForce * 22 + pointerVelX * breezeForce * 4;
-          py += (dy / dist) * breezeForce * 22 + pointerVelY * breezeForce * 4;
+        if (dist > 1 && dist < 165) {
+          const push = (1 - dist / 165) * 26;
+          px += (dx / dist) * push;
+          py += (dy / dist) * push;
         }
 
-        const twinkle = 0.72 + 0.28 * Math.sin(t * 1.5 + m.phase);
-        drawSoftBokeh(fgCtx, px, py, m.radius, m.alpha * twinkle, m.tone, activeTheme);
+        const twinkle = 0.65 + 0.35 * Math.sin(t * 2.1 + m.phase);
+        fgCtx.save();
+        fgCtx.globalAlpha = m.alpha * twinkle;
+
+        if (m.kind === 'diamond') {
+          fgCtx.translate(px, py);
+          fgCtx.rotate(t * 0.5 + m.phase);
+          fgCtx.fillStyle = '#FFFFFF';
+          fgCtx.shadowColor = 'rgba(14, 165, 233, 0.55)';
+          fgCtx.shadowBlur = 5;
+          fgCtx.beginPath();
+          fgCtx.moveTo(0, -m.size * 1.4);
+          fgCtx.lineTo(m.size * 0.8, 0);
+          fgCtx.lineTo(0, m.size * 1.4);
+          fgCtx.lineTo(-m.size * 0.8, 0);
+          fgCtx.closePath();
+          fgCtx.fill();
+        } else if (m.kind === 'petal') {
+          fgCtx.translate(px, py);
+          fgCtx.rotate(t * 0.85 + m.phase);
+          fgCtx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          fgCtx.beginPath();
+          fgCtx.ellipse(0, 0, m.size * 1.3, m.size * 0.6, 0, 0, Math.PI * 2);
+          fgCtx.fill();
+        } else {
+          const grad = fgCtx.createRadialGradient(px, py, 0, px, py, m.size * 2.2);
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+          grad.addColorStop(0.45, 'rgba(125, 211, 252, 0.42)');
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          fgCtx.fillStyle = grad;
+          fgCtx.beginPath();
+          fgCtx.arc(px, py, m.size * 2.2, 0, Math.PI * 2);
+          fgCtx.fill();
+        }
+        fgCtx.restore();
       }
 
       // 3. Makoto-Shinkai Style Velocity-Stretched Translucent Water Splash Drops
