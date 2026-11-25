@@ -10,10 +10,13 @@ import {
   createSkill,
   createSocial,
   createTimeline,
+  db,
   getConfigValue,
   hasAnyConfig,
   hasAnyNotes,
+  hasMetaFlag,
   setConfigValue,
+  setMetaFlag,
 } from './database.js';
 
 export function ensureNotesSeeded(): void {
@@ -133,10 +136,29 @@ function upgradeLegacyPlaceholderCompliance(): void {
   }
 }
 
+function reconcileV1Placeholders(): void {
+  if (hasMetaFlag('v1_placeholder_cleanup_done')) return;
+
+  db.prepare(
+    `UPDATE projects
+     SET status = 'DEV', updated_at = datetime('now')
+     WHERE slug = 'kit' AND status = 'LIVE' AND subdomain_url = 'https://kit.viikly.com'`
+  ).run();
+
+  db.prepare(
+    `DELETE FROM social_links
+     WHERE (platform = 'Bilibili' AND url_or_value = 'https://space.bilibili.com/')
+        OR (platform = 'X / Twitter' AND url_or_value = 'https://x.com/')`
+  ).run();
+
+  setMetaFlag('v1_placeholder_cleanup_done');
+}
+
 export function ensureSeeded(): void {
   ensureNotesSeeded();
   if (hasAnyConfig()) {
     upgradeLegacyPlaceholderCompliance();
+    reconcileV1Placeholders();
     return;
   }
 
@@ -221,7 +243,7 @@ export function ensureSeeded(): void {
       accentColor: '#0284C7',
       category: 'Tool',
       techTags: ['Tailwind v4', 'Motion', 'Design Tokens'],
-      status: 'LIVE' as const,
+      status: 'DEV' as const,
       showOnPortal: false,
       showOnMe: true,
       sortOrder: 30,
@@ -320,24 +342,10 @@ export function ensureSeeded(): void {
       iconKey: 'mail',
       sortOrder: 20,
     },
-    {
-      platform: 'Bilibili',
-      handle: 'Viikly_Space',
-      urlOrValue: 'https://space.bilibili.com/',
-      actionType: 'LINK' as const,
-      iconKey: 'tv',
-      sortOrder: 30,
-    },
-    {
-      platform: 'X / Twitter',
-      handle: '@viikly_dev',
-      urlOrValue: 'https://x.com/',
-      actionType: 'LINK' as const,
-      iconKey: 'globe',
-      sortOrder: 40,
-    },
   ];
   for (const social of socials) {
     createSocial(social);
   }
+
+  setMetaFlag('v1_placeholder_cleanup_done');
 }

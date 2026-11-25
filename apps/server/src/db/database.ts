@@ -140,6 +140,21 @@ export function hasAnyConfig(): boolean {
   return row.count > 0;
 }
 
+export function hasMetaFlag(key: string): boolean {
+  const row = db.prepare('SELECT 1 AS found FROM site_config WHERE key = ?').get(key) as
+    | { found: number }
+    | undefined;
+  return Boolean(row?.found);
+}
+
+export function setMetaFlag(key: string, value = 'true'): void {
+  db.prepare(
+    `INSERT INTO site_config (key, value, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+  ).run(key, value);
+}
+
 interface RawProjectRow {
   id: number;
   slug: string;

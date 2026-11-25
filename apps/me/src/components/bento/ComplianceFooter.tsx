@@ -53,6 +53,10 @@ export function ComplianceFooter({ compliance }: ComplianceFooterProps) {
           ) : null}
         </div>
       </div>
+
+      <p className="mx-auto mt-2 max-w-6xl px-4 text-[11px] text-slate-400 sm:px-6">
+        项目插画由 Gemini 生成，平泽唯立绘为 Stable Diffusion 生成的 AI 同人作品。
+      </p>
     </footer>
   );
 }

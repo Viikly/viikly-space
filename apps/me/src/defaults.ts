@@ -56,7 +56,7 @@ export const DEFAULT_ME_PAYLOAD: MePublicPayload = {
       accentColor: '#0284C7',
       category: 'Tool',
       techTags: ['Tailwind v4', 'Motion', 'Design Tokens'],
-      status: 'LIVE',
+      status: 'DEV',
       showOnPortal: false,
       showOnMe: true,
       sortOrder: 30,

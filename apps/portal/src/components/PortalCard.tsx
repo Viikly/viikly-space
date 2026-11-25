@@ -126,7 +126,7 @@ function formatCheckedTime(iso: string | undefined): string {
 }
 
 export function PortalCard({ project, index, probe }: PortalCardProps) {
-  const cardRef = useRef<HTMLAnchorElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const rawRotateX = useMotionValue(0);
@@ -138,9 +138,10 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
+  const isLaunchable = project.status === 'LIVE';
   const statusMeta = resolveProbePresentation(project, probe, isLocalPreview);
 
-  const handlePointerMove = (e: PointerEvent<HTMLAnchorElement>) => {
+  const handlePointerMove = (e: PointerEvent<HTMLElement>) => {
     if (prefersReducedMotion || e.pointerType === 'touch' || !cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
     const relX = e.clientX - rect.left;
@@ -159,6 +160,79 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
     rawRotateY.set(0);
   };
 
+  const cardInner = (
+    <>
+      {/* Cursor-following frosted glass refraction highlight */}
+      <span
+        aria-hidden="true"
+        className="portal-card-spotlight pointer-events-none absolute inset-0 z-[1] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+      />
+
+      {/* Specular diagonal sweep */}
+      <span aria-hidden="true" className="portal-bookmark-sheen z-[2]" />
+
+      {/* Left vertical cerulean accent bar */}
+      <span
+        aria-hidden="true"
+        className="absolute top-3 bottom-3 left-0 z-[3] w-1 rounded-r-full bg-sky-400/75 transition-all duration-300 group-hover:top-2 group-hover:bottom-2 group-hover:bg-sky-500"
+      />
+
+      <div className="relative z-10 flex items-center justify-between gap-4">
+        {/* Left Chapter Number + Core Text */}
+        <div className="min-w-0 flex-1">
+          {/* Fixed-height single-line meta row (0.00px CLS) */}
+          <div className="flex h-6 flex-nowrap items-center gap-2.5 overflow-hidden">
+            <span className="font-mono-tech shrink-0 text-xs font-bold tracking-wider text-sky-600">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span aria-hidden="true" className="h-3 w-px shrink-0 bg-sky-900/15" />
+            <span className="font-mono-tech inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-200/90 bg-white/85 px-2.5 py-0.5 text-[11px] font-medium text-sky-900">
+              <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+              {project.subdomainLabel}
+            </span>
+            <span className="font-mono-tech hidden shrink-0 text-[10px] tracking-wider text-slate-500 sm:inline">
+              {statusMeta.label}
+            </span>
+          </div>
+
+          <h2 className="mt-2 truncate text-lg font-semibold tracking-tight text-slate-900 transition-colors group-hover:text-sky-700 sm:text-xl">
+            {project.title}
+          </h2>
+
+          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-600">{project.summary}</p>
+
+          {/* Fixed single-line non-wrapping tags row (0.00px CLS) */}
+          <div className="mt-3 flex h-6 flex-nowrap items-center gap-1.5 overflow-hidden">
+            {project.techTags.slice(0, 3).map((tag, tagIdx) => (
+              <span
+                key={tag}
+                className={`shrink-0 rounded-md bg-sky-50/90 px-2 py-0.5 text-[11px] font-medium text-sky-800 ring-1 ring-sky-200/70 ${
+                  tagIdx >= 2 ? 'hidden sm:inline-flex' : ''
+                }`}
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Fixed-dimension right launch button (muted & non-navigating for undeployed subdomains) */}
+        {isLaunchable ? (
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-sky-200/90 bg-white/85 text-sky-700 shadow-xs transition-all duration-300 group-hover:scale-105 group-hover:border-sky-500 group-hover:bg-sky-500 group-hover:text-white">
+            <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </div>
+        ) : (
+          <div
+            title={project.status === 'DEV' ? '开发中 · 暂未开放外跳' : '已归档'}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200/90 bg-white/75 text-slate-400 shadow-2xs"
+          >
+            <Clock className="h-4 w-4" />
+          </div>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 24 }}
@@ -170,83 +244,42 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
         delay: 0.25 + index * 0.09,
       }}
       whileHover={prefersReducedMotion ? undefined : { x: 5 }}
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.992 }}
+      whileTap={prefersReducedMotion || !isLaunchable ? undefined : { scale: 0.992 }}
       className="group relative z-10 hover:z-30 focus-within:z-30"
     >
-      <motion.a
+      <div
         ref={cardRef}
-        href={project.subdomainUrl}
-        target="_blank"
-        rel="noopener noreferrer"
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        style={
-          prefersReducedMotion
-            ? undefined
-            : { transformPerspective: 900, rotateX, rotateY }
-        }
-        className="portal-bookmark relative block overflow-hidden rounded-2xl px-5 py-4.5 will-change-transform sm:px-6 sm:py-5"
       >
-        {/* Cursor-following frosted glass refraction highlight */}
-        <span
-          aria-hidden="true"
-          className="portal-card-spotlight pointer-events-none absolute inset-0 z-[1] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        />
-
-        {/* Specular diagonal sweep */}
-        <span aria-hidden="true" className="portal-bookmark-sheen z-[2]" />
-
-        {/* Left vertical cerulean accent bar */}
-        <span
-          aria-hidden="true"
-          className="absolute top-3 bottom-3 left-0 z-[3] w-1 rounded-r-full bg-sky-400/75 transition-all duration-300 group-hover:top-2 group-hover:bottom-2 group-hover:bg-sky-500"
-        />
-
-        <div className="relative z-10 flex items-center justify-between gap-4">
-          {/* Left Chapter Number + Core Text */}
-          <div className="min-w-0 flex-1">
-            {/* Fixed-height single-line meta row (0.00px CLS) */}
-            <div className="flex h-6 flex-nowrap items-center gap-2.5 overflow-hidden">
-              <span className="font-mono-tech shrink-0 text-xs font-bold tracking-wider text-sky-600">
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <span aria-hidden="true" className="h-3 w-px shrink-0 bg-sky-900/15" />
-              <span className="font-mono-tech inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-200/90 bg-white/85 px-2.5 py-0.5 text-[11px] font-medium text-sky-900">
-                <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
-                {project.subdomainLabel}
-              </span>
-              <span className="font-mono-tech hidden shrink-0 text-[10px] tracking-wider text-slate-500 sm:inline">
-                {statusMeta.label}
-              </span>
-            </div>
-
-            <h2 className="mt-2 truncate text-lg font-semibold tracking-tight text-slate-900 transition-colors group-hover:text-sky-700 sm:text-xl">
-              {project.title}
-            </h2>
-
-            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-600">{project.summary}</p>
-
-            {/* Fixed single-line non-wrapping tags row (0.00px CLS) */}
-            <div className="mt-3 flex h-6 flex-nowrap items-center gap-1.5 overflow-hidden">
-              {project.techTags.slice(0, 3).map((tag, tagIdx) => (
-                <span
-                  key={tag}
-                  className={`shrink-0 rounded-md bg-sky-50/90 px-2 py-0.5 text-[11px] font-medium text-sky-800 ring-1 ring-sky-200/70 ${
-                    tagIdx >= 2 ? 'hidden sm:inline-flex' : ''
-                  }`}
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Fixed-dimension right launch button (never changes container height) */}
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-sky-200/90 bg-white/85 text-sky-700 shadow-xs transition-all duration-300 group-hover:scale-105 group-hover:border-sky-500 group-hover:bg-sky-500 group-hover:text-white">
-            <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </div>
-        </div>
-      </motion.a>
+        {isLaunchable ? (
+          <motion.a
+            href={project.subdomainUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={
+              prefersReducedMotion
+                ? undefined
+                : { transformPerspective: 900, rotateX, rotateY }
+            }
+            className="portal-bookmark relative block overflow-hidden rounded-2xl px-5 py-4.5 will-change-transform sm:px-6 sm:py-5"
+          >
+            {cardInner}
+          </motion.a>
+        ) : (
+          <motion.div
+            aria-disabled="true"
+            style={
+              prefersReducedMotion
+                ? undefined
+                : { transformPerspective: 900, rotateX, rotateY }
+            }
+            className="portal-bookmark relative block cursor-default overflow-hidden rounded-2xl px-5 py-4.5 will-change-transform sm:px-6 sm:py-5"
+          >
+            {cardInner}
+          </motion.div>
+        )}
+      </div>
 
       {/* Desktop Frosted Glass Live-Probe Hover Preview Popover (opens downward below hovered card so top navbar & section heading stay 100% clear) */}
       <div

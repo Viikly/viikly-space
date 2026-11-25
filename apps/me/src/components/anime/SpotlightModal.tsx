@@ -71,14 +71,20 @@ export function SpotlightModal({
     }
 
     for (const p of spotlightData.projects) {
+      const launchable = p.status === 'LIVE';
       items.push({
         id: `proj-${p.id}`,
         group: '作品企划',
         title: p.title,
-        subtitle: `${p.subdomainLabel} · ${p.summary}`,
+        subtitle: launchable ? `${p.subdomainLabel} · ${p.summary}` : `${p.subdomainLabel}（开发中 · 暂未开放）· ${p.summary}`,
         keywords: `${p.title} ${p.subdomainLabel} ${p.category} ${p.techTags.join(' ')}`,
         actionKind: 'link',
         run: () => {
+          if (!launchable) {
+            setCopiedBanner(`${p.title} 正在开发中，暂未开放外部访问`);
+            window.setTimeout(() => setCopiedBanner(null), 2200);
+            return;
+          }
           window.open(p.subdomainUrl, '_blank', 'noopener,noreferrer');
           onClose();
         },
