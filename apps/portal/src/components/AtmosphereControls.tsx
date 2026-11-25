@@ -52,7 +52,7 @@ export function DualClockCapsule({ skyTheme }: DualClockCapsuleProps) {
       onClick={() => setShowCompare((prev) => !prev)}
       aria-pressed={showCompare}
       title={showCompare ? '点击切换回北京时间单显' : '点击对比访客本地时区'}
-      className="font-mono-tech group inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/75 px-3.5 py-1.5 text-xs text-sky-950/85 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/90"
+      className="font-mono-tech group inline-flex min-h-[34px] items-center gap-2 rounded-full border border-white/85 bg-white/78 px-3.5 py-1.5 text-xs text-sky-950/85 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/92"
     >
       <span className="relative flex h-2 w-2 shrink-0">
         <span
@@ -112,7 +112,7 @@ export function SkyThemeSwitcher({ value, onChange }: SkyThemeSwitcherProps) {
             onClick={() => onChange(id)}
             aria-pressed={isActive}
             title={`切换至${zhLabel} (${label})`}
-            className={`font-mono-tech relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wider transition-colors sm:px-3 ${
+            className={`font-mono-tech relative inline-flex min-h-[28px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold tracking-wider transition-colors sm:px-3 ${
               isActive ? 'text-white' : 'text-sky-900/75 hover:text-sky-950'
             }`}
           >

@@ -198,7 +198,7 @@ export function HomePage() {
             >
               <Search className="h-3.5 w-3.5 text-sky-600" />
               <span className="hidden sm:inline">搜索</span>
-              <kbd className="rounded border border-sky-200 bg-sky-50 px-1.5 text-[9px] text-sky-700">
+              <kbd className="hidden rounded border border-sky-200 bg-sky-50 px-1.5 text-[9px] text-sky-700 sm:inline-block">
                 ⌘K
               </kbd>
             </button>

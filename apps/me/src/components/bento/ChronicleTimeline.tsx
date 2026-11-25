@@ -30,8 +30,8 @@ export function ChronicleTimeline({ timeline }: ChronicleTimelineProps) {
     <section id="chronicle" className="flex scroll-mt-20 flex-col lg:col-span-5">
       <SectionHeading index="04" enTitle="STORY" zhTitle="成长物语" />
 
-      <div className="flex flex-1 flex-col justify-between rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
-        <div ref={containerRef} className="relative pl-6">
+      <div className="flex flex-1 flex-col rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
+        <div ref={containerRef} className="relative flex flex-1 flex-col pl-6">
           <div
             aria-hidden="true"
             className="absolute top-2 bottom-2 left-[8px] w-0.5 rounded-full bg-slate-100"
@@ -83,6 +83,15 @@ export function ChronicleTimeline({ timeline }: ChronicleTimelineProps) {
               );
             })}
           </ol>
+
+          <div
+            aria-hidden="true"
+            className="mt-4 flex flex-1 items-end pl-2"
+          >
+            <div className="font-mono-tech w-full rounded-2xl border border-dashed border-sky-100 bg-sky-50/35 px-3.5 py-3 text-[11px] text-slate-400">
+              <span className="text-sky-600/80">NEXT CHAPTER //</span> 持续记录工程与设计实验中的下一次折腾…
+            </div>
+          </div>
         </div>
 
         <div className="font-mono-tech mt-6 flex items-center justify-between border-t border-sky-100/80 pt-4 text-[11px] text-slate-400">

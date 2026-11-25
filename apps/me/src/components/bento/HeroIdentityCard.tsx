@@ -285,7 +285,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ ...SPRING_GENTLE, delay: 0.1 }}
-          className="relative order-1 flex h-[370px] w-full items-end justify-center overflow-hidden border-b border-sky-100/80 pt-4 sm:h-[400px] md:order-2 md:col-span-5 md:h-full md:self-stretch md:justify-end md:overflow-visible md:border-b-0 md:pt-0"
+          className="relative order-1 flex h-[340px] w-full items-end justify-center overflow-hidden border-b border-sky-100/80 pt-2 sm:h-[385px] md:order-2 md:col-span-5 md:h-full md:self-stretch md:justify-end md:overflow-visible md:border-b-0 md:pt-0"
         >
           {/* Shared w-fit relative stage: Halo ring and interactive character share identical center axis */}
           <div

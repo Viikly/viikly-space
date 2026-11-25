@@ -176,11 +176,11 @@ function PortalHome() {
             type="button"
             onClick={() => setSpotlightOpen(true)}
             aria-label="打开快捷指令搜索"
-            className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-white/85 bg-white/75 px-3 py-1.5 text-[11px] font-medium text-sky-950/75 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/90 hover:text-sky-800"
+            className="font-mono-tech inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/85 bg-white/78 px-3 py-1.5 text-[11px] font-medium text-sky-950/80 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/92 hover:text-sky-800"
           >
             <Search className="h-3.5 w-3.5 text-sky-600" />
             <span className="hidden sm:inline">搜索</span>
-            <kbd className="rounded border border-sky-200/80 bg-white/90 px-1.5 py-0.2 text-[9px] text-sky-700">
+            <kbd className="hidden rounded border border-sky-200/80 bg-white/90 px-1.5 py-0.2 text-[9px] text-sky-700 sm:inline-block">
               ⌘K
             </kbd>
           </button>
@@ -236,7 +236,7 @@ function PortalHome() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.6, delay: 0.34 }}
-                    className="mt-3 max-w-lg border-l-2 border-sky-400/70 pl-3 text-xs leading-relaxed tracking-wide text-slate-600 sm:text-sm"
+                    className="mt-3 max-w-lg rounded-r-xl border-l-2 border-sky-400/80 bg-white/45 px-3 py-1.5 text-xs leading-relaxed tracking-wide text-slate-700 backdrop-blur-xs sm:text-sm"
                   >
                     {data.portal.ambientNote}
                   </motion.p>

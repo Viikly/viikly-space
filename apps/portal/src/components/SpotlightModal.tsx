@@ -226,23 +226,23 @@ export function SpotlightModal({
             role="dialog"
             aria-modal="true"
             aria-label="Spotlight 极速指令启动器"
-            className="w-full max-w-xl overflow-hidden rounded-3xl border border-white/95 bg-white/88 shadow-[0_32px_72px_-20px_rgba(14,116,184,0.38)] backdrop-blur-2xl"
+            className="w-full max-w-2xl overflow-hidden rounded-3xl border border-white/95 bg-white/90 shadow-[0_32px_72px_-20px_rgba(14,116,184,0.38)] backdrop-blur-2xl"
           >
-            <div className="flex items-center gap-3 border-b border-sky-100 px-5 py-4">
+            <div className="flex items-center gap-3 border-b border-sky-100 px-5 py-4 focus-within:border-sky-300">
               <Search className="h-4.5 w-4.5 shrink-0 text-sky-600" />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="检索子域名、学习手记、联络方式或切换天光..."
-                className="w-full bg-transparent text-sm text-slate-900 placeholder-slate-400 outline-none"
+                placeholder="检索航线、手记、联络或天光..."
+                className="w-full bg-transparent text-sm text-slate-900 placeholder-slate-400 outline-none focus-visible:outline-none"
               />
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="关闭搜索"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white/80 text-slate-500 hover:border-sky-300 hover:text-sky-600"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 transition-colors hover:border-sky-300 hover:text-sky-600"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -255,7 +255,7 @@ export function SpotlightModal({
               </div>
             ) : null}
 
-            <div className="max-h-[54vh] overflow-y-auto p-2.5">
+            <div className="daylight-scroll max-h-[54vh] overflow-y-auto p-2.5 pr-2">
               {filtered.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-xs text-slate-400">
                   <Sparkles className="mb-2 h-5 w-5 text-sky-300" />
@@ -309,9 +309,10 @@ export function SpotlightModal({
               )}
             </div>
 
-            <div className="font-mono-tech flex items-center justify-between border-t border-sky-100 bg-sky-50/50 px-5 py-2.5 text-[10px] text-slate-500">
-              <span>↑↓ 选择 · ENTER 执行 · ESC 关闭</span>
-              <span>VIIKLY SPOTLIGHT</span>
+            <div className="font-mono-tech flex items-center justify-between gap-2 border-t border-sky-100 bg-sky-50/65 px-5 py-2.5 text-[10px] font-medium text-slate-600">
+              <span className="hidden sm:inline">↑↓ 选择 · ENTER 执行 · ESC 关闭</span>
+              <span className="sm:hidden">点选执行 · ESC</span>
+              <span className="shrink-0 text-sky-700/80">VIIKLY SPOTLIGHT</span>
             </div>
           </motion.div>
         </motion.div>

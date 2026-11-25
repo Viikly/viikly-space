@@ -12,7 +12,7 @@ export function ComplianceFooter({ compliance }: ComplianceFooterProps) {
 
   return (
     <footer className="relative z-10 mt-10 flex w-full justify-center px-4 pb-6">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full border border-white/85 bg-white/65 px-5 py-2.5 text-xs text-slate-600 shadow-[0_10px_30px_-18px_rgba(14,116,184,0.3)] backdrop-blur-lg">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-white/85 bg-white/72 px-5 py-2.5 text-xs text-slate-600 shadow-[0_10px_30px_-18px_rgba(14,116,184,0.3)] backdrop-blur-lg sm:rounded-full">
         <span>
           © {year} {compliance.copyrightOwner} · {compliance.siteName}
         </span>

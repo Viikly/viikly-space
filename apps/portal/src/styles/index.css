@@ -150,3 +150,33 @@
     opacity: 1;
   }
 }
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid rgba(14, 165, 233, 0.72);
+  outline-offset: 2px;
+}
+
+.daylight-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.4) transparent;
+}
+
+.daylight-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.daylight-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.daylight-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.38);
+}
+
+.daylight-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(14, 165, 233, 0.62);
+}
