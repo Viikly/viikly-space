@@ -33,7 +33,7 @@ const FRAGMENT_SHADER = `
   uniform vec2 u_pointer;
   uniform float u_pointer_active;
   uniform vec3 u_ripples[6];
-  uniform vec3 u_wake[12];
+  uniform vec3 u_wake[14];
   uniform vec3 u_themeWeights;
 
   float hash21(vec2 p) {
@@ -80,10 +80,11 @@ const FRAGMENT_SHADER = `
     float lakeDepth = clamp((horizonY - uv.y) / horizonY, 0.0, 1.0);
     float yPersp = mix(2.85, 1.85, lakeDepth);
 
-    // 1. Lake-only perspective elliptical ripples & continuous capsule-segment wake
+    // 1. Lake-only perspective elliptical ripples & Anime Kelvin Boat Wake (strictly max() envelope, never additive fog)
     vec2 refractOffset = vec2(0.0);
     float crestIntensity = 0.0;
-    float wakeFoamMask = 0.0;
+    float wakeEdge = 0.0;
+    float wakeInner = 0.0;
 
     if (lakeMask > 0.001) {
       vec2 pDiff = vec2((uv.x - u_pointer.x) * aspect, (uv.y - u_pointer.y) * yPersp);
@@ -92,9 +93,7 @@ const FRAGMENT_SHADER = `
       vec2 pDir = pDist > 0.0001
         ? normalize(vec2(pDiff.x, pDiff.y / yPersp))
         : vec2(0.0);
-      refractOffset += pDir * pWave * 0.0044;
-      crestIntensity += abs(pWave) * 0.28;
-      wakeFoamMask += exp(-pDist * 18.0) * u_pointer_active * 0.32;
+      refractOffset += pDir * pWave * 0.0028;
 
       for (int i = 0; i < 6; i++) {
         vec3 r = u_ripples[i];
@@ -109,45 +108,70 @@ const FRAGMENT_SHADER = `
             vec2 dir = d > 0.0001
               ? normalize(vec2(rDiff.x, rDiff.y / yPersp))
               : vec2(0.0);
-            refractOffset += dir * ring * 0.012 * lakeMask;
-            crestIntensity += abs(ring) * 0.72 * lakeMask;
-            wakeFoamMask += band * exp(-age * 2.2) * 0.85;
+            refractOffset += dir * ring * 0.011 * lakeMask;
+            crestIntensity += abs(ring) * 0.65 * lakeMask;
+            wakeEdge = max(wakeEdge, band * exp(-age * 2.1) * 0.85);
           }
         }
       }
 
-      // Continuous capsule-segment water wake across ordered u_wake[0..11]
+      // Continuous Polyline SDF for Anime Kelvin Boat Wake across u_wake[0..13]
       vec2 pPersp = vec2(uv.x * aspect, uv.y * yPersp);
+      float minSd = 999.0;
+      float bestAge = -1.0;
+      float bestIdx = 0.0;
+      vec2 bestClosest = vec2(0.0);
       vec3 wA = u_wake[0];
-      for (int i = 1; i < 12; i++) {
+      for (int i = 1; i < 14; i++) {
         vec3 wB = u_wake[i];
         if (wA.z > 0.0 && wB.z > 0.0) {
           float dtNode = abs(wB.z - wA.z);
           float distNode = distance(wA.xy, wB.xy);
-          if (dtNode < 0.26 && distNode < 0.20) {
+          if (dtNode < 0.28 && distNode < 0.22) {
             vec2 a = vec2(wA.x * aspect, wA.y * yPersp);
             vec2 b = vec2(wB.x * aspect, wB.y * yPersp);
             vec2 ab = b - a;
             float tSeg = clamp(dot(pPersp - a, ab) / max(dot(ab, ab), 0.00001), 0.0, 1.0);
             vec2 closest = mix(a, b, tSeg);
             float segAge = u_time - mix(wA.z, wB.z, tSeg);
-            if (segAge >= 0.0 && segAge < 1.05) {
+            if (segAge >= 0.0 && segAge < 1.35) {
               float sd = length(pPersp - closest);
-              float wr = 0.008 + segAge * 0.145;
-              float wBand = exp(-pow((sd - wr) * 20.0, 2.0));
-              float wRing = sin((sd - wr) * 54.0) * wBand * exp(-segAge * 2.1);
-              float wCore = exp(-pow(sd * 24.0, 2.0)) * exp(-segAge * 2.6);
-              vec2 wDir = sd > 0.0001
-                ? normalize(vec2(pPersp.x - closest.x, (pPersp.y - closest.y) / yPersp))
-                : vec2(0.0);
-              refractOffset += wDir * wRing * 0.0082 * lakeMask;
-              crestIntensity += abs(wRing) * 0.62 * lakeMask;
-              wakeFoamMask += (wBand * exp(-segAge * 2.1) * 0.72 + wCore * 0.62);
+              if (sd < minSd) {
+                minSd = sd;
+                bestAge = segAge;
+                bestIdx = float(i - 1) + tSeg;
+                bestClosest = closest;
+              }
             }
           }
         }
         wA = wB;
       }
+
+      if (bestAge >= 0.0) {
+        float lifeP = bestAge / 1.35;
+        float idxFade = smoothstep(0.0, 2.8, bestIdx);
+        float decay = pow(1.0 - lifeP, 1.35) * idxFade;
+        float halfW = 0.002 + bestAge * 0.048;
+        vec2 wobP = vec2(uv.x * 28.0 + uv.y * 44.0, uv.y * 62.0 - uv.x * 21.0);
+        float edgeWobble = (vnoise(wobP + vec2(u_time * 0.45, -u_time * 0.35)) - 0.5) * 0.34;
+        float uCross = (minSd / halfW) + edgeWobble;
+
+        float arm = exp(-pow((uCross - 0.85) * 3.2, 2.0)) * decay;
+        float bow = exp(-pow(uCross * 1.4, 2.0)) * exp(-bestAge * 9.0) * idxFade;
+        float bed = smoothstep(1.12, 0.52, uCross) * (0.36 + 0.48 * smoothstep(0.10, 0.78, uCross)) * decay;
+
+        wakeEdge = max(arm, bow);
+        wakeInner = bed;
+
+        vec2 wDir = minSd > 0.0001
+          ? normalize(vec2(pPersp.x - bestClosest.x, (pPersp.y - bestClosest.y) / yPersp))
+          : vec2(0.0);
+        float rimWave = sin((minSd - halfW) * 58.0) * exp(-pow((uCross - 0.95) * 3.4, 2.0)) * decay;
+        refractOffset += wDir * rimWave * 0.0046 * lakeMask;
+      }
+
+      refractOffset = clamp(refractOffset, vec2(-0.016), vec2(0.016));
     }
 
     // 2. Serene Anime Water Mirror Lake Zone (organic 2D noise glints, zero jelly scanlines)
@@ -223,16 +247,30 @@ const FRAGMENT_SHADER = `
       color = mix(color, clamp(sunsetTint, 0.0, 1.0), wSunset * 0.88);
     }
 
-    // 4. Shader-Native Horizontal Broken Anime Glint Foam along Lake Ripples & Wake Spine (pure luminous white across all themes)
-    if (lakeMask > 0.001 && (wakeFoamMask > 0.005 || crestIntensity > 0.005)) {
-      float wf1 = vnoise(vec2(uv.x * 26.0 + u_time * 0.65, lakeDepth * 140.0 - u_time * 0.8));
-      float wf2 = vnoise(vec2(uv.x * 54.0 - u_time * 0.45, lakeDepth * 225.0 + u_time * 0.55));
-      float horizFoam = smoothstep(0.28, 0.72, wf1 * 0.62 + wf2 * 0.38);
-      float crispGlint = smoothstep(0.54, 0.82, wf1 * wf2 * 1.95);
-      float foamLuma = clamp(wakeFoamMask, 0.0, 1.25) * (0.24 + 0.58 * horizFoam + 0.55 * crispGlint);
-      float waveHighlight = clamp(crestIntensity, 0.0, 1.0) * (0.24 + 0.32 * horizFoam);
-      float lakeGlow = clamp((foamLuma * 0.72 + waveHighlight * 0.42) * lakeMask, 0.0, 0.84);
-      color = mix(color, vec3(0.96, 0.995, 1.0), lakeGlow);
+    // 4. Rotated 3-Octave Billowing FBM Anime Kelvin Boat Wake Sea-Foam (unified pure white across all themes)
+    if (lakeMask > 0.001 && (wakeEdge > 0.005 || wakeInner > 0.005)) {
+      mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+      vec2 p0 = (rot * vec2(uv.x * aspect, uv.y * 2.1)) * 42.0 + vec2(u_time * 0.28, -u_time * 0.22);
+      vec2 p1 = (rot * p0) * 2.15 + vec2(3.7 - u_time * 0.35, 1.9 + u_time * 0.27);
+      vec2 p2 = (rot * p1) * 2.25 + vec2(-5.2 + u_time * 0.20, 4.4);
+
+      float f1 = vnoise(p0);
+      float f2 = vnoise(p1);
+      float f3 = vnoise(p2);
+      float fbmFoam = f1 * 0.50 + f2 * 0.33 + f3 * 0.17;
+
+      // Billowing frothy V-arms + scattered inner tufts + fine spray flecks
+      float armFoam = smoothstep(0.30, 0.56, wakeEdge * (0.28 + 1.38 * fbmFoam));
+      float innerTufts = smoothstep(0.46, 0.68, wakeInner * (0.20 + 1.25 * (f2 * 0.65 + f3 * 0.35)));
+      float fineSpray = smoothstep(0.68, 0.82, f3 * (0.45 + 0.90 * max(wakeEdge, wakeInner)));
+
+      float waterSheen = max(wakeEdge * 0.50, wakeInner * 0.30) * smoothstep(0.18, 0.52, fbmFoam);
+      float foamAlpha = clamp(max(max(armFoam * 0.92, innerTufts * 0.64), fineSpray * 0.78), 0.0, 0.92);
+      float rimShadow = smoothstep(0.22, 0.42, max(wakeEdge, wakeInner * 0.7) * (0.25 + 1.25 * fbmFoam)) * (1.0 - foamAlpha);
+
+      color = mix(color, color * vec3(0.76, 0.90, 0.98), rimShadow * 0.36 * lakeMask);
+      color = mix(color, mix(color, vec3(0.95, 0.99, 1.0), 0.52), waterSheen * (1.0 - foamAlpha) * lakeMask);
+      color = mix(color, vec3(0.98, 0.996, 1.0), foamAlpha * lakeMask);
     }
 
     gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
@@ -264,7 +302,7 @@ interface SkySparkle {
   twinklePhase: number;
 }
 
-const MAX_SKY_SPARKLES = 72;
+const MAX_SKY_SPARKLES = 140;
 
 interface SkyWaterCanvasProps {
   skyTheme?: SkyTheme;
@@ -396,7 +434,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
-    const glWake = new Float32Array(36);
+    const glWake = new Float32Array(42);
     const themeWeights: [number, number, number] = [...THEME_WEIGHT_TARGETS[skyThemeRef.current]];
 
     let width = 0;
@@ -422,8 +460,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let lastSparkleX = -9999;
     let lastSparkleY = -9999;
     let lastSparkleTs = 0;
-    let nextSparkleDist = 11 + Math.random() * 9;
-    let nextSparkleInterval = 18 + Math.random() * 16;
+    let nextSparkleDist = 5 + Math.random() * 5;
+    let nextSparkleInterval = 10 + Math.random() * 8;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals (preserved untouched)
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -453,12 +491,12 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const elapsed = (performance.now() - startTs) / 1000;
       const nx = px / Math.max(width, 1);
       const ny = 1.0 - py / Math.max(height, 1);
-      for (let i = 0; i < 33; i++) {
+      for (let i = 0; i < 39; i++) {
         glWake[i] = glWake[i + 3];
       }
-      glWake[33] = nx;
-      glWake[34] = ny;
-      glWake[35] = Math.max(0.01, elapsed);
+      glWake[39] = nx;
+      glWake[40] = ny;
+      glWake[41] = Math.max(0.01, elapsed);
     };
 
     const registerClickRipple = (px: number, py: number) => {
@@ -484,16 +522,16 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const vyBias = Math.max(-9, Math.min(9, moveDy)) * 0.16;
       for (let i = 0; i < count; i++) {
         const theta = Math.random() * Math.PI * 2;
-        const r = 6 + Math.random() * 18;
-        const isStar = Math.random() < 0.45;
+        const r = 5 + Math.random() * 19;
+        const isStar = Math.random() < 0.48;
         pushSparkle({
           x: cx + Math.cos(theta) * r,
           y: cy + Math.sin(theta) * r,
           vx: vxBias + Math.cos(theta) * (0.18 + Math.random() * 0.35) + 0.22,
           vy: vyBias + Math.sin(theta) * (0.18 + Math.random() * 0.35) - 0.14,
-          size: isStar ? 3.2 + Math.random() * 3.6 : 1.0 + Math.random() * 1.1,
+          size: isStar ? 2.6 + Math.random() * 4.6 : 1.0 + Math.random() * 1.2,
           age: 0,
-          life: 0.78 + Math.random() * 0.6,
+          life: 0.9 + Math.random() * 0.65,
           kind: isStar ? 'star' : 'dust',
           angle: Math.random() * Math.PI,
           spin: (Math.random() - 0.5) * 1.1,
@@ -503,19 +541,19 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     };
 
     const spawnSkyClickSparkles = (cx: number, cy: number) => {
-      const count = 12 + Math.floor(Math.random() * 5);
+      const count = 16 + Math.floor(Math.random() * 7);
       for (let i = 0; i < count; i++) {
         const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
-        const speed = 0.5 + Math.random() * 0.6;
+        const speed = 0.5 + Math.random() * 0.65;
         const isStar = i % 2 === 0;
         pushSparkle({
-          x: cx + Math.cos(angle) * (4 + Math.random() * 10),
-          y: cy + Math.sin(angle) * (4 + Math.random() * 10),
+          x: cx + Math.cos(angle) * (4 + Math.random() * 11),
+          y: cy + Math.sin(angle) * (4 + Math.random() * 11),
           vx: Math.cos(angle) * speed + 0.2,
           vy: Math.sin(angle) * speed - 0.15,
-          size: isStar ? 3.6 + Math.random() * 3.2 : 1.05 + Math.random() * 1.05,
+          size: isStar ? 3.0 + Math.random() * 4.2 : 1.05 + Math.random() * 1.15,
           age: 0,
-          life: 0.85 + Math.random() * 0.53,
+          life: 0.95 + Math.random() * 0.58,
           kind: isStar ? 'star' : 'dust',
           angle: Math.random() * Math.PI,
           spin: (Math.random() - 0.5) * 1.25,
@@ -572,9 +610,9 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const horizonY = getHorizonPxY();
 
       if (e.clientY >= horizonY - 4) {
-        // Lake Zone: feed shader-native horizontal glint wake & perspective elliptical ripples (zero 2D stickers)
+        // Lake Zone: feed WebGL Anime Kelvin Boat Wake nodes (zero 2D stickers)
         const distFromWake = Math.hypot(e.clientX - lastWakeX, e.clientY - lastWakeY);
-        if (distFromWake >= 11 && now - lastWakeTs >= 14) {
+        if (distFromWake >= 10 && now - lastWakeTs >= 12) {
           pushWakeNode(e.clientX, e.clientY);
           lastWakeX = e.clientX;
           lastWakeY = e.clientY;
@@ -583,15 +621,15 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       }
 
       if (e.clientY < horizonY) {
-        // Sky Zone: scatter crisp anime 4-point needle sparkles (✦) & fine stardust (zero lines/wires)
+        // Sky Zone: denser anime 4-point needle sparkles (✦) & fine stardust (zero lines/wires)
         const distFromSparkle = Math.hypot(e.clientX - lastSparkleX, e.clientY - lastSparkleY);
         if (distFromSparkle >= nextSparkleDist && now - lastSparkleTs >= nextSparkleInterval) {
-          spawnSkyMoveSparkles(e.clientX, e.clientY, moveDx, moveDy, moveDist > 20 ? 2 : 1);
+          spawnSkyMoveSparkles(e.clientX, e.clientY, moveDx, moveDy, moveDist > 16 ? 3 : 2);
           lastSparkleX = e.clientX;
           lastSparkleY = e.clientY;
           lastSparkleTs = now;
-          nextSparkleDist = 11 + Math.random() * 9;
-          nextSparkleInterval = 18 + Math.random() * 16;
+          nextSparkleDist = 5 + Math.random() * 5;
+          nextSparkleInterval = 10 + Math.random() * 8;
         }
       }
     };
