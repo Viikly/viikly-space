@@ -107,16 +107,16 @@ const FRAGMENT_SHADER = `
       vec3 w = u_wake[i];
       if (w.z > 0.0) {
         float age = u_time - w.z;
-        if (age >= 0.0 && age < 0.72) {
+        if (age >= 0.0 && age < 0.88) {
           vec2 wPos = vec2(w.x * aspect, w.y);
           float wd = distance(scaled, wPos);
-          float wr = 0.008 + age * 0.145;
-          float wBand = exp(-pow((wd - wr) * 28.0, 2.0));
-          float wRing = sin((wd - wr) * 62.0) * wBand * exp(-age * 3.1);
+          float wr = 0.012 + age * 0.195;
+          float wBand = exp(-pow((wd - wr) * 20.0, 2.0));
+          float wRing = sin((wd - wr) * 52.0) * wBand * exp(-age * 2.6);
           vec2 wDir = wd > 0.0001 ? (scaled - wPos) / wd : vec2(0.0);
-          float wakeZone = mix(1.0, 0.42, smoothstep(0.32, 0.62, uv.y));
-          refractOffset += wDir * wRing * 0.0046 * wakeZone;
-          crestIntensity += abs(wRing) * 0.42 * wakeZone;
+          float wakeZone = mix(1.0, 0.55, smoothstep(0.32, 0.62, uv.y));
+          refractOffset += wDir * wRing * 0.0064 * wakeZone;
+          crestIntensity += abs(wRing) * 0.56 * wakeZone;
         }
       }
     }
@@ -224,14 +224,17 @@ interface FoamParticle {
   size: number;
   length: number;
   angle: number;
+  spin: number;
+  aspect: number;
   curve: number;
   age: number;
   life: number;
-  kind: 'spray' | 'crest';
+  kind: 'spray' | 'flake' | 'crest';
   gravity: number;
 }
 
-const MAX_FOAM_PARTICLES = 96;
+const MAX_FOAM_PARTICLES = 165;
+const FOAM_FLAKE_RADII = [1.05, 0.72, 1.15, 0.68, 0.94];
 
 interface SkyWaterCanvasProps {
   skyTheme?: SkyTheme;
@@ -390,8 +393,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let lastWakeX = -9999;
     let lastWakeY = -9999;
     let lastWakeTs = 0;
-    let nextDistThreshold = 8 + Math.random() * 8;
-    let nextMinIntervalMs = 16 + Math.random() * 18;
+    let nextDistThreshold = 6 + Math.random() * 5;
+    let nextMinIntervalMs = 11 + Math.random() * 11;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -405,7 +408,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
     }));
 
-    // Unified crystal sea-foam spray & fleeting short wave crests (invariant bright white/glacier-cyan across all SkyThemes)
+    // Unified crystal sea-foam spray, organic white foam fragments & short wave crests (invariant across all SkyThemes)
     const foamParticles: FoamParticle[] = [];
 
     const pushFoam = (particle: FoamParticle) => {
@@ -436,88 +439,98 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     ) => {
       if (prefersReducedMotion) return;
       const moveAngle = Math.atan2(moveDy, moveDx);
-      const sprayCount = moveDist > 18 ? 4 : 3;
+      const count = moveDist > 16 ? 7 : 5;
 
-      for (let i = 0; i < sprayCount; i++) {
+      for (let i = 0; i < count; i++) {
         const side = i % 2 === 0 ? 1 : -1;
-        const flankOffset = side * (0.55 + Math.random() * 0.8);
+        const flankOffset = side * (0.5 + Math.random() * 0.9);
         const angle = moveAngle + flankOffset;
-        const kick = 0.8 + Math.random() * 1.4;
-        const rOffset = 3 + Math.random() * 8;
+        const kick = 0.85 + Math.random() * 1.55;
+        const rOffset = 4 + Math.random() * 11;
+        const isFlake = Math.random() < 0.45;
         pushFoam({
           x: cx + Math.cos(angle) * rOffset,
           y: cy + Math.sin(angle) * rOffset,
-          vx: Math.cos(angle) * kick + Math.max(-8, Math.min(8, moveDx)) * 0.12,
-          vy: Math.sin(angle) * kick - (0.25 + Math.random() * 0.6),
-          size: 0.85 + Math.random() * 1.15,
+          vx: Math.cos(angle) * kick + Math.max(-9, Math.min(9, moveDx)) * 0.14,
+          vy: Math.sin(angle) * kick - (0.28 + Math.random() * 0.65),
+          size: isFlake ? 1.8 + Math.random() * 2.8 : 1.25 + Math.random() * 1.65,
           length: 0,
-          angle: 0,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 1.8,
+          aspect: 0.55 + Math.random() * 0.35,
           curve: 0,
           age: 0,
-          life: 0.42 + Math.random() * 0.32,
-          kind: 'spray',
-          gravity: 0.064 + Math.random() * 0.02,
+          life: 0.52 + Math.random() * 0.4,
+          kind: isFlake ? 'flake' : 'spray',
+          gravity: (isFlake ? 0.056 : 0.068) + Math.random() * 0.02,
         });
       }
 
-      if (moveDist > 10) {
+      if (moveDist > 8) {
         const side = Math.random() < 0.5 ? 1 : -1;
         const angle = moveAngle + side * (0.65 + Math.random() * 0.6);
         const crestAngle = angle + (Math.random() - 0.5) * 0.4;
         pushFoam({
-          x: cx + Math.cos(angle) * 5,
-          y: cy + Math.sin(angle) * 5,
-          vx: Math.cos(angle) * (1.1 + Math.random() * 0.7),
-          vy: Math.sin(angle) * (0.9 + Math.random() * 0.6) - 0.3,
-          size: 1.1 + Math.random() * 0.55,
-          length: 4.5 + Math.random() * 4.3,
+          x: cx + Math.cos(angle) * 6,
+          y: cy + Math.sin(angle) * 6,
+          vx: Math.cos(angle) * (1.2 + Math.random() * 0.8),
+          vy: Math.sin(angle) * (0.95 + Math.random() * 0.6) - 0.35,
+          size: 1.3 + Math.random() * 0.7,
+          length: 6.0 + Math.random() * 6.0,
           angle: crestAngle,
-          curve: (Math.random() - 0.5) * 2.4,
+          spin: 0,
+          aspect: 1,
+          curve: (Math.random() - 0.5) * 2.8,
           age: 0,
-          life: 0.26 + Math.random() * 0.14,
+          life: 0.3 + Math.random() * 0.18,
           kind: 'crest',
-          gravity: 0.04,
+          gravity: 0.042,
         });
       }
     };
 
     const spawnClickFoam = (cx: number, cy: number) => {
       if (prefersReducedMotion) return;
-      const sprayCount = 20 + Math.floor(Math.random() * 5);
-      for (let i = 0; i < sprayCount; i++) {
-        const angle = (i / sprayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-        const initDist = 3 + Math.random() * 9;
-        const speedH = 1.1 + Math.random() * 1.5;
+      const burstCount = 26 + Math.floor(Math.random() * 7);
+      for (let i = 0; i < burstCount; i++) {
+        const angle = (i / burstCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+        const initDist = 4 + Math.random() * 11;
+        const speedH = 1.2 + Math.random() * 1.8;
+        const isFlake = Math.random() < 0.45;
         pushFoam({
           x: cx + Math.cos(angle) * initDist,
           y: cy + Math.sin(angle) * initDist,
           vx: Math.cos(angle) * speedH,
-          vy: Math.sin(angle) * (speedH * 0.75) - (1.0 + Math.random() * 1.5),
-          size: 0.9 + Math.random() * 1.1,
+          vy: Math.sin(angle) * (speedH * 0.78) - (1.05 + Math.random() * 1.65),
+          size: isFlake ? 2.0 + Math.random() * 2.6 : 1.3 + Math.random() * 1.6,
           length: 0,
-          angle: 0,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 2.2,
+          aspect: 0.55 + Math.random() * 0.35,
           curve: 0,
           age: 0,
-          life: 0.5 + Math.random() * 0.34,
-          kind: 'spray',
-          gravity: 0.075 + Math.random() * 0.02,
+          life: 0.55 + Math.random() * 0.37,
+          kind: isFlake ? 'flake' : 'spray',
+          gravity: (isFlake ? 0.062 : 0.075) + Math.random() * 0.022,
         });
       }
 
-      const crestCount = 3 + (Math.random() < 0.5 ? 1 : 0);
+      const crestCount = 4 + (Math.random() < 0.5 ? 1 : 0);
       for (let i = 0; i < crestCount; i++) {
-        const angle = (i / crestCount) * Math.PI * 2 + Math.random() * 0.9;
+        const angle = (i / crestCount) * Math.PI * 2 + Math.random() * 0.85;
         pushFoam({
-          x: cx + Math.cos(angle) * (6 + Math.random() * 8),
-          y: cy + Math.sin(angle) * (6 + Math.random() * 6),
-          vx: Math.cos(angle) * (1.2 + Math.random() * 0.9),
-          vy: Math.sin(angle) * 0.9 - (0.55 + Math.random() * 0.65),
-          size: 1.15 + Math.random() * 0.45,
-          length: 5.0 + Math.random() * 4.5,
+          x: cx + Math.cos(angle) * (7 + Math.random() * 10),
+          y: cy + Math.sin(angle) * (7 + Math.random() * 7),
+          vx: Math.cos(angle) * (1.3 + Math.random() * 1.0),
+          vy: Math.sin(angle) * 0.95 - (0.6 + Math.random() * 0.7),
+          size: 1.35 + Math.random() * 0.6,
+          length: 6.0 + Math.random() * 5.8,
           angle: angle + (Math.random() - 0.5) * 0.45,
-          curve: (Math.random() - 0.5) * 2.6,
+          spin: 0,
+          aspect: 1,
+          curve: (Math.random() - 0.5) * 2.8,
           age: 0,
-          life: 0.26 + Math.random() * 0.14,
+          life: 0.3 + Math.random() * 0.18,
           kind: 'crest',
           gravity: 0.045,
         });
@@ -582,7 +595,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
       const now = performance.now();
       const distFromWake = Math.hypot(e.clientX - lastWakeX, e.clientY - lastWakeY);
-      if (distFromWake >= 26 && now - lastWakeTs >= 38) {
+      if (distFromWake >= 20 && now - lastWakeTs >= 30) {
         registerWakeNode(e.clientX, e.clientY);
         lastWakeX = e.clientX;
         lastWakeY = e.clientY;
@@ -595,8 +608,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         lastSpawnX = e.clientX;
         lastSpawnY = e.clientY;
         lastSpawnTs = now;
-        nextDistThreshold = 8 + Math.random() * 8;
-        nextMinIntervalMs = 16 + Math.random() * 18;
+        nextDistThreshold = 6 + Math.random() * 5;
+        nextMinIntervalMs = 11 + Math.random() * 11;
       }
     };
 
@@ -734,6 +747,9 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
           p.vy = p.vy * Math.pow(0.96, dtFactor) + p.gravity * dtFactor;
           p.x += p.vx * dtFactor;
           p.y += p.vy * dtFactor;
+          if (p.kind === 'flake') {
+            p.angle += p.spin * dtSec;
+          }
 
           const prog = p.age / p.life;
           const fadeIn = Math.min(1, prog / 0.08);
@@ -754,7 +770,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
             // Luminous pale glacier-cyan sheen (keeps bright white foam visible over white clouds)
             fgCtx.lineWidth = w * 1.75;
-            fgCtx.strokeStyle = 'rgba(125, 211, 252, 0.44)';
+            fgCtx.strokeStyle = 'rgba(125, 211, 252, 0.46)';
             fgCtx.beginPath();
             fgCtx.moveTo(-halfLen, 0);
             fgCtx.quadraticCurveTo(0, -p.curve, halfLen, 0);
@@ -762,14 +778,45 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
             // Crisp pure-white crest core
             fgCtx.lineWidth = w * 0.85;
-            fgCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+            fgCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
             fgCtx.stroke();
+          } else if (p.kind === 'flake') {
+            // Soft organic white sea-foam fragment with pale glacier-aqua shadow halo
+            const scale = p.size * (1 - prog * 0.38);
+            if (scale > 0.35) {
+              fgCtx.translate(p.x, p.y);
+              fgCtx.rotate(p.angle);
+              fgCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+              fgCtx.shadowColor = 'rgba(56, 189, 248, 0.52)';
+              fgCtx.shadowBlur = 4;
+
+              const n = FOAM_FLAKE_RADII.length;
+              const pts: [number, number][] = [];
+              for (let k = 0; k < n; k++) {
+                const theta = (k / n) * Math.PI * 2;
+                const rad = scale * FOAM_FLAKE_RADII[k];
+                pts.push([Math.cos(theta) * rad, Math.sin(theta) * rad * p.aspect]);
+              }
+              fgCtx.beginPath();
+              const startMidX = (pts[n - 1][0] + pts[0][0]) * 0.5;
+              const startMidY = (pts[n - 1][1] + pts[0][1]) * 0.5;
+              fgCtx.moveTo(startMidX, startMidY);
+              for (let k = 0; k < n; k++) {
+                const next = (k + 1) % n;
+                const midX = (pts[k][0] + pts[next][0]) * 0.5;
+                const midY = (pts[k][1] + pts[next][1]) * 0.5;
+                fgCtx.quadraticCurveTo(pts[k][0], pts[k][1], midX, midY);
+              }
+              fgCtx.closePath();
+              fgCtx.fill();
+            }
           } else {
             const r = p.size * (1 - prog * 0.25);
-            if (r > 0.2) {
+            if (r > 0.25) {
               const sprayGrad = fgCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.45);
               sprayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-              sprayGrad.addColorStop(0.52, 'rgba(125, 211, 252, 0.68)');
+              sprayGrad.addColorStop(0.52, 'rgba(125, 211, 252, 0.72)');
+              sprayGrad.addColorStop(0.85, 'rgba(56, 189, 248, 0.32)');
               sprayGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
               fgCtx.fillStyle = sprayGrad;
               fgCtx.beginPath();
