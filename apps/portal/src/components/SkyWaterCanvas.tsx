@@ -78,29 +78,35 @@ const FRAGMENT_SHADER = `
           float band = exp(-pow((d - radius) * 20.0, 2.0));
           float ring = sin((d - radius) * 56.0) * band * exp(-age * 2.1);
           vec2 dir = d > 0.0001 ? (scaled - rPos) / d : vec2(0.0);
-          refractOffset += dir * ring * 0.014;
-          crestIntensity += abs(ring) * 0.85;
+          refractOffset += dir * ring * 0.011;
+          crestIntensity += abs(ring) * 0.72;
         }
       }
     }
 
-    // 2. Full-frame Water Mirror Lake Zone (bottom ~39.5%)
+    // 2. Full-frame Water Mirror Lake Zone (bottom ~39.5% — calm perspective micro-ripples)
     float horizonY = 0.395;
     vec2 waterDistort = vec2(0.0);
     float waterShimmer = 0.0;
 
     if (uv.y < horizonY) {
       float depth = clamp((horizonY - uv.y) / horizonY, 0.0, 1.0);
-      float persp = 1.0 / (0.16 + depth * 1.3);
-      float w1 = sin(uv.y * 86.0 - u_time * 2.8 + uv.x * 16.0);
-      float w2 = cos(uv.x * 26.0 + u_time * 2.1 + persp * 1.5);
-      float w3 = sin(persp * 8.5 - u_time * 2.4 + uv.x * 11.0);
+      float fadeFromHorizon = smoothstep(0.0, 0.09, depth);
+      float zDist = 1.0 / (0.08 + depth * 1.45);
 
-      waterDistort.x = (w1 * 0.0075 + w2 * 0.0045) * (0.25 + depth * 0.8);
-      waterDistort.y = (w2 * 0.0042 + w3 * 0.0032) * (0.20 + depth * 0.68);
+      float r1 = sin(zDist * 26.0 - u_time * 1.45 + sin(uv.x * 9.0 + u_time * 0.45) * 0.8);
+      float r2 = sin(zDist * 48.0 + u_time * 1.15 - uv.x * 4.5);
+      float r3 = cos(zDist * 74.0 - u_time * 1.9 + uv.x * 7.0);
+      float rippleWave = r1 * 0.50 + r2 * 0.32 + r3 * 0.18;
 
-      float glintBand = pow(max(0.0, sin(uv.x * 38.0 + u_time * 2.3 + w1) * 0.5 + 0.5), 7.0);
-      waterShimmer = glintBand * (0.07 + 0.10 * depth);
+      float amp = fadeFromHorizon * (0.00055 + depth * 0.00145);
+      waterDistort.x = rippleWave * amp * 1.05;
+      waterDistort.y = (r1 * 0.45 + r3 * 0.55) * amp * 0.42;
+
+      float sunCol = exp(-pow((uv.x - 0.62) * 2.1, 2.0));
+      float microCrest = pow(max(0.0, r2 * r3), 6.0);
+      float sparkleMod = 0.55 + 0.45 * sin(uv.x * 19.0 + u_time * 1.3 + r1 * 1.2);
+      waterShimmer = microCrest * sparkleMod * fadeFromHorizon * (0.045 + 0.085 * sunCol) * (0.35 + 0.65 * depth);
     }
 
     // Zero RGB separation when calm, slight prismatic glint only on active ripple crests
@@ -383,7 +389,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
     const resize = () => {
       const rawDpr = window.devicePixelRatio || 1;
-      glDpr = Math.min(rawDpr, 2);
+      glDpr = Math.min(rawDpr, 1.5);
       fgDpr = Math.min(rawDpr, 1.5);
       width = window.innerWidth;
       height = window.innerHeight;
