@@ -1,5 +1,31 @@
 import { z } from 'zod';
 
+const isHttpOrHttpsUrl = (raw: string): boolean => {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+export const httpUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine(isHttpOrHttpsUrl, 'URL must use http:// or https:// protocol');
+
+export const optionalImageUrlSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((val) => {
+    if (!val) return true;
+    if (val.startsWith('/uploads/') || val.startsWith('/images/')) return !val.includes('..');
+    return isHttpOrHttpsUrl(val);
+  }, 'Image URL must be empty, /uploads/..., /images/..., or an http(s):// URL')
+  .default('');
+
 // ==========================================
 // 1. Site Compliance & Portal & Profile
 // ==========================================
@@ -7,7 +33,7 @@ import { z } from 'zod';
 export const SiteComplianceConfigSchema = z.object({
   siteName: z.string().trim().min(1).max(80),
   icpNumber: z.string().trim().min(1).max(60),
-  icpUrl: z.string().trim().url().default('https://beian.miit.gov.cn/'),
+  icpUrl: httpUrlSchema.default('https://beian.miit.gov.cn/'),
   psbNumber: z.string().trim().max(80).default(''),
   psbCode: z.string().trim().max(40).default(''),
   showPsb: z.boolean().default(false),
@@ -42,7 +68,7 @@ export const ProfileConfigSchema = z.object({
   codeId: z.string().trim().min(1).max(40),
   roles: z.array(z.string().trim().min(1).max(40)).max(8),
   bio: z.string().trim().min(1).max(600),
-  avatarUrl: z.string().trim().max(300).default(''),
+  avatarUrl: optionalImageUrlSchema,
   statusText: z.string().trim().max(140).default(''),
   statusState: ProfileStatusStateSchema.default('ONLINE'),
   location: z.string().trim().max(80).default(''),
@@ -66,11 +92,11 @@ export const ProjectInputSchema = z.object({
     .max(40)
     .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens'),
   title: z.string().trim().min(1).max(80),
-  subdomainUrl: z.string().trim().url(),
+  subdomainUrl: httpUrlSchema,
   subdomainLabel: z.string().trim().min(1).max(80),
   summary: z.string().trim().min(1).max(200),
   description: z.string().trim().max(1000).default(''),
-  coverUrl: z.string().trim().max(300).default(''),
+  coverUrl: optionalImageUrlSchema,
   accentColor: z
     .string()
     .trim()
@@ -136,14 +162,24 @@ export interface TimelineItem extends TimelineInput {
 export const SocialActionTypeSchema = z.enum(['LINK', 'COPY']);
 export type SocialActionType = z.infer<typeof SocialActionTypeSchema>;
 
-export const SocialLinkInputSchema = z.object({
-  platform: z.string().trim().min(1).max(40),
-  handle: z.string().trim().min(1).max(80),
-  urlOrValue: z.string().trim().min(1).max(240),
-  actionType: SocialActionTypeSchema.default('LINK'),
-  iconKey: z.string().trim().min(1).max(30).default('globe'),
-  sortOrder: z.number().int().min(0).max(9999).default(100),
-});
+export const SocialLinkInputSchema = z
+  .object({
+    platform: z.string().trim().min(1).max(40),
+    handle: z.string().trim().min(1).max(80),
+    urlOrValue: z.string().trim().min(1).max(240),
+    actionType: SocialActionTypeSchema.default('LINK'),
+    iconKey: z.string().trim().min(1).max(30).default('globe'),
+    sortOrder: z.number().int().min(0).max(9999).default(100),
+  })
+  .superRefine((data, ctx) => {
+    if (data.actionType === 'LINK' && !isHttpOrHttpsUrl(data.urlOrValue)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['urlOrValue'],
+        message: 'LINK urlOrValue must use http:// or https:// protocol',
+      });
+    }
+  });
 export type SocialLinkInput = z.infer<typeof SocialLinkInputSchema>;
 
 export interface SocialLinkItem extends SocialLinkInput {

@@ -53,6 +53,7 @@ import {
   isRateLimited,
   recordLoginFailure,
   requireAdmin,
+  requireTrustedAdminOrigin,
   setAdminSessionCookie,
   verifySecret,
 } from '../middleware/auth.js';
@@ -104,7 +105,7 @@ function parseIdParam(raw: string): number | null {
   return id;
 }
 
-async function parseJson<T extends z.ZodTypeAny>(
+async function parseJson<T extends z.ZodType>(
   req: Request,
   schema: T
 ): Promise<{ ok: true; data: z.infer<T> } | { ok: false; error: string }> {
@@ -124,6 +125,9 @@ async function parseJson<T extends z.ZodTypeAny>(
 }
 
 export const adminRoutes = new Hono();
+
+// Strict CSRF Origin enforcement on all state-changing admin routes (including login/logout)
+adminRoutes.use('*', requireTrustedAdminOrigin);
 
 // --- Auth Endpoints ---
 adminRoutes.post('/auth/login', async (c) => {

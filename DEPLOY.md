@@ -92,4 +92,9 @@ docker stats --no-stream
 3. **实时探针与手记接口**：
    - `curl https://viikly.com/api/public/probe` 返回子域名延迟数据（60 秒缓存生效）。
    - `curl https://me.viikly.com/api/public/notes` 返回已发布学习手记。
-4. **管理控制台备份**：通过 `https://me.viikly.com/manage-portal`（Basic Auth + `ADMIN_SECRET` 双重校验）点击「导出 SQLite 备份」，验证可下载完整 `.db` 单文件快照。
+4. **管理控制台备份与定时全量快照**：通过 `https://me.viikly.com/manage-portal`（Basic Auth + `ADMIN_SECRET` 双重校验）点击「导出 SQLite 备份」，验证可下载完整 `.db` 单文件快照；生产 ECS 建议每日通过 `cron` 定时运行全量备份脚本（同时导出 WAL 一致性 `.db` 快照与 `/var/lib/viikly/uploads/` 图片目录），并保留定期在测试环境解压恢复验证：
+
+```bash
+# 每日 03:30 备份 SQLite 快照 + uploads 图片（保留 14 天）
+30 3 * * * /usr/bin/bash /opt/viikly/deploy/scripts/backup-ecs.sh >> /var/log/viikly-backup.log 2>&1
+```

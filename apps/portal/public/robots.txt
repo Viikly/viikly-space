@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-Disallow: /manage-portal
-Disallow: /api/admin/
+Disallow: /api/
