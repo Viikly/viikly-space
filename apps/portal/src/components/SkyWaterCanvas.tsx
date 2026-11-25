@@ -196,17 +196,6 @@ interface Mote {
   kind: 'orb' | 'diamond' | 'petal';
 }
 
-interface WaterSplashDrop {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  born: number;
-  lifeMs: number;
-  kind: 'teardrop' | 'micro';
-}
-
 interface SkyWaterCanvasProps {
   skyTheme?: SkyTheme;
 }
@@ -336,7 +325,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
     const themeWeights: [number, number, number] = [...THEME_WEIGHT_TARGETS[skyThemeRef.current]];
-    const splashDrops: WaterSplashDrop[] = [];
 
     let width = 0;
     let height = 0;
@@ -353,9 +341,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let pointerActive = 0;
     let pointerPxX = -9999;
     let pointerPxY = -9999;
-    let lastPxX = -9999;
-    let lastPxY = -9999;
-    let lastSampleTs = 0;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -369,9 +354,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
     }));
 
-    const spawnClickSplash = (px: number, py: number) => {
-      const now = performance.now();
-      const elapsed = (now - startTs) / 1000;
+    const registerClickRipple = (px: number, py: number) => {
+      const elapsed = (performance.now() - startTs) / 1000;
       const nx = px / Math.max(width, 1);
       const ny = 1.0 - py / Math.max(height, 1);
 
@@ -380,25 +364,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       glRipples[base + 1] = ny;
       glRipples[base + 2] = Math.max(0.01, elapsed);
       glRippleIdx = (glRippleIdx + 1) % 6;
-
-      // 16 semi-realistic outward-arcing water droplets (stretched teardrops + fine spray)
-      const count = 16;
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.38;
-        const speed = 1.65 + Math.random() * 2.1;
-        const isTeardrop = i % 5 !== 0 && i % 5 !== 3;
-        splashDrops.push({
-          x: px + (Math.random() - 0.5) * 6,
-          y: py + (Math.random() - 0.5) * 6,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - (1.0 + Math.random() * 1.05),
-          radius: isTeardrop ? 2.1 + Math.random() * 1.7 : 1.15 + Math.random() * 0.95,
-          born: now,
-          lifeMs: 540 + Math.random() * 260,
-          kind: isTeardrop ? 'teardrop' : 'micro',
-        });
-      }
-      if (splashDrops.length > 145) splashDrops.splice(0, splashDrops.length - 145);
     };
 
     const resize = () => {
@@ -420,147 +385,25 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      const now = performance.now();
       pointerPxX = e.clientX;
       pointerPxY = e.clientY;
       targetNormX = e.clientX / Math.max(width, 1);
       targetNormY = 1.0 - e.clientY / Math.max(height, 1);
       pointerActive = 1.0;
-
-      if (lastPxX < -500) {
-        lastPxX = e.clientX;
-        lastPxY = e.clientY;
-      }
-
-      const dx = e.clientX - lastPxX;
-      const dy = e.clientY - lastPxY;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist >= 4 && now - lastSampleTs >= 14) {
-        if (!prefersReducedMotion) {
-          // 2-4 translucent water splash teardrops & fine micro-droplets with pointer inertia & gravity
-          const count = dist > 22 ? 4 : dist > 10 ? 3 : 2;
-          const moveAngle = Math.atan2(dy, dx);
-          for (let i = 0; i < count; i++) {
-            const splashAngle =
-              i % 2 === 0
-                ? moveAngle + (Math.random() - 0.5) * 1.35
-                : Math.random() * Math.PI * 2;
-            const speed = 1.15 + Math.random() * (dist > 20 ? 2.25 : 1.55);
-            const isTeardrop = i === 0 || Math.random() < 0.65;
-            splashDrops.push({
-              x: e.clientX + (Math.random() - 0.5) * 8,
-              y: e.clientY + (Math.random() - 0.5) * 8,
-              vx: Math.cos(splashAngle) * speed + Math.max(-1.6, Math.min(1.6, dx * 0.045)),
-              vy:
-                Math.sin(splashAngle) * speed +
-                Math.max(-1.2, Math.min(1.2, dy * 0.035)) -
-                (0.7 + Math.random() * 0.75),
-              radius: isTeardrop ? 1.95 + Math.random() * 1.65 : 1.1 + Math.random() * 0.9,
-              born: now,
-              lifeMs: 490 + Math.random() * 250,
-              kind: isTeardrop ? 'teardrop' : 'micro',
-            });
-          }
-          if (splashDrops.length > 145) splashDrops.splice(0, splashDrops.length - 145);
-        }
-
-        lastPxX = e.clientX;
-        lastPxY = e.clientY;
-        lastSampleTs = now;
-      }
     };
 
     const onPointerDown = (e: PointerEvent) => {
       pointerPxX = e.clientX;
       pointerPxY = e.clientY;
-      lastPxX = e.clientX;
-      lastPxY = e.clientY;
       targetNormX = e.clientX / Math.max(width, 1);
       targetNormY = 1.0 - e.clientY / Math.max(height, 1);
       pointerActive = 1.0;
       if (!prefersReducedMotion) {
-        spawnClickSplash(e.clientX, e.clientY);
+        registerClickRipple(e.clientX, e.clientY);
       }
     };
 
-    const drawWaterSplashDrop = (
-      ctx: CanvasRenderingContext2D,
-      drop: WaterSplashDrop,
-      fade: number,
-      activeTheme: SkyTheme
-    ) => {
-      const speed = Math.hypot(drop.vx, drop.vy);
-      const angle = Math.atan2(drop.vy, drop.vx);
-      const scale = 1.0 - (1.0 - fade) * 0.24;
-      const r = drop.radius * scale;
-
-      const bodyColor =
-        activeTheme === 'morning'
-          ? 'rgba(6, 182, 212, 0.44)'
-          : activeTheme === 'sunset'
-            ? 'rgba(38, 132, 198, 0.46)'
-            : 'rgba(14, 165, 233, 0.46)';
-      const headColor =
-        activeTheme === 'morning'
-          ? 'rgba(14, 116, 144, 0.64)'
-          : activeTheme === 'sunset'
-            ? 'rgba(3, 105, 161, 0.68)'
-            : 'rgba(2, 132, 199, 0.68)';
-
-      ctx.save();
-      ctx.globalAlpha = fade;
-      ctx.translate(drop.x, drop.y);
-      ctx.rotate(angle);
-
-      if (drop.kind === 'teardrop') {
-        const headLen = r * 1.18;
-        const tailLen = r * (2.35 + Math.min(speed, 4.5) * 1.15);
-        const w = r * 0.68;
-
-        const grad = ctx.createLinearGradient(-tailLen, 0, headLen, 0);
-        grad.addColorStop(0, 'rgba(56, 189, 248, 0.06)');
-        grad.addColorStop(0.55, bodyColor);
-        grad.addColorStop(1, headColor);
-
-        ctx.fillStyle = grad;
-        ctx.strokeStyle = 'rgba(3, 105, 161, 0.56)';
-        ctx.lineWidth = 0.72;
-        ctx.beginPath();
-        ctx.moveTo(headLen, 0);
-        ctx.bezierCurveTo(headLen, -w * 0.86, -headLen * 0.35, -w * 0.92, -tailLen, 0);
-        ctx.bezierCurveTo(-headLen * 0.35, w * 0.92, headLen, w * 0.86, headLen, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Crisp microscopic sunlit specular reflection on leading water surface
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.beginPath();
-        ctx.ellipse(headLen * 0.34, -w * 0.24, Math.max(0.55, r * 0.38), Math.max(0.3, r * 0.17), -0.15, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        const rx = r * (1.15 + Math.min(speed, 3.2) * 0.28);
-        const ry = r * 0.78;
-
-        ctx.fillStyle = headColor;
-        ctx.strokeStyle = 'rgba(3, 105, 161, 0.5)';
-        ctx.lineWidth = 0.65;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.beginPath();
-        ctx.arc(rx * 0.28, -ry * 0.26, Math.max(0.45, r * 0.25), 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.restore();
-    };
-
-    const drawForeground = (now: number, t: number, dtFactor: number) => {
+    const drawForeground = (t: number, dtFactor: number) => {
       if (!fgCtx) return;
       fgCtx.clearRect(0, 0, width, height);
 
@@ -656,27 +499,6 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         }
         fgCtx.restore();
       }
-
-      // 3. Makoto-Shinkai Style Velocity-Stretched Translucent Water Splash Drops
-      const dragX = Math.pow(0.955, dtFactor);
-      const dragY = Math.pow(0.97, dtFactor);
-      for (let i = splashDrops.length - 1; i >= 0; i--) {
-        const d = splashDrops[i];
-        const ageMs = now - d.born;
-        if (ageMs >= d.lifeMs) {
-          splashDrops.splice(i, 1);
-          continue;
-        }
-        const progress = ageMs / d.lifeMs;
-        const fade = Math.pow(1 - progress, 1.3);
-
-        d.x += d.vx * dtFactor;
-        d.y += d.vy * dtFactor;
-        d.vx *= dragX;
-        d.vy = d.vy * dragY + 0.145 * dtFactor;
-
-        drawWaterSplashDrop(fgCtx, d, fade, activeTheme);
-      }
     };
 
     const renderFrame = (now: number) => {
@@ -705,7 +527,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       }
 
       if (!prefersReducedMotion) {
-        drawForeground(now, t, dtFactor);
+        drawForeground(t, dtFactor);
       }
 
       if (!prefersReducedMotion && !document.hidden) {
