@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Clock, Copy, Sparkles, X } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { isValidElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
@@ -14,9 +14,21 @@ interface StudyNotesSectionProps {
   onActiveSlugChange: (slug: string | null) => void;
 }
 
+function detectCodeLanguage(children: ReactNode): string {
+  const first = Array.isArray(children) ? children[0] : children;
+  if (isValidElement<{ className?: string }>(first) && typeof first.props.className === 'string') {
+    const matched = first.props.className.match(/language-([a-z0-9_+-]+)/i);
+    if (matched?.[1]) {
+      return matched[1].toUpperCase();
+    }
+  }
+  return 'CODE';
+}
+
 function CodeBlockPre({ children }: { children?: ReactNode }) {
   const preRef = useRef<HTMLPreElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const langLabel = detectCodeLanguage(children);
 
   const handleCopy = async () => {
     const rawText = preRef.current?.innerText ?? '';
@@ -31,26 +43,41 @@ function CodeBlockPre({ children }: { children?: ReactNode }) {
   };
 
   return (
-    <div className="group/code relative my-4">
-      <button
-        type="button"
-        onClick={handleCopy}
-        aria-label="复制代码"
-        className="font-mono-tech absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-sky-200/80 bg-white/95 px-2.5 py-1 text-[10px] font-medium text-sky-700 opacity-85 shadow-2xs transition-all hover:border-sky-400 hover:opacity-100"
-      >
-        {copied ? (
-          <>
-            <Check className="h-3 w-3 text-emerald-500" />
-            <span>已复制</span>
-          </>
-        ) : (
-          <>
-            <Copy className="h-3 w-3" />
-            <span>复制</span>
-          </>
-        )}
-      </button>
-      <pre ref={preRef}>{children}</pre>
+    <div className="my-4 overflow-hidden rounded-2xl border border-sky-100 bg-slate-50/95 shadow-2xs">
+      <div className="flex items-center justify-between border-b border-sky-100/90 bg-sky-50/70 px-3.5 py-2">
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-sky-400/80" />
+            <span className="h-2 w-2 rounded-full bg-cyan-300/80" />
+          </span>
+          <span className="font-mono-tech text-[10px] font-semibold tracking-wider text-sky-700/85">
+            {langLabel}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          aria-label="复制代码"
+          className="font-mono-tech inline-flex items-center gap-1 rounded-lg border border-sky-200/85 bg-white px-2.5 py-0.5 text-[10px] font-medium text-sky-700 transition-colors hover:border-sky-400 hover:bg-sky-50"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3 w-3 text-emerald-500" />
+              <span>已复制</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3 w-3" />
+              <span>复制</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      <pre ref={preRef} className="daylight-scroll !m-0 !rounded-none !border-0 !bg-transparent">
+        {children}
+      </pre>
     </div>
   );
 }
@@ -89,11 +116,16 @@ export function StudyNotesSection({
     if (drawerBodyRef.current) {
       drawerBodyRef.current.scrollTop = 0;
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onActiveSlugChange(null);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [selectedNote, onActiveSlugChange]);
 
   const handleDrawerScroll = () => {
@@ -231,7 +263,7 @@ export function StudyNotesSection({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => onActiveSlugChange(null)}
-            className="fixed inset-0 z-50 flex justify-end bg-sky-950/25 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex justify-end overscroll-contain bg-sky-950/25 backdrop-blur-sm"
           >
             <motion.aside
               initial={{ x: '100%' }}
@@ -275,9 +307,9 @@ export function StudyNotesSection({
               <div
                 ref={drawerBodyRef}
                 onScroll={handleDrawerScroll}
-                className="flex-1 overflow-y-auto px-5 py-6 sm:px-8"
+                className="daylight-scroll flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8"
               >
-                <h2 className="font-editorial text-2xl font-bold tracking-[0.01em] leading-tight text-slate-900 sm:text-3xl">
+                <h2 className="font-editorial text-2xl font-bold tracking-[0.01em] leading-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
                   {selectedNote.title}
                 </h2>
                 <p className="mt-2.5 text-sm leading-relaxed text-slate-500">
@@ -295,12 +327,17 @@ export function StudyNotesSection({
                   ))}
                 </div>
 
-                <div className="study-prose mt-4">
+                <div className="study-prose mt-4 pb-4">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     rehypePlugins={[rehypeHighlight]}
                     components={{
                       pre: ({ children }) => <CodeBlockPre>{children}</CodeBlockPre>,
+                      table: ({ children }) => (
+                        <div className="study-table-wrap daylight-scroll my-5 overflow-x-auto rounded-xl border border-sky-100 bg-white">
+                          <table>{children}</table>
+                        </div>
+                      ),
                     }}
                   >
                     {selectedNote.contentMd}

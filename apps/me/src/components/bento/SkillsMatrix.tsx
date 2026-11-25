@@ -22,10 +22,10 @@ export function SkillsMatrix({ skills }: SkillsMatrixProps) {
   }, [skills, activeCategory]);
 
   return (
-    <section id="skills" className="scroll-mt-20 lg:col-span-7">
+    <section id="skills" className="flex scroll-mt-20 flex-col lg:col-span-7">
       <SectionHeading index="03" enTitle="SKILLS" zhTitle="能力图鉴" />
 
-      <div className="rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
+      <div className="flex-1 rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
         <div className="mb-5 flex flex-wrap items-center gap-1.5 rounded-full border border-sky-100 bg-sky-50/55 p-1">
           {categories.map((cat) => {
             const isActive = cat === activeCategory;
@@ -61,14 +61,16 @@ export function SkillsMatrix({ skills }: SkillsMatrixProps) {
               className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-slate-50/65 p-4 transition-colors hover:border-sky-200 hover:bg-white"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <span className="font-mono-tech text-[10px] font-medium tracking-wider text-sky-600/80 uppercase">
                     {skill.category}
                   </span>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">{skill.name}</p>
+                  <p className="mt-0.5 text-[13.5px] leading-snug font-semibold text-slate-900">
+                    {skill.name}
+                  </p>
                 </div>
                 {skill.badgeText ? (
-                  <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200/70">
+                  <span className="shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200/70">
                     {skill.badgeText}
                   </span>
                 ) : null}

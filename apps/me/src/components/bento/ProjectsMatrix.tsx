@@ -191,7 +191,11 @@ export function ProjectsMatrix({ projects }: ProjectsMatrixProps) {
                           {project.title}
                         </h3>
 
-                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
+                        <p
+                          className={`mt-2 text-sm leading-relaxed text-slate-600 ${
+                            isFeatured ? 'line-clamp-3 md:line-clamp-5' : 'line-clamp-2'
+                          }`}
+                        >
                           {project.description || project.summary}
                         </p>
                       </div>
@@ -272,9 +276,15 @@ export function ProjectsMatrix({ projects }: ProjectsMatrixProps) {
 
               <div className="flex flex-col justify-between p-6 sm:p-7 md:col-span-6">
                 <div>
-                  <span className="font-mono-tech text-xs font-semibold text-sky-600">
-                    {selected.subdomainLabel}
-                  </span>
+                  <a
+                    href={selected.subdomainUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono-tech inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline"
+                  >
+                    <span>{selected.subdomainLabel}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
                   <h3 className="font-editorial mt-1.5 text-2xl font-bold tracking-[0.01em] text-slate-900">
                     {selected.title}
                   </h3>

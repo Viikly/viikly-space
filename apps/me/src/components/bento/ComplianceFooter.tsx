@@ -12,7 +12,7 @@ export function ComplianceFooter({ compliance }: ComplianceFooterProps) {
 
   return (
     <footer className="mt-8 border-t border-slate-200/80 bg-white/75 py-5 backdrop-blur-xs">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:px-6 md:pr-20 xl:px-6">
         <div className="font-mono-tech flex items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
           <span>

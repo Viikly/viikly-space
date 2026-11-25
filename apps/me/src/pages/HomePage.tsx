@@ -235,7 +235,7 @@ export function HomePage() {
           onActiveSlugChange={handleActiveNoteChange}
         />
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
           <SkillsMatrix skills={data.skills} />
           <ChronicleTimeline timeline={data.timeline} />
         </div>

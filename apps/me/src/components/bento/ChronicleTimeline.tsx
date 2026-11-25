@@ -27,10 +27,10 @@ export function ChronicleTimeline({ timeline }: ChronicleTimelineProps) {
   });
 
   return (
-    <section id="chronicle" className="scroll-mt-20 lg:col-span-5">
+    <section id="chronicle" className="flex scroll-mt-20 flex-col lg:col-span-5">
       <SectionHeading index="04" enTitle="STORY" zhTitle="成长物语" />
 
-      <div className="rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
+      <div className="flex flex-1 flex-col justify-between rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
         <div ref={containerRef} className="relative pl-6">
           <div
             aria-hidden="true"
@@ -42,7 +42,7 @@ export function ChronicleTimeline({ timeline }: ChronicleTimelineProps) {
             className="absolute top-2 bottom-2 left-[8px] w-0.5 origin-top rounded-full bg-gradient-to-b from-sky-500 via-cyan-400 to-sky-300"
           />
 
-          <ol className="space-y-5">
+          <ol className="space-y-6">
             {timeline.map((item, idx) => {
               const tagMeta = TAG_STYLE[item.tag];
               return (
@@ -83,6 +83,11 @@ export function ChronicleTimeline({ timeline }: ChronicleTimelineProps) {
               );
             })}
           </ol>
+        </div>
+
+        <div className="font-mono-tech mt-6 flex items-center justify-between border-t border-sky-100/80 pt-4 text-[11px] text-slate-400">
+          <span>ARCHIVE CONTINUES</span>
+          <span className="text-sky-600/85">持续更新中 ✦</span>
         </div>
       </div>
     </section>
