@@ -196,6 +196,46 @@ interface Mote {
   kind: 'orb' | 'diamond' | 'petal';
 }
 
+interface CursorGlint {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  age: number;
+  life: number;
+  kind: 'prismOrb' | 'prismShard';
+  angle: number;
+  spin: number;
+  flipPhase: number;
+  flipSpeed: number;
+  swayPhase: number;
+  colorVariant: 0 | 1;
+  burstBoost: boolean;
+}
+
+const MAX_CURSOR_GLINTS = 76;
+
+function getGlintPalette(
+  theme: SkyTheme,
+  variant: 0 | 1
+): { inner: string; outer: string } {
+  if (theme === 'morning') {
+    return variant === 0
+      ? { inner: '8, 145, 178', outer: '45, 212, 191' }
+      : { inner: '2, 132, 199', outer: '56, 189, 248' };
+  }
+  if (theme === 'sunset') {
+    // Clean luminous sakura-rose & dusk cobalt-sky refraction (pops cleanly on white clouds, zero muddy yellow)
+    return variant === 0
+      ? { inner: '236, 72, 153', outer: '244, 114, 182' }
+      : { inner: '37, 99, 235', outer: '56, 189, 248' };
+  }
+  return variant === 0
+    ? { inner: '2, 132, 199', outer: '56, 189, 248' }
+    : { inner: '14, 116, 144', outer: '34, 211, 238' };
+}
+
 interface SkyWaterCanvasProps {
   skyTheme?: SkyTheme;
 }
@@ -341,6 +381,13 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let pointerActive = 0;
     let pointerPxX = -9999;
     let pointerPxY = -9999;
+    let prevMoveX = -9999;
+    let prevMoveY = -9999;
+    let lastSpawnX = -9999;
+    let lastSpawnY = -9999;
+    let lastSpawnTs = 0;
+    let nextDistThreshold = 10 + Math.random() * 11;
+    let nextMinIntervalMs = 20 + Math.random() * 28;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -353,6 +400,91 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       phase: Math.random() * Math.PI * 2,
       kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
     }));
+
+    const cursorGlints: CursorGlint[] = [];
+
+    const pushGlint = (glint: CursorGlint) => {
+      if (cursorGlints.length >= MAX_CURSOR_GLINTS) {
+        cursorGlints.shift();
+      }
+      cursorGlints.push(glint);
+    };
+
+    const pickSunsetVariant = (theme: SkyTheme): 0 | 1 => {
+      if (theme === 'sunset') {
+        return Math.random() < 0.65 ? 0 : 1;
+      }
+      return Math.random() < 0.58 ? 0 : 1;
+    };
+
+    const spawnDragGlints = (
+      cx: number,
+      cy: number,
+      moveDx: number,
+      moveDy: number,
+      count: number
+    ) => {
+      if (prefersReducedMotion) return;
+      const clampedDx = Math.max(-10, Math.min(10, moveDx)) * 0.22;
+      const clampedDy = Math.max(-10, Math.min(10, moveDy)) * 0.22;
+      const activeTheme = skyThemeRef.current;
+
+      for (let i = 0; i < count; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const r = 7 + Math.random() * 22;
+        const sx = cx + Math.cos(theta) * r;
+        const sy = cy + Math.sin(theta) * r;
+        const scatterAngle = Math.random() * Math.PI * 2;
+        const scatterSpeed = Math.random() * 0.52;
+        const isBokehAccent = Math.random() < 0.18;
+        pushGlint({
+          x: sx,
+          y: sy,
+          vx: clampedDx + Math.cos(scatterAngle) * scatterSpeed + 0.16,
+          vy: clampedDy + Math.sin(scatterAngle) * scatterSpeed - 0.1,
+          size: isBokehAccent ? 4.4 + Math.random() * 2.2 : 2.1 + Math.random() * 2.4,
+          age: 0,
+          life: 0.9 + Math.random() * 0.65,
+          kind: !isBokehAccent && Math.random() < 0.34 ? 'prismShard' : 'prismOrb',
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 1.15,
+          flipPhase: Math.random() * Math.PI * 2,
+          flipSpeed: 2.2 + Math.random() * 2.1,
+          swayPhase: Math.random() * Math.PI * 2,
+          colorVariant: pickSunsetVariant(activeTheme),
+          burstBoost: false,
+        });
+      }
+    };
+
+    const spawnClickGlints = (cx: number, cy: number) => {
+      if (prefersReducedMotion) return;
+      const count = 14 + Math.floor(Math.random() * 5);
+      const activeTheme = skyThemeRef.current;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
+        const initDist = 5 + Math.random() * 14;
+        const speed = 1.25 + Math.random() * 1.85;
+        const isBokehAccent = i % 5 === 0;
+        pushGlint({
+          x: cx + Math.cos(angle) * initDist,
+          y: cy + Math.sin(angle) * initDist,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: isBokehAccent ? 4.8 + Math.random() * 2.2 : 2.2 + Math.random() * 2.5,
+          age: 0,
+          life: 1.0 + Math.random() * 0.65,
+          kind: !isBokehAccent && Math.random() < 0.36 ? 'prismShard' : 'prismOrb',
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 1.6,
+          flipPhase: Math.random() * Math.PI * 2,
+          flipSpeed: 2.6 + Math.random() * 2.3,
+          swayPhase: Math.random() * Math.PI * 2,
+          colorVariant: pickSunsetVariant(activeTheme),
+          burstBoost: true,
+        });
+      }
+    };
 
     const registerClickRipple = (px: number, py: number) => {
       const elapsed = (performance.now() - startTs) / 1000;
@@ -390,16 +522,49 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       targetNormX = e.clientX / Math.max(width, 1);
       targetNormY = 1.0 - e.clientY / Math.max(height, 1);
       pointerActive = 1.0;
+
+      if (prefersReducedMotion) return;
+      if (prevMoveX < -1000) {
+        prevMoveX = e.clientX;
+        prevMoveY = e.clientY;
+        lastSpawnX = e.clientX;
+        lastSpawnY = e.clientY;
+        lastSpawnTs = performance.now();
+        return;
+      }
+
+      const moveDx = e.clientX - prevMoveX;
+      const moveDy = e.clientY - prevMoveY;
+      const moveDist = Math.hypot(moveDx, moveDy);
+      prevMoveX = e.clientX;
+      prevMoveY = e.clientY;
+
+      const distFromSpawn = Math.hypot(e.clientX - lastSpawnX, e.clientY - lastSpawnY);
+      const now = performance.now();
+      if (distFromSpawn >= nextDistThreshold && now - lastSpawnTs >= nextMinIntervalMs) {
+        spawnDragGlints(e.clientX, e.clientY, moveDx, moveDy, moveDist > 22 ? 3 : 2);
+        lastSpawnX = e.clientX;
+        lastSpawnY = e.clientY;
+        lastSpawnTs = now;
+        nextDistThreshold = 10 + Math.random() * 11;
+        nextMinIntervalMs = 20 + Math.random() * 28;
+      }
     };
 
     const onPointerDown = (e: PointerEvent) => {
       pointerPxX = e.clientX;
       pointerPxY = e.clientY;
+      prevMoveX = e.clientX;
+      prevMoveY = e.clientY;
+      lastSpawnX = e.clientX;
+      lastSpawnY = e.clientY;
+      lastSpawnTs = performance.now();
       targetNormX = e.clientX / Math.max(width, 1);
       targetNormY = 1.0 - e.clientY / Math.max(height, 1);
       pointerActive = 1.0;
       if (!prefersReducedMotion) {
         registerClickRipple(e.clientX, e.clientY);
+        spawnClickGlints(e.clientX, e.clientY);
       }
     };
 
@@ -498,6 +663,86 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
           fgCtx.fill();
         }
         fgCtx.restore();
+      }
+
+      // 3. Interactive Micro-Prism Glints (distinct chromatic refraction halo + crisp white core)
+      if (cursorGlints.length > 0) {
+        const dtSec = (dtFactor * 16.667) / 1000;
+        const targetWindVx = 0.42;
+        const targetWindVy = -0.26;
+
+        for (let i = cursorGlints.length - 1; i >= 0; i--) {
+          const g = cursorGlints[i];
+          g.age += dtSec;
+          if (g.age >= g.life) {
+            cursorGlints.splice(i, 1);
+            continue;
+          }
+
+          const damp = g.burstBoost && g.age < 0.28 ? Math.pow(0.915, dtFactor) : Math.pow(0.955, dtFactor);
+          const windBlend = g.burstBoost && g.age < 0.24 ? 0.014 * dtFactor : 0.045 * dtFactor;
+          g.vx = g.vx * damp + (targetWindVx - g.vx) * windBlend;
+          g.vy = g.vy * damp + (targetWindVy - g.vy) * windBlend;
+
+          const flutterX = Math.sin(t * 2.8 + g.swayPhase) * 0.12 * dtFactor;
+          const flutterY = Math.cos(t * 2.4 + g.swayPhase) * 0.09 * dtFactor;
+          g.x += g.vx * dtFactor + flutterX;
+          g.y += g.vy * dtFactor + flutterY;
+          g.angle += g.spin * dtSec;
+          g.flipPhase += g.flipSpeed * dtSec;
+
+          const progress = g.age / g.life;
+          const fadeIn = Math.min(1, progress / 0.14);
+          const fadeOut = Math.pow(1 - progress, 1.4);
+          const shimmer = 0.78 + 0.22 * Math.sin(t * 7.0 + g.swayPhase);
+          const alpha = fadeIn * fadeOut * shimmer;
+          if (alpha <= 0.01) continue;
+
+          const palette = getGlintPalette(activeTheme, g.colorVariant);
+          fgCtx.save();
+          fgCtx.globalAlpha = alpha;
+
+          // Saturated chromatic refraction aura: crystalline visibility over bright white clouds
+          const haloRadius = g.size * 3.2;
+          const haloGrad = fgCtx.createRadialGradient(g.x, g.y, 0, g.x, g.y, haloRadius);
+          haloGrad.addColorStop(0, `rgba(${palette.inner}, 0.78)`);
+          haloGrad.addColorStop(0.42, `rgba(${palette.outer}, 0.44)`);
+          haloGrad.addColorStop(1, `rgba(${palette.outer}, 0)`);
+          fgCtx.fillStyle = haloGrad;
+          fgCtx.beginPath();
+          fgCtx.arc(g.x, g.y, haloRadius, 0, Math.PI * 2);
+          fgCtx.fill();
+
+          if (g.kind === 'prismShard') {
+            const flipScale = 0.35 + 0.65 * Math.abs(Math.cos(g.flipPhase));
+            const halfW = g.size * 0.62 * flipScale;
+            const halfH = g.size * 1.65;
+            fgCtx.translate(g.x, g.y);
+            fgCtx.rotate(g.angle);
+            fgCtx.fillStyle = '#FFFFFF';
+            fgCtx.shadowColor = `rgba(${palette.inner}, 0.92)`;
+            fgCtx.shadowBlur = 9;
+            fgCtx.beginPath();
+            fgCtx.moveTo(0, -halfH);
+            fgCtx.lineTo(halfW, 0);
+            fgCtx.lineTo(0, halfH);
+            fgCtx.lineTo(-halfW, 0);
+            fgCtx.closePath();
+            fgCtx.fill();
+          } else {
+            const coreRadius = Math.max(1.5, g.size * 0.78);
+            const coreGrad = fgCtx.createRadialGradient(g.x, g.y, 0, g.x, g.y, coreRadius);
+            coreGrad.addColorStop(0, '#FFFFFF');
+            coreGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.92)');
+            coreGrad.addColorStop(1, `rgba(${palette.inner}, 0)`);
+            fgCtx.fillStyle = coreGrad;
+            fgCtx.beginPath();
+            fgCtx.arc(g.x, g.y, coreRadius, 0, Math.PI * 2);
+            fgCtx.fill();
+          }
+
+          fgCtx.restore();
+        }
       }
     };
 

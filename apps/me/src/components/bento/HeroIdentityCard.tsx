@@ -97,7 +97,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
     rawBackX.set(-nx * 14);
     rawBackY.set(-ny * 8);
     rawMidX.set(nx * 10);
-    rawMidY.set(ny * 6);
+    rawMidY.set(ny * 4);
     rawFrontX.set(nx * 20);
     rawFrontY.set(ny * 12);
   };
@@ -299,7 +299,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
                 triggerYuiReaction();
               }
             }}
-            className="group/yui relative flex h-full w-fit cursor-pointer items-center justify-center select-none focus:outline-none md:absolute md:inset-y-0 md:right-0 md:justify-end"
+            className="group/yui relative flex h-full w-fit cursor-pointer items-start justify-center select-none focus:outline-none md:absolute md:inset-y-0 md:right-0 md:justify-end"
           >
             {/* Galgame Speech Bubble anchored in lower corner so Yui's face & hands stay 100% unobstructed */}
             <AnimatePresence mode="wait">
@@ -392,14 +392,14 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
               </motion.div>
             </div>
 
-            {/* Mid Plane: 100% Upright Character Art (3-edge bleed tuck keeps top/right/bottom crops hidden under all parallax & breathing frames) */}
+            {/* Mid Plane: 100% Upright Character Art (balanced top headroom & top/right/bottom bleed for high-DPI scaling) */}
             <motion.div
               key={bounceSeq}
               style={{ x: midX, y: midY }}
-              initial={bounceSeq > 0 ? { scale: 0.96, y: 4 } : false}
+              initial={bounceSeq > 0 ? { scale: 1.025, y: 0 } : false}
               animate={bounceSeq > 0 ? { scale: 1, y: 0 } : undefined}
               transition={SPRING_SNAPPY}
-              className="relative z-10 flex h-full items-center justify-center md:justify-end"
+              className="relative z-10 flex h-full items-start justify-center md:justify-end"
             >
               <img
                 data-hero-tachie="true"
@@ -408,7 +408,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
                 className={`animate-tachie-breathe select-none object-contain drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] ${
                   profile.avatarUrl
                     ? 'mx-auto my-auto h-[84%] w-auto rounded-2xl border-4 border-white/95 bg-white/85 p-1.5 shadow-md md:mr-8 md:h-[340px] lg:h-[370px]'
-                    : 'h-[calc(100%+24px)] w-auto max-w-none shrink-0 translate-y-[2px] md:-mr-3 md:h-[calc(100%+30px)] md:translate-y-[1px]'
+                    : 'h-[calc(100%+16px)] w-auto max-w-none shrink-0 -mt-[5px] md:-mt-[6px] md:-mr-3.5 md:h-[calc(100%+18px)]'
                 }`}
               />
             </motion.div>

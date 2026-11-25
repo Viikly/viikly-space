@@ -8,9 +8,9 @@ interface SoundscapeCapsuleProps {
 }
 
 const THEME_MOOD_LABEL: Record<SkyTheme, string> = {
-  morning: '晨光轻快钢琴',
-  clear: '晴昼惬意钢琴',
-  sunset: '日落温柔缓拍',
+  morning: '晨光 · 朝露晴风',
+  clear: '晴昼 · 白昼水镜',
+  sunset: '日落 · 暮色微澜',
 };
 
 export function SoundscapeCapsule({ skyTheme }: SoundscapeCapsuleProps) {
