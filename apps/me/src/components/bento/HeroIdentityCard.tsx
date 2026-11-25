@@ -369,7 +369,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
             {/* Back Plane Halo Ring locked to character horizontal/vertical center */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[46%] left-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
+              className="pointer-events-none absolute top-[44%] left-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
             >
               <motion.div style={{ x: backX, y: backY }}>
                 <svg
@@ -408,7 +408,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
                 className={`animate-tachie-breathe select-none object-contain drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] ${
                   profile.avatarUrl
                     ? 'mx-auto my-auto h-[84%] w-auto rounded-2xl border-4 border-white/95 bg-white/85 p-1.5 shadow-md md:mr-8 md:h-[340px] lg:h-[370px]'
-                    : '-mb-[10px] h-[94%] w-auto max-w-none shrink-0 md:-mr-3.5 md:-mb-[14px] md:h-[94%]'
+                    : '-mb-[10px] h-[98%] w-auto max-w-none shrink-0 md:-mr-3.5 md:-mb-[12px] md:h-[98%]'
                 }`}
               />
             </motion.div>
