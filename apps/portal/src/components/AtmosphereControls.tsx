@@ -1,6 +1,6 @@
-import { motion } from 'framer-motion';
-import { ArrowLeftRight, Sun, Sunrise, Sunset } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeftRight, Clock, Sun, Sunrise, Sunset } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { SkyTheme } from './SkyWaterCanvas';
 
 interface DualClockCapsuleProps {
@@ -32,51 +32,131 @@ function getLocalUtcLabel(date: Date): string {
   return m === 0 ? `UTC${sign}${h}` : `UTC${sign}${h}:${String(m).padStart(2, '0')}`;
 }
 
+function getBeijingOffsetDiffLabel(date: Date): string {
+  // Beijing is UTC+8 (+480 min)
+  const localOffsetMin = -date.getTimezoneOffset();
+  const diffMin = localOffsetMin - 480;
+  if (diffMin === 0) return '同属东八区';
+  const sign = diffMin > 0 ? '+' : '-';
+  const abs = Math.abs(diffMin);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  return m === 0 ? `时差 ${sign}${h}h` : `时差 ${sign}${h}h${m}m`;
+}
+
 export function DualClockCapsule({ skyTheme }: DualClockCapsuleProps) {
   const [now, setNow] = useState(() => new Date());
   const [showCompare, setShowCompare] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    if (!showCompare) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setShowCompare(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowCompare(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showCompare]);
+
   const bjTime = formatTimeInZone(now, 'Asia/Shanghai');
   const localTime = formatTimeInZone(now);
   const localUtc = getLocalUtcLabel(now);
+  const diffLabel = getBeijingOffsetDiffLabel(now);
   const dotStyle = THEME_ACCENT_DOT[skyTheme];
 
   return (
-    <button
-      type="button"
-      onClick={() => setShowCompare((prev) => !prev)}
-      aria-pressed={showCompare}
-      title={showCompare ? '点击切换回北京时间单显' : '点击对比访客本地时区'}
-      className="font-mono-tech group inline-flex min-h-[34px] items-center gap-2 rounded-full border border-white/85 bg-white/78 px-3.5 py-1.5 text-xs text-sky-950/85 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/92"
-    >
-      <span className="relative flex h-2 w-2 shrink-0">
-        <span
-          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${dotStyle.ping}`}
-        />
-        <span className={`relative inline-flex h-2 w-2 rounded-full ${dotStyle.dot}`} />
-      </span>
-
-      {showCompare ? (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <span className="text-sky-700">BJ {bjTime}</span>
-          <span className="text-slate-300">/</span>
-          <span className="text-slate-700">
-            {localUtc} {localTime}
+    <div ref={wrapperRef} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setShowCompare((prev) => !prev)}
+        aria-expanded={showCompare}
+        aria-pressed={showCompare}
+        title={showCompare ? '收起双时区对比面板' : '点击展开双时区实时对比'}
+        className={`font-mono-tech tabular-nums group inline-flex h-[34px] w-[172px] shrink-0 items-center justify-between gap-1.5 rounded-full border px-3 text-xs whitespace-nowrap shadow-xs backdrop-blur-md transition-colors lg:w-[180px] lg:px-3.5 ${
+          showCompare
+            ? 'border-sky-300 bg-white/95 text-sky-950'
+            : 'border-white/85 bg-white/78 text-sky-950/85 hover:border-sky-200 hover:bg-white/92'
+        }`}
+      >
+        <span className="inline-flex items-center gap-2">
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span
+              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${dotStyle.ping}`}
+            />
+            <span className={`relative inline-flex h-2 w-2 rounded-full ${dotStyle.dot}`} />
           </span>
+          <span className="tabular-nums">UTC+8 · {bjTime}</span>
         </span>
-      ) : (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <span>UTC+8 · {bjTime}</span>
-        </span>
-      )}
 
-      <ArrowLeftRight className="h-3 w-3 shrink-0 text-sky-500/75 transition-transform group-hover:scale-110" />
-    </button>
+        <ArrowLeftRight
+          className={`h-3 w-3 shrink-0 text-sky-500/80 transition-transform duration-200 ${
+            showCompare ? 'rotate-180 text-sky-600' : 'group-hover:scale-110'
+          }`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {showCompare ? (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+            role="dialog"
+            aria-label="双时区实时对比"
+            className="absolute top-[calc(100%+10px)] left-0 z-50 w-64 rounded-2xl border border-white/95 bg-white/94 p-3.5 text-left shadow-[0_24px_48px_-16px_rgba(14,116,184,0.36)] backdrop-blur-xl md:right-0 md:left-auto"
+          >
+            <div className="flex items-center justify-between border-b border-sky-100/90 pb-2">
+              <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-sky-700">
+                <Clock className="h-3 w-3" />
+                <span>DUAL TIMEZONE</span>
+              </span>
+              <span className="font-mono-tech rounded-full border border-sky-200/80 bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700">
+                {diffLabel}
+              </span>
+            </div>
+
+            <div className="mt-2.5 space-y-2">
+              <div className="flex items-center justify-between rounded-xl bg-sky-50/75 px-3 py-2">
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-700">北京时间</p>
+                  <p className="font-mono-tech text-[10px] text-sky-600/85">Asia/Shanghai · UTC+8</p>
+                </div>
+                <span className="font-mono-tech tabular-nums text-sm font-bold text-sky-800">
+                  {bjTime}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-white/90 px-3 py-2">
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-700">访客本地</p>
+                  <p className="font-mono-tech text-[10px] text-slate-400">Local · {localUtc}</p>
+                </div>
+                <span className="font-mono-tech tabular-nums text-sm font-bold text-slate-800">
+                  {localTime}
+                </span>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -101,7 +181,7 @@ export function SkyThemeSwitcher({ value, onChange }: SkyThemeSwitcherProps) {
     <div
       role="group"
       aria-label="时辰光影切换"
-      className="inline-flex items-center gap-0.5 rounded-full border border-white/85 bg-white/72 p-1 shadow-xs backdrop-blur-md"
+      className="inline-flex h-[34px] shrink-0 items-center gap-0.5 rounded-full border border-white/85 bg-white/75 px-1 shadow-xs backdrop-blur-md"
     >
       {SKY_OPTIONS.map(({ id, label, zhLabel, Icon }) => {
         const isActive = value === id;
@@ -112,7 +192,7 @@ export function SkyThemeSwitcher({ value, onChange }: SkyThemeSwitcherProps) {
             onClick={() => onChange(id)}
             aria-pressed={isActive}
             title={`切换至${zhLabel} (${label})`}
-            className={`font-mono-tech relative inline-flex min-h-[28px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold tracking-wider transition-colors sm:px-3 ${
+            className={`font-mono-tech relative inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5 text-[10px] font-semibold tracking-wider whitespace-nowrap transition-colors xl:px-3 ${
               isActive ? 'text-white' : 'text-sky-900/75 hover:text-sky-950'
             }`}
           >
@@ -130,8 +210,8 @@ export function SkyThemeSwitcher({ value, onChange }: SkyThemeSwitcherProps) {
               />
             ) : null}
             <Icon className="relative z-10 h-3 w-3 shrink-0" />
-            <span className="relative z-10 hidden sm:inline">{label}</span>
-            <span className="relative z-10 sm:hidden">{zhLabel}</span>
+            <span className="relative z-10 hidden xl:inline">{label}</span>
+            <span className="relative z-10 xl:hidden">{zhLabel}</span>
           </button>
         );
       })}

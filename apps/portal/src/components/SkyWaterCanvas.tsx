@@ -33,6 +33,23 @@ const FRAGMENT_SHADER = `
   uniform vec3 u_ripples[6];
   uniform vec3 u_themeWeights;
 
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
   vec2 toCoverUv(vec2 uv, vec2 res, vec2 imgSize, vec2 parallax, float zoom) {
     float screenAspect = res.x / max(res.y, 1.0);
     float imgAspect = imgSize.x / max(imgSize.y, 1.0);
@@ -60,12 +77,12 @@ const FRAGMENT_SHADER = `
     vec2 refractOffset = vec2(0.0);
     float crestIntensity = 0.0;
 
-    float waterZoneWeight = mix(1.0, 0.25, smoothstep(0.32, 0.58, uv.y));
+    float waterZoneWeight = mix(1.0, 0.18, smoothstep(0.32, 0.58, uv.y));
     float pDist = distance(scaled, pointerScaled);
-    float pWave = sin(pDist * 28.0 - u_time * 5.8) * exp(-pDist * 6.5) * u_pointer_active * waterZoneWeight;
+    float pWave = sin(pDist * 26.0 - u_time * 5.2) * exp(-pDist * 7.2) * u_pointer_active * waterZoneWeight;
     vec2 pDir = pDist > 0.0001 ? (scaled - pointerScaled) / pDist : vec2(0.0);
-    refractOffset += pDir * pWave * 0.0055;
-    crestIntensity += abs(pWave) * 0.28;
+    refractOffset += pDir * pWave * 0.0032;
+    crestIntensity += abs(pWave) * 0.22;
 
     for (int i = 0; i < 6; i++) {
       vec3 r = u_ripples[i];
@@ -78,39 +95,43 @@ const FRAGMENT_SHADER = `
           float band = exp(-pow((d - radius) * 20.0, 2.0));
           float ring = sin((d - radius) * 56.0) * band * exp(-age * 2.1);
           vec2 dir = d > 0.0001 ? (scaled - rPos) / d : vec2(0.0);
-          refractOffset += dir * ring * 0.011;
-          crestIntensity += abs(ring) * 0.72;
+          refractOffset += dir * ring * 0.0095;
+          crestIntensity += abs(ring) * 0.65;
         }
       }
     }
 
-    // 2. Full-frame Water Mirror Lake Zone (bottom ~39.5% — calm perspective micro-ripples)
+    // 2. Serene Anime Water Mirror Lake Zone (bottom ~39.5% — organic 2D noise glints, NO jelly scanlines & NO white mist)
     float horizonY = 0.395;
     vec2 waterDistort = vec2(0.0);
     float waterShimmer = 0.0;
 
     if (uv.y < horizonY) {
       float depth = clamp((horizonY - uv.y) / horizonY, 0.0, 1.0);
-      float fadeFromHorizon = smoothstep(0.0, 0.09, depth);
-      float zDist = 1.0 / (0.08 + depth * 1.45);
+      float fadeFromHorizon = smoothstep(0.0, 0.08, depth);
 
-      float r1 = sin(zDist * 26.0 - u_time * 1.45 + sin(uv.x * 9.0 + u_time * 0.45) * 0.8);
-      float r2 = sin(zDist * 48.0 + u_time * 1.15 - uv.x * 4.5);
-      float r3 = cos(zDist * 74.0 - u_time * 1.9 + uv.x * 7.0);
-      float rippleWave = r1 * 0.50 + r2 * 0.32 + r3 * 0.18;
+      // 2D anisotropic calm-breeze noise (broken organic micro-ripples, zero straight lines)
+      float n1 = vnoise(vec2(uv.x * 7.5 + u_time * 0.16, depth * 32.0 - u_time * 0.22));
+      float n2 = vnoise(vec2(uv.x * 13.0 - u_time * 0.12, depth * 54.0 + u_time * 0.18));
+      float breezeMask = 0.28 + 0.72 * vnoise(vec2(uv.x * 2.2 + u_time * 0.05, depth * 4.5 - u_time * 0.03));
+      float wave = (n1 * 0.62 + n2 * 0.38 - 0.5) * 2.0;
 
-      float amp = fadeFromHorizon * (0.00055 + depth * 0.00145);
-      waterDistort.x = rippleWave * amp * 1.05;
-      waterDistort.y = (r1 * 0.45 + r3 * 0.55) * amp * 0.42;
+      // Ultra-subtle UV displacement so cloud reflections stay crisp and glassy
+      float amp = fadeFromHorizon * breezeMask * (0.00028 + depth * 0.00068);
+      waterDistort.x = wave * amp;
+      waterDistort.y = (n2 - 0.5) * amp * 0.45;
 
-      float sunCol = exp(-pow((uv.x - 0.62) * 2.1, 2.0));
-      float microCrest = pow(max(0.0, r2 * r3), 6.0);
-      float sparkleMod = 0.55 + 0.45 * sin(uv.x * 19.0 + u_time * 1.3 + r1 * 1.2);
-      waterShimmer = microCrest * sparkleMod * fadeFromHorizon * (0.045 + 0.085 * sunCol) * (0.35 + 0.65 * depth);
+      // Crisp anime-style horizontal broken water sparkles
+      float g1 = vnoise(vec2(uv.x * 20.0 + u_time * 0.24, depth * 74.0 - u_time * 0.32));
+      float g2 = vnoise(vec2(uv.x * 36.0 - u_time * 0.19, depth * 116.0 + u_time * 0.26));
+      float glintSpot = smoothstep(0.42, 0.76, g1 * g2 * 1.45);
+      float sunAxis = 0.32 + 0.68 * exp(-pow((uv.x - 0.64) * 1.85, 2.0));
+      float twinkle = 0.55 + 0.45 * sin(u_time * 2.3 + uv.x * 29.0 + depth * 42.0);
+      waterShimmer = glintSpot * sunAxis * twinkle * fadeFromHorizon * (0.14 + 0.22 * depth);
     }
 
-    // Zero RGB separation when calm, slight prismatic glint only on active ripple crests
-    float dispScale = 0.24 * clamp(crestIntensity, 0.0, 1.0);
+    // Zero RGB separation when calm, subtle prismatic glint only on active ripple crests
+    float dispScale = 0.22 * clamp(crestIntensity, 0.0, 1.0);
     vec2 baseUvG = toCoverUv(uv + waterDistort + refractOffset, u_resolution, u_imgSize, parallax, zoom);
     vec2 baseUvR = toCoverUv(uv + waterDistort + refractOffset * (1.0 + dispScale), u_resolution, u_imgSize, parallax, zoom);
     vec2 baseUvB = toCoverUv(uv + waterDistort + refractOffset * (1.0 - dispScale), u_resolution, u_imgSize, parallax, zoom);
@@ -133,19 +154,18 @@ const FRAGMENT_SHADER = `
       color = clamp(color + (color - blurAvg) * 0.24, 0.0, 1.0);
     }
 
-    color += vec3(0.95, 0.99, 1.0) * waterShimmer;
-    float horizonLine = exp(-abs(uv.y - horizonY) * 115.0);
-    color = mix(color, vec3(1.0, 0.996, 0.985), horizonLine * (0.18 + 0.08 * sin(u_time * 1.8)));
+    vec3 shimmerTint = mix(vec3(1.0, 0.995, 0.95), vec3(0.92, 1.0, 0.99), u_themeWeights.x);
+    shimmerTint = mix(shimmerTint, vec3(1.0, 0.85, 0.58), u_themeWeights.z);
+    color += shimmerTint * waterShimmer;
 
-    // 3. Time-of-Day Luminous Color Grading (Morning / Clear Sky / Sunset)
+    // 3. Time-of-Day Luminous Color Grading (Morning / Clear Sky / Sunset) — zero white horizon mist
     float wMorning = u_themeWeights.x;
     float wSunset = u_themeWeights.z;
 
     if (wMorning > 0.005) {
-      float mHorizon = exp(-abs(uv.y - horizonY) * 4.5);
-      vec3 morningColor = mix(color * vec3(0.96, 1.04, 1.06) + vec3(0.03, 0.06, 0.07), vec3(0.95, 0.98, 0.97), mHorizon * 0.28);
-      morningColor += vec3(0.08, 0.05, 0.01) * exp(-abs(uv.y - horizonY) * 9.0);
-      color = mix(color, clamp(morningColor, 0.0, 1.0), wMorning * 0.82);
+      vec3 morningColor = color * vec3(0.95, 1.04, 1.06) + vec3(0.02, 0.05, 0.06);
+      morningColor += vec3(0.07, 0.045, 0.01) * exp(-abs(uv.y - horizonY) * 8.0);
+      color = mix(color, clamp(morningColor, 0.0, 1.0), wMorning * 0.8);
     }
 
     if (wSunset > 0.005) {
@@ -154,37 +174,39 @@ const FRAGMENT_SHADER = `
       vec3 sunsetTint = color * vec3(1.08, 0.93, 0.87);
       sunsetTint = mix(sunsetTint, vec3(1.0, 0.72, 0.50), sHorizon * 0.42);
       sunsetTint = mix(sunsetTint, sunsetTint * vec3(0.86, 0.88, 1.08), sZenith * 0.34);
-      sunsetTint += vec3(1.0, 0.76, 0.46) * waterShimmer * 1.15;
+      sunsetTint += vec3(1.0, 0.76, 0.46) * waterShimmer * 0.85;
       color = mix(color, clamp(sunsetTint, 0.0, 1.0), wSunset * 0.88);
     }
 
     float crest = clamp(crestIntensity, 0.0, 1.0);
-    color = mix(color, clamp(color + vec3(0.18, 0.26, 0.32), 0.0, 1.0), crest * 0.35);
+    color = mix(color, clamp(color + vec3(0.16, 0.24, 0.30), 0.0, 1.0), crest * 0.32);
 
     gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
   }
 `;
 
-interface Mote {
+interface BokehMote {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  size: number;
+  radius: number;
   alpha: number;
   phase: number;
-  kind: 'orb' | 'diamond' | 'petal';
+  tone: 'gold' | 'cyan';
+  layer: 'lens' | 'dust';
 }
 
-interface SplashBead {
+interface WakeBokeh {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  size: number;
+  radius: number;
+  alpha: number;
   born: number;
   lifeMs: number;
-  tone: 'bead-sky' | 'bead-white' | 'star';
+  tone: 'gold' | 'cyan';
 }
 
 interface SkyWaterCanvasProps {
@@ -316,7 +338,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
     const themeWeights: [number, number, number] = [...THEME_WEIGHT_TARGETS[skyThemeRef.current]];
-    const splashBeads: SplashBead[] = [];
+    const wakeBokehs: WakeBokeh[] = [];
 
     let width = 0;
     let height = 0;
@@ -333,30 +355,29 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let pointerActive = 0;
     let pointerPxX = -9999;
     let pointerPxY = -9999;
+    let pointerVelX = 0;
+    let pointerVelY = 0;
     let lastPxX = -9999;
     let lastPxY = -9999;
     let lastSampleTs = 0;
 
-    // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals
-    const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
-      x: Math.random(),
-      y: Math.random(),
-      vx: 0.0004 + Math.random() * 0.00048,
-      vy: -0.00026 - Math.random() * 0.00038,
-      size: 2.3 + Math.random() * 4.2,
-      alpha: 0.34 + Math.random() * 0.48,
-      phase: Math.random() * Math.PI * 2,
-      kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'diamond' : 'orb',
-    }));
+    // 28 layered atmospheric Tyndall bokeh discs (7-19px) & tinted sunlit dust motes (2.4-4.6px)
+    const motes: BokehMote[] = Array.from({ length: 28 }, (_, i) => {
+      const isLens = i % 2 === 0;
+      return {
+        x: Math.random(),
+        y: Math.random(),
+        vx: 0.00024 + Math.random() * 0.00032,
+        vy: -0.00018 - Math.random() * 0.00024,
+        radius: isLens ? 7 + Math.random() * 12 : 2.4 + Math.random() * 2.2,
+        alpha: isLens ? 0.22 + Math.random() * 0.16 : 0.36 + Math.random() * 0.22,
+        phase: Math.random() * Math.PI * 2,
+        tone: i % 3 === 0 ? 'gold' : 'cyan',
+        layer: isLens ? 'lens' : 'dust',
+      };
+    });
 
-    const pickTone = (): SplashBead['tone'] => {
-      const r = Math.random();
-      if (r < 0.5) return 'bead-sky';
-      if (r < 0.84) return 'bead-white';
-      return 'star';
-    };
-
-    const spawnClickSplash = (px: number, py: number) => {
+    const spawnClickBloom = (px: number, py: number) => {
       const now = performance.now();
       const elapsed = (now - startTs) / 1000;
       const nx = px / Math.max(width, 1);
@@ -368,23 +389,24 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       glRipples[base + 2] = Math.max(0.01, elapsed);
       glRippleIdx = (glRippleIdx + 1) % 6;
 
-      // 14 crisp crystal sky-blue & pure-white water-splash droplets on click
-      const count = 14;
+      // 6 restrained soft-focus Tyndall bokeh orbs gently drifting outward on click
+      const count = 6;
       for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.36;
-        const speed = 1.3 + Math.random() * 2.1;
-        splashBeads.push({
-          x: px + (Math.random() - 0.5) * 4,
-          y: py + (Math.random() - 0.5) * 4,
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const speed = 0.45 + Math.random() * 0.65;
+        wakeBokehs.push({
+          x: px + (Math.random() - 0.5) * 10,
+          y: py + (Math.random() - 0.5) * 10,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - (0.85 + Math.random() * 1.15),
-          size: 1.5 + Math.random() * 2.3,
+          vy: Math.sin(angle) * speed - 0.32,
+          radius: 8 + Math.random() * 12,
+          alpha: 0.32 + Math.random() * 0.16,
           born: now,
-          lifeMs: 380 + Math.random() * 240,
-          tone: i % 4 === 0 ? 'star' : i % 2 === 0 ? 'bead-sky' : 'bead-white',
+          lifeMs: 780 + Math.random() * 280,
+          tone: i % 2 === 0 ? 'gold' : 'cyan',
         });
       }
-      if (splashBeads.length > 140) splashBeads.splice(0, splashBeads.length - 140);
+      if (wakeBokehs.length > 55) wakeBokehs.splice(0, wakeBokehs.length - 55);
     };
 
     const resize = () => {
@@ -422,27 +444,28 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const dy = e.clientY - lastPxY;
       const dist = Math.hypot(dx, dy);
 
-      if (dist >= 3 && now - lastSampleTs >= 12) {
+      pointerVelX = Math.max(-2.2, Math.min(2.2, dx * 0.045));
+      pointerVelY = Math.max(-2.2, Math.min(2.2, dy * 0.045));
+
+      if (dist >= 20 && now - lastSampleTs >= 26) {
         if (!prefersReducedMotion) {
-          // 2-4 crisp water beads scattering outward with subtle parabolic gravity
-          const count = dist > 20 ? 4 : dist > 9 ? 3 : 2;
-          const moveAngle = Math.atan2(dy, dx);
+          // 1-2 layered soft-focus atmospheric air bokeh / tinted sunlit dust motes
+          const count = dist > 48 ? 2 : 1;
           for (let i = 0; i < count; i++) {
-            const outwardAngle = Math.random() * Math.PI * 2;
-            const blendAngle = i === 0 ? moveAngle + (Math.random() - 0.5) * 1.1 : outwardAngle;
-            const speed = 0.8 + Math.random() * (dist > 18 ? 2.1 : 1.45);
-            splashBeads.push({
-              x: e.clientX + (Math.random() - 0.5) * 8,
-              y: e.clientY + (Math.random() - 0.5) * 8,
-              vx: Math.cos(blendAngle) * speed + Math.max(-1.4, Math.min(1.4, dx * 0.04)),
-              vy: Math.sin(blendAngle) * speed - (0.65 + Math.random() * 0.95),
-              size: 1.3 + Math.random() * 2.4,
+            const isLens = i === 0 ? Math.random() < 0.65 : false;
+            wakeBokehs.push({
+              x: e.clientX + (Math.random() - 0.5) * 18,
+              y: e.clientY + (Math.random() - 0.5) * 18,
+              vx: pointerVelX * 0.42 + (Math.random() - 0.5) * 0.35 + 0.12,
+              vy: pointerVelY * 0.32 - (0.24 + Math.random() * 0.32),
+              radius: isLens ? 6.5 + Math.random() * 11 : 2.6 + Math.random() * 2.1,
+              alpha: isLens ? 0.28 + Math.random() * 0.16 : 0.44 + Math.random() * 0.18,
               born: now,
-              lifeMs: 340 + Math.random() * 260,
-              tone: pickTone(),
+              lifeMs: isLens ? 820 + Math.random() * 340 : 660 + Math.random() * 280,
+              tone: Math.random() < 0.48 ? 'gold' : 'cyan',
             });
           }
-          if (splashBeads.length > 140) splashBeads.splice(0, splashBeads.length - 140);
+          if (wakeBokehs.length > 55) wakeBokehs.splice(0, wakeBokehs.length - 55);
         }
 
         lastPxX = e.clientX;
@@ -460,8 +483,38 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       targetNormY = 1.0 - e.clientY / Math.max(height, 1);
       pointerActive = 1.0;
       if (!prefersReducedMotion) {
-        spawnClickSplash(e.clientX, e.clientY);
+        spawnClickBloom(e.clientX, e.clientY);
       }
+    };
+
+    const drawSoftBokeh = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      radius: number,
+      alpha: number,
+      tone: 'gold' | 'cyan',
+      activeTheme: SkyTheme
+    ) => {
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      const effectiveTone = activeTheme === 'sunset' ? 'gold' : tone;
+      if (effectiveTone === 'gold') {
+        const midRgb = activeTheme === 'sunset' ? '251, 191, 114' : '253, 214, 118';
+        grad.addColorStop(0, `rgba(255, 251, 232, ${Math.min(1, alpha * 1.15)})`);
+        grad.addColorStop(0.42, `rgba(${midRgb}, ${alpha * 0.78})`);
+        grad.addColorStop(0.78, `rgba(${midRgb}, ${alpha * 0.22})`);
+        grad.addColorStop(1, `rgba(${midRgb}, 0)`);
+      } else {
+        const midRgb = activeTheme === 'morning' ? '103, 232, 249' : '56, 189, 248';
+        grad.addColorStop(0, `rgba(244, 250, 255, ${Math.min(1, alpha * 1.1)})`);
+        grad.addColorStop(0.45, `rgba(${midRgb}, ${alpha * 0.72})`);
+        grad.addColorStop(0.8, `rgba(${midRgb}, ${alpha * 0.18})`);
+        grad.addColorStop(1, `rgba(${midRgb}, 0)`);
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
     };
 
     const drawForeground = (now: number, t: number, dtFactor: number) => {
@@ -505,12 +558,12 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         fgCtx.fill();
       }
 
-      // 2. Floating summer-breeze particles (gently pushed away by pointer)
+      // 2. Ambient Tyndall Air Bokeh & Sunlit Dust Motes (visible on bright clouds & blue sky)
       for (const m of motes) {
-        m.x += (m.vx + Math.sin(t * 0.9 + m.phase) * 0.00018) * dtFactor;
+        m.x += (m.vx + Math.sin(t * 0.75 + m.phase) * 0.00014) * dtFactor;
         m.y += m.vy * dtFactor;
-        if (m.y < -0.05) m.y = 1.05;
-        if (m.x > 1.05) m.x = -0.05;
+        if (m.y < -0.06) m.y = 1.06;
+        if (m.x > 1.06) m.x = -0.06;
 
         let px = m.x * width;
         let py = m.y * height;
@@ -518,113 +571,37 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         const dx = px - pointerPxX;
         const dy = py - pointerPxY;
         const dist = Math.hypot(dx, dy);
-        if (dist > 1 && dist < 165) {
-          const push = (1 - dist / 165) * 26;
-          px += (dx / dist) * push;
-          py += (dy / dist) * push;
+        if (dist > 1 && dist < 190) {
+          const breezeForce = 1 - dist / 190;
+          px += (dx / dist) * breezeForce * 22 + pointerVelX * breezeForce * 4;
+          py += (dy / dist) * breezeForce * 22 + pointerVelY * breezeForce * 4;
         }
 
-        const twinkle = 0.65 + 0.35 * Math.sin(t * 2.1 + m.phase);
-        fgCtx.save();
-        fgCtx.globalAlpha = m.alpha * twinkle;
-
-        if (m.kind === 'diamond') {
-          fgCtx.translate(px, py);
-          fgCtx.rotate(t * 0.5 + m.phase);
-          fgCtx.fillStyle = '#FFFFFF';
-          fgCtx.shadowColor = 'rgba(14, 165, 233, 0.55)';
-          fgCtx.shadowBlur = 5;
-          fgCtx.beginPath();
-          fgCtx.moveTo(0, -m.size * 1.4);
-          fgCtx.lineTo(m.size * 0.8, 0);
-          fgCtx.lineTo(0, m.size * 1.4);
-          fgCtx.lineTo(-m.size * 0.8, 0);
-          fgCtx.closePath();
-          fgCtx.fill();
-        } else if (m.kind === 'petal') {
-          fgCtx.translate(px, py);
-          fgCtx.rotate(t * 0.85 + m.phase);
-          fgCtx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-          fgCtx.beginPath();
-          fgCtx.ellipse(0, 0, m.size * 1.3, m.size * 0.6, 0, 0, Math.PI * 2);
-          fgCtx.fill();
-        } else {
-          const grad = fgCtx.createRadialGradient(px, py, 0, px, py, m.size * 2.2);
-          grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-          grad.addColorStop(0.45, 'rgba(125, 211, 252, 0.42)');
-          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          fgCtx.fillStyle = grad;
-          fgCtx.beginPath();
-          fgCtx.arc(px, py, m.size * 2.2, 0, Math.PI * 2);
-          fgCtx.fill();
-        }
-        fgCtx.restore();
+        const twinkle = 0.72 + 0.28 * Math.sin(t * 1.5 + m.phase);
+        drawSoftBokeh(fgCtx, px, py, m.radius, m.alpha * twinkle, m.tone, activeTheme);
       }
 
-      // 3. Crisp Crystal Water-Splash Beads & Stars (ZERO blurry fog ribbon)
-      const dragX = Math.pow(0.94, dtFactor);
-      const dragY = Math.pow(0.96, dtFactor);
-      for (let i = splashBeads.length - 1; i >= 0; i--) {
-        const d = splashBeads[i];
-        const ageMs = now - d.born;
-        if (ageMs >= d.lifeMs) {
-          splashBeads.splice(i, 1);
+      // 3. Pointer-Wake Soft-Focus Atmospheric Bokeh (ZERO cartoon outlines or stars)
+      const drag = Math.pow(0.965, dtFactor);
+      for (let i = wakeBokehs.length - 1; i >= 0; i--) {
+        const b = wakeBokehs[i];
+        const ageMs = now - b.born;
+        if (ageMs >= b.lifeMs) {
+          wakeBokehs.splice(i, 1);
           continue;
         }
-        const progress = ageMs / d.lifeMs;
-        const fade = Math.pow(1 - progress, 1.35);
-        d.x += d.vx * dtFactor;
-        d.y += d.vy * dtFactor;
-        d.vx *= dragX;
-        d.vy = d.vy * dragY + 0.13 * dtFactor;
+        const progress = ageMs / b.lifeMs;
+        const easeIn = Math.min(1, progress / 0.18);
+        const easeOut = Math.pow(1 - Math.max(0, (progress - 0.18) / 0.82), 1.45);
+        const opacity = easeIn * easeOut;
 
-        fgCtx.save();
-        fgCtx.globalAlpha = fade * 0.95;
+        b.x += b.vx * dtFactor;
+        b.y += b.vy * dtFactor;
+        b.vx *= drag;
+        b.vy = b.vy * drag - 0.008 * dtFactor;
 
-        if (d.tone === 'star') {
-          fgCtx.translate(d.x, d.y);
-          fgCtx.rotate(progress * 1.8);
-          const arm = d.size * (1.25 - progress * 0.3);
-          fgCtx.fillStyle = '#FFFFFF';
-          fgCtx.shadowColor = 'rgba(14, 165, 233, 0.8)';
-          fgCtx.shadowBlur = 4;
-          fgCtx.beginPath();
-          fgCtx.moveTo(0, -arm * 1.45);
-          fgCtx.lineTo(arm * 0.42, -arm * 0.42);
-          fgCtx.lineTo(arm * 1.45, 0);
-          fgCtx.lineTo(arm * 0.42, arm * 0.42);
-          fgCtx.lineTo(0, arm * 1.45);
-          fgCtx.lineTo(-arm * 0.42, arm * 0.42);
-          fgCtx.lineTo(-arm * 1.45, 0);
-          fgCtx.lineTo(-arm * 0.42, -arm * 0.42);
-          fgCtx.closePath();
-          fgCtx.fill();
-        } else if (d.tone === 'bead-sky') {
-          const r = d.size * (1.0 - progress * 0.25);
-          fgCtx.fillStyle = '#38BDF8';
-          fgCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-          fgCtx.lineWidth = 0.8;
-          fgCtx.beginPath();
-          fgCtx.arc(d.x, d.y, r, 0, Math.PI * 2);
-          fgCtx.fill();
-          fgCtx.stroke();
-
-          // Tiny crisp white specular highlight dot
-          fgCtx.fillStyle = '#FFFFFF';
-          fgCtx.beginPath();
-          fgCtx.arc(d.x - r * 0.3, d.y - r * 0.3, Math.max(0.55, r * 0.28), 0, Math.PI * 2);
-          fgCtx.fill();
-        } else {
-          const r = d.size * (0.95 - progress * 0.25);
-          fgCtx.fillStyle = '#FFFFFF';
-          fgCtx.strokeStyle = 'rgba(14, 165, 233, 0.45)';
-          fgCtx.lineWidth = 0.9;
-          fgCtx.beginPath();
-          fgCtx.arc(d.x, d.y, r, 0, Math.PI * 2);
-          fgCtx.fill();
-          fgCtx.stroke();
-        }
-        fgCtx.restore();
+        const curRadius = b.radius * (0.88 + progress * 0.28);
+        drawSoftBokeh(fgCtx, b.x, b.y, curRadius, b.alpha * opacity, b.tone, activeTheme);
       }
     };
 

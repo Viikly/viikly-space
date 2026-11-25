@@ -154,37 +154,40 @@ function PortalHome() {
         </div>
       </div>
 
-      {/* Top Subtle Telemetry & Atmosphere Controls Header */}
-      <header className="relative z-10 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2.5 px-5 pt-6 text-xs text-sky-950/80 sm:px-8 sm:pt-8 xl:px-14">
+      {/* Top Subtle Telemetry & Atmosphere Controls Header (z-30 & locked single row on md+ with zero layout jump) */}
+      <header className="relative z-30 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-5 pt-6 text-xs text-sky-950/80 sm:px-8 sm:pt-8 md:flex-nowrap xl:px-14">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={REVEAL_SPRING}
-          className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/75 px-3.5 py-1.5 shadow-xs backdrop-blur-md"
+          className="font-mono-tech inline-flex h-[34px] shrink-0 items-center gap-2 rounded-full border border-white/85 bg-white/78 px-3.5 text-xs whitespace-nowrap shadow-xs backdrop-blur-md"
         >
-          <Compass className="h-3.5 w-3.5 text-sky-600" />
-          <span className="tracking-wider">{data.portal.coordLabel || 'VIIKLY.COM'}</span>
+          <Compass className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+          <span className="hidden tracking-wider lg:inline">
+            {data.portal.coordLabel || 'DOMAIN INDEX · VIIKLY.COM'}
+          </span>
+          <span className="tracking-wider lg:hidden">VIIKLY.COM</span>
         </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...REVEAL_SPRING, delay: 0.06 }}
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-1.5 md:flex-nowrap lg:gap-2"
         >
           <button
             type="button"
             onClick={() => setSpotlightOpen(true)}
             aria-label="打开快捷指令搜索"
-            className="font-mono-tech inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/85 bg-white/78 px-3 py-1.5 text-[11px] font-medium text-sky-950/80 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/92 hover:text-sky-800"
+            className="font-mono-tech inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-white/85 bg-white/78 px-3 text-[11px] font-medium whitespace-nowrap text-sky-950/80 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/92 hover:text-sky-800"
           >
             <Search className="h-3.5 w-3.5 text-sky-600" />
-            <span className="hidden sm:inline">搜索</span>
-            <kbd className="hidden rounded border border-sky-200/80 bg-white/90 px-1.5 py-0.2 text-[9px] text-sky-700 sm:inline-block">
+            <span className="hidden xl:inline">搜索</span>
+            <kbd className="hidden rounded border border-sky-200/80 bg-white/90 px-1.5 py-0.2 text-[9px] text-sky-700 lg:inline-block">
               ⌘K
             </kbd>
           </button>
-          <SoundscapeCapsule />
+          <SoundscapeCapsule skyTheme={skyTheme} />
           <SkyThemeSwitcher value={skyTheme} onChange={handleThemeChange} />
           <DualClockCapsule skyTheme={skyTheme} />
         </motion.div>
@@ -251,7 +254,7 @@ function PortalHome() {
               className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-[11px] tracking-wider text-sky-900/80 shadow-xs backdrop-blur-md"
             >
               <Waves className="h-3.5 w-3.5 text-sky-600" />
-              <span>轻拂画面激起晴空水花 · 轻点泛起湖面微澜</span>
+              <span>轻拂微风浮起光尘 · 轻点湖面泛起微澜</span>
             </motion.div>
           </div>
 

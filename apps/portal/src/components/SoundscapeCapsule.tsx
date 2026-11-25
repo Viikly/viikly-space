@@ -1,19 +1,34 @@
 import { Music, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LakesideSoundscape } from '../audio/lakesideSynth';
+import type { SkyTheme } from './SkyWaterCanvas';
 
-export function SoundscapeCapsule() {
+interface SoundscapeCapsuleProps {
+  skyTheme: SkyTheme;
+}
+
+const THEME_MOOD_LABEL: Record<SkyTheme, string> = {
+  morning: '晨光轻快钢琴',
+  clear: '晴昼惬意钢琴',
+  sunset: '日落温柔缓拍',
+};
+
+export function SoundscapeCapsule({ skyTheme }: SoundscapeCapsuleProps) {
   const synthRef = useRef<LakesideSoundscape | null>(null);
   const [active, setActive] = useState(false);
 
   useEffect(() => {
-    const synth = new LakesideSoundscape();
+    const synth = new LakesideSoundscape(skyTheme);
     synthRef.current = synth;
     return () => {
       synth.dispose();
       synthRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    synthRef.current?.setTheme(skyTheme);
+  }, [skyTheme]);
 
   const handleToggle = async () => {
     const synth = synthRef.current;
@@ -27,14 +42,16 @@ export function SoundscapeCapsule() {
     }
   };
 
+  const moodLabel = THEME_MOOD_LABEL[skyTheme];
+
   return (
     <button
       type="button"
       onClick={handleToggle}
       aria-pressed={active}
-      aria-label={active ? '关闭湖畔微风与钢琴音景' : '开启湖畔微风与钢琴音景'}
-      title={active ? '点击静音音景' : '点击开启湖畔微风 & 治愈钢琴音景'}
-      className={`font-mono-tech inline-flex min-h-[34px] items-center justify-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium shadow-xs backdrop-blur-md transition-all sm:min-w-[114px] ${
+      aria-label={active ? `关闭音景（当前：${moodLabel}）` : `开启${moodLabel}与湖畔微风`}
+      title={active ? `正在播放：${moodLabel} · 点击静音` : `点击开启：${moodLabel} & 湖畔微风`}
+      className={`font-mono-tech inline-flex h-[34px] min-w-[60px] shrink-0 items-center justify-center gap-2 rounded-full border px-3 text-[11px] font-medium whitespace-nowrap shadow-xs backdrop-blur-md transition-all lg:min-w-[114px] ${
         active
           ? 'border-sky-300 bg-sky-50/95 text-sky-800 shadow-[0_6px_20px_-8px_rgba(14,165,233,0.45)]'
           : 'border-white/85 bg-white/78 text-sky-950/80 hover:border-sky-200 hover:bg-white/92 hover:text-sky-800'
@@ -46,7 +63,7 @@ export function SoundscapeCapsule() {
         <VolumeX className="h-3.5 w-3.5 shrink-0 text-sky-600/65" />
       )}
 
-      <span className="hidden whitespace-nowrap sm:inline">{active ? 'ON AIR' : 'SOUND'}</span>
+      <span className="hidden whitespace-nowrap lg:inline">{active ? 'ON AIR' : 'SOUND'}</span>
 
       {/* Live / Stepped 4-bar equalizer wave */}
       <span aria-hidden="true" className="inline-flex h-3 items-end gap-[2.5px]">

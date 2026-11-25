@@ -1,20 +1,109 @@
+import type { SkyTheme } from '../components/SkyWaterCanvas';
+
 /**
- * Pure Web Audio API ambient soundscape synthesizer:
+ * Pure Web Audio API ambient soundscape synthesizer with 3-mood theme adaptation:
  * 1) Lakeside breeze (seamless 4s pink-noise buffer + LFO-modulated lowpass filter)
  * 2) Healing felt-piano Maj9 arpeggio (warm sine + soft triangle + stereo feedback delay)
  * Zero external audio assets; lazily initialized on explicit user click.
  */
 
-const CHORD_PROGRESSIONS: number[][] = [
-  // Cmaj9: C4, E4, G4, B4, D5
-  [60, 64, 67, 71, 74],
-  // Am9: A3, E4, G4, B4, C5
-  [57, 64, 67, 71, 72],
-  // Fmaj9: F3, C4, E4, G4, A4
-  [53, 60, 64, 67, 69],
-  // G6sus4: G3, D4, G4, A4, B4
-  [55, 62, 67, 69, 71],
-];
+interface ThemeAudioProfile {
+  chords: number[][];
+  pattern: number[];
+  stepIntervalsMs: [number, number, number];
+  attackSec: number;
+  decaySec: number;
+  toneFilterHz: number;
+  warmHarmonicGain: number;
+  rootVelocity: number;
+  midVelocityBase: number;
+  upperVelocityScale: number;
+  delayTimeSec: number;
+  delayFeedback: number;
+  delayFilterHz: number;
+  breezeFilterHz: number;
+  breezeLfoHz: number;
+  breezeGain: number;
+  subPadOnChord: boolean;
+}
+
+const THEME_AUDIO_PROFILES: Record<SkyTheme, ThemeAudioProfile> = {
+  morning: {
+    // Bright open major voicings with cushioned velocity (avoids alarm-clock sharpness)
+    chords: [
+      [60, 64, 67, 71, 74], // Cmaj9
+      [59, 62, 67, 69, 74], // Gadd9/B
+      [57, 60, 64, 67, 74], // Am11
+      [53, 60, 64, 67, 72], // Fmaj9
+    ],
+    pattern: [0, 1, 2, 3, 4, 2],
+    stepIntervalsMs: [540, 560, 780],
+    attackSec: 0.038,
+    decaySec: 2.75,
+    toneFilterHz: 1460,
+    warmHarmonicGain: 0.13,
+    rootVelocity: 0.102,
+    midVelocityBase: 0.076,
+    upperVelocityScale: 0.78,
+    delayTimeSec: 0.34,
+    delayFeedback: 0.21,
+    delayFilterHz: 1550,
+    breezeFilterHz: 490,
+    breezeLfoHz: 0.14,
+    breezeGain: 0.044,
+    subPadOnChord: false,
+  },
+  clear: {
+    // Relaxed unhurried daylight cadence
+    chords: [
+      [60, 64, 67, 71, 74], // Cmaj9
+      [57, 64, 67, 71, 72], // Am9
+      [53, 60, 64, 67, 69], // Fmaj9
+      [55, 62, 67, 69, 71], // G6sus4
+    ],
+    pattern: [0, 1, 2, 4, 3, 2],
+    stepIntervalsMs: [780, 820, 1140],
+    attackSec: 0.052,
+    decaySec: 3.4,
+    toneFilterHz: 1220,
+    warmHarmonicGain: 0.14,
+    rootVelocity: 0.112,
+    midVelocityBase: 0.08,
+    upperVelocityScale: 0.9,
+    delayTimeSec: 0.38,
+    delayFeedback: 0.25,
+    delayFilterHz: 1380,
+    breezeFilterHz: 420,
+    breezeLfoHz: 0.11,
+    breezeGain: 0.045,
+    subPadOnChord: false,
+  },
+  sunset: {
+    // Slow emotional phrasing while keeping lowpass at 1120Hz (warm & clear, never muddy)
+    chords: [
+      [53, 60, 64, 67, 69], // Fmaj9
+      [52, 59, 62, 67, 71], // Em9
+      [50, 57, 60, 64, 69], // Dm9
+      [55, 60, 64, 67, 71], // Cmaj9/G
+    ],
+    pattern: [0, 2, 3, 4, 2, 1],
+    stepIntervalsMs: [1080, 1160, 1580],
+    attackSec: 0.085,
+    decaySec: 4.5,
+    toneFilterHz: 1120,
+    warmHarmonicGain: 0.16,
+    rootVelocity: 0.105,
+    midVelocityBase: 0.074,
+    upperVelocityScale: 0.88,
+    delayTimeSec: 0.46,
+    delayFeedback: 0.32,
+    delayFilterHz: 1220,
+    breezeFilterHz: 340,
+    breezeLfoHz: 0.075,
+    breezeGain: 0.042,
+    subPadOnChord: true,
+  },
+};
 
 function midiToFreq(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -24,13 +113,22 @@ export class LakesideSoundscape {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private delayNode: DelayNode | null = null;
+  private delayFeedbackGain: GainNode | null = null;
+  private delayFilterNode: BiquadFilterNode | null = null;
+  private breezeFilterNode: BiquadFilterNode | null = null;
+  private breezeGainNode: GainNode | null = null;
   private breezeSource: AudioBufferSourceNode | null = null;
   private lfoOsc: OscillatorNode | null = null;
   private noteTimer: number | null = null;
   private stopTimer: number | null = null;
   private playing = false;
+  private theme: SkyTheme = 'clear';
   private chordIndex = 0;
   private noteStep = 0;
+
+  constructor(initialTheme: SkyTheme = 'clear') {
+    this.theme = initialTheme;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -42,6 +140,7 @@ export class LakesideSoundscape {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       this.ctx = ctx;
+      const profile = THEME_AUDIO_PROFILES[this.theme];
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -50,18 +149,20 @@ export class LakesideSoundscape {
 
       // Gentle ambient delay bus for felt-piano resonance
       const delay = ctx.createDelay(1.0);
-      delay.delayTime.setValueAtTime(0.38, ctx.currentTime);
+      delay.delayTime.setValueAtTime(profile.delayTimeSec, ctx.currentTime);
       const feedback = ctx.createGain();
-      feedback.gain.setValueAtTime(0.24, ctx.currentTime);
+      feedback.gain.setValueAtTime(profile.delayFeedback, ctx.currentTime);
       const delayFilter = ctx.createBiquadFilter();
       delayFilter.type = 'lowpass';
-      delayFilter.frequency.setValueAtTime(1400, ctx.currentTime);
+      delayFilter.frequency.setValueAtTime(profile.delayFilterHz, ctx.currentTime);
 
       delay.connect(delayFilter);
       delayFilter.connect(feedback);
       feedback.connect(delay);
       delayFilter.connect(master);
       this.delayNode = delay;
+      this.delayFeedbackGain = feedback;
+      this.delayFilterNode = delayFilter;
 
       // Build seamless 4-second pink-noise buffer for lakeside wind
       const durationSec = 4;
@@ -85,7 +186,6 @@ export class LakesideSoundscape {
         b5 = -0.7616 * b5 - white * 0.0168980;
         const sample = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
         b6 = white * 0.115926;
-        // Crossfade ends gently for click-free loop
         const edge = Math.min(i / 4000, (sampleCount - 1 - i) / 4000, 1);
         data[i] = sample * edge;
       }
@@ -96,19 +196,19 @@ export class LakesideSoundscape {
 
       const breezeFilter = ctx.createBiquadFilter();
       breezeFilter.type = 'lowpass';
-      breezeFilter.frequency.setValueAtTime(420, ctx.currentTime);
+      breezeFilter.frequency.setValueAtTime(profile.breezeFilterHz, ctx.currentTime);
       breezeFilter.Q.setValueAtTime(0.7, ctx.currentTime);
 
       const lfo = ctx.createOscillator();
       lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(0.11, ctx.currentTime);
+      lfo.frequency.setValueAtTime(profile.breezeLfoHz, ctx.currentTime);
       const lfoDepth = ctx.createGain();
-      lfoDepth.gain.setValueAtTime(160, ctx.currentTime);
+      lfoDepth.gain.setValueAtTime(140, ctx.currentTime);
       lfo.connect(lfoDepth);
       lfoDepth.connect(breezeFilter.frequency);
 
       const breezeGain = ctx.createGain();
-      breezeGain.gain.setValueAtTime(0.045, ctx.currentTime);
+      breezeGain.gain.setValueAtTime(profile.breezeGain, ctx.currentTime);
 
       breezeSource.connect(breezeFilter);
       breezeFilter.connect(breezeGain);
@@ -117,13 +217,32 @@ export class LakesideSoundscape {
       breezeSource.start();
       lfo.start();
       this.breezeSource = breezeSource;
+      this.breezeFilterNode = breezeFilter;
+      this.breezeGainNode = breezeGain;
       this.lfoOsc = lfo;
     }
 
     return this.ctx;
   }
 
-  private playPianoNote(midi: number, velocity = 0.11) {
+  public setTheme(nextTheme: SkyTheme): void {
+    if (this.theme === nextTheme) return;
+    this.theme = nextTheme;
+
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const p = THEME_AUDIO_PROFILES[nextTheme];
+    const glide = 0.45;
+
+    this.delayNode?.delayTime.setTargetAtTime(p.delayTimeSec, now, glide);
+    this.delayFeedbackGain?.gain.setTargetAtTime(p.delayFeedback, now, glide);
+    this.delayFilterNode?.frequency.setTargetAtTime(p.delayFilterHz, now, glide);
+    this.breezeFilterNode?.frequency.setTargetAtTime(p.breezeFilterHz, now, glide);
+    this.breezeGainNode?.gain.setTargetAtTime(p.breezeGain, now, glide);
+    this.lfoOsc?.frequency.setTargetAtTime(p.breezeLfoHz, now, glide);
+  }
+
+  private playPianoNote(midi: number, velocity: number, profile: ThemeAudioProfile) {
     if (!this.ctx || !this.masterGain || !this.delayNode || !this.playing) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -138,16 +257,16 @@ export class LakesideSoundscape {
     oscWarm.frequency.setValueAtTime(freq * 2, now);
 
     const warmGain = ctx.createGain();
-    warmGain.gain.setValueAtTime(0.16, now);
+    warmGain.gain.setValueAtTime(profile.warmHarmonicGain, now);
 
     const toneFilter = ctx.createBiquadFilter();
     toneFilter.type = 'lowpass';
-    toneFilter.frequency.setValueAtTime(1180, now);
+    toneFilter.frequency.setValueAtTime(profile.toneFilterHz, now);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(velocity, now + 0.045);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+    env.gain.linearRampToValueAtTime(velocity, now + profile.attackSec);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + profile.decaySec);
 
     oscMain.connect(toneFilter);
     oscWarm.connect(warmGain);
@@ -158,27 +277,59 @@ export class LakesideSoundscape {
 
     oscMain.start(now);
     oscWarm.start(now);
-    oscMain.stop(now + 3.5);
-    oscWarm.stop(now + 3.5);
+    oscMain.stop(now + profile.decaySec + 0.12);
+    oscWarm.stop(now + profile.decaySec + 0.12);
+  }
+
+  private playWarmSubPad(midi: number) {
+    if (!this.ctx || !this.masterGain || !this.playing) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(midiToFreq(midi - 12), now);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.032, now + 0.32);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
+
+    osc.connect(env);
+    env.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 4.9);
   }
 
   private scheduleLoop = () => {
     if (!this.playing) return;
-    const chord = CHORD_PROGRESSIONS[this.chordIndex % CHORD_PROGRESSIONS.length];
-    const patternOrder = [0, 1, 2, 4, 3, 2];
-    const toneIdx = patternOrder[this.noteStep % patternOrder.length];
+    const profile = THEME_AUDIO_PROFILES[this.theme];
+    const chord = profile.chords[this.chordIndex % profile.chords.length];
+    const toneIdx = profile.pattern[this.noteStep % profile.pattern.length];
     const midi = chord[toneIdx] ?? chord[0];
-    const velocity = toneIdx === 0 ? 0.125 : 0.08 + Math.random() * 0.03;
 
-    this.playPianoNote(midi, velocity);
-
-    this.noteStep += 1;
-    if (this.noteStep % patternOrder.length === 0) {
-      this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSIONS.length;
+    const isUpperTone = toneIdx >= 3;
+    let velocity =
+      toneIdx === 0
+        ? profile.rootVelocity
+        : profile.midVelocityBase + Math.random() * 0.018;
+    if (isUpperTone) {
+      velocity *= profile.upperVelocityScale;
     }
 
-    const nextInterval = this.noteStep % 3 === 0 ? 1150 : 780;
-    this.noteTimer = window.setTimeout(this.scheduleLoop, nextInterval);
+    if (profile.subPadOnChord && this.noteStep % profile.pattern.length === 0) {
+      this.playWarmSubPad(chord[0]);
+    }
+    this.playPianoNote(midi, velocity, profile);
+
+    this.noteStep += 1;
+    if (this.noteStep % profile.pattern.length === 0) {
+      this.chordIndex = (this.chordIndex + 1) % profile.chords.length;
+    }
+
+    const baseInterval =
+      profile.stepIntervalsMs[this.noteStep % 3 === 0 ? 2 : this.noteStep % 2];
+    const humanize = (Math.random() - 0.5) * 44;
+    this.noteTimer = window.setTimeout(this.scheduleLoop, Math.max(420, baseInterval + humanize));
   };
 
   public async start(): Promise<boolean> {
