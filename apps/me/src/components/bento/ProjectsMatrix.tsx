@@ -65,7 +65,7 @@ export function ProjectsMatrix({ projects }: ProjectsMatrixProps) {
 
   return (
     <>
-      <section id="works" className="scroll-mt-20">
+      <section id="works" className="scroll-mt-24">
         <SectionHeading
           index="01"
           enTitle="WORKS"

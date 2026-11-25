@@ -131,7 +131,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
       data-hero-frame="true"
       onMouseMove={handleStageMove}
       onMouseLeave={handleStageLeave}
-      className="relative z-10 overflow-hidden rounded-3xl border border-sky-100/90 bg-white/95 shadow-[0_24px_60px_-28px_rgba(14,165,233,0.28)] backdrop-blur-md"
+      className="relative z-10 scroll-mt-24 overflow-hidden rounded-3xl border border-sky-100/90 bg-white/95 shadow-[0_24px_60px_-28px_rgba(14,165,233,0.28)] backdrop-blur-md"
     >
       {/* Back Plane: Narrowed Right Skewed Sky-Cyan Architectural Zone (leaves left md:col-span-7 100% pure white) */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -168,7 +168,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
           </svg>
         </motion.div>
 
-        <div className="font-mono-tech absolute bottom-3 left-6 select-none text-6xl font-black italic tracking-tighter text-sky-900/[0.035] sm:text-8xl">
+        <div className="font-mono-tech absolute bottom-5 left-7 select-none text-5xl font-black italic leading-none tracking-tighter text-sky-900/[0.032] sm:text-7xl">
           {profile.name.toUpperCase()}
         </div>
       </div>
@@ -285,8 +285,13 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ ...SPRING_GENTLE, delay: 0.1 }}
-          className="relative order-1 flex h-[340px] w-full items-center justify-center overflow-hidden border-b border-sky-100/80 pt-0 sm:h-[385px] md:order-2 md:col-span-5 md:h-auto md:min-h-full md:self-stretch md:overflow-visible md:border-b-0"
+          className="relative order-1 flex h-[312px] w-full items-center justify-center overflow-hidden border-b border-sky-100/80 pt-0 sm:h-[365px] md:order-2 md:col-span-5 md:h-auto md:min-h-full md:self-stretch md:overflow-visible md:border-b-0"
         >
+          {/* Mobile-only soft white-mist bottom fade so lower illustration blends smoothly into profile */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-14 bg-gradient-to-t from-white via-white/75 to-transparent md:hidden"
+          />
           {/* Shared w-fit relative stage: Halo ring and interactive character share identical center axis */}
           <div
             role="button"

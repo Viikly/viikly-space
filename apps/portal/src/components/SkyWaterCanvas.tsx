@@ -303,6 +303,19 @@ interface SkySparkle {
 }
 
 const MAX_SKY_SPARKLES = 140;
+const MAX_WAKE_SPRAY = 45;
+
+interface WakeSpray {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  floorY: number;
+  radius: number;
+  age: number;
+  life: number;
+  kind: 'drop' | 'mist';
+}
 
 interface SkyWaterCanvasProps {
   skyTheme?: SkyTheme;
@@ -462,6 +475,9 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let lastSparkleTs = 0;
     let nextSparkleDist = 5 + Math.random() * 5;
     let nextSparkleInterval = 10 + Math.random() * 8;
+    let lastSprayX = -9999;
+    let lastSprayY = -9999;
+    let lastSprayTs = 0;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals (preserved untouched)
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -477,6 +493,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
     // Sky Zone only: crisp anime 4-point needle sparkles (✦) & luminous micro stardust
     const skySparkles: SkySparkle[] = [];
+    // Lake Zone only: restrained ballistic clear-blue water droplets & fine spray mist
+    const wakeSprays: WakeSpray[] = [];
 
     const getHorizonPxY = () => height * (1 - HORIZON_UV_Y);
 
@@ -485,6 +503,13 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         skySparkles.shift();
       }
       skySparkles.push(sparkle);
+    };
+
+    const pushWakeSpray = (spray: WakeSpray) => {
+      if (wakeSprays.length >= MAX_WAKE_SPRAY) {
+        wakeSprays.shift();
+      }
+      wakeSprays.push(spray);
     };
 
     const pushWakeNode = (px: number, py: number) => {
@@ -562,6 +587,51 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       }
     };
 
+    const spawnLakeWakeSpray = (
+      cx: number,
+      cy: number,
+      moveDx: number,
+      moveDy: number,
+      count: number,
+      isClick = false
+    ) => {
+      const dist = Math.hypot(moveDx, moveDy);
+      const ux = dist >= 1 ? moveDx / dist : 1;
+      const uy = dist >= 1 ? moveDy / dist : 0;
+      const nx = -uy;
+      const ny = ux;
+
+      for (let i = 0; i < count; i++) {
+        const isMist = Math.random() < 0.28;
+        let vx: number;
+        let vy: number;
+        if (isClick) {
+          const theta = (i / Math.max(count, 1)) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+          const speed = 0.6 + Math.random() * 1.45;
+          vx = Math.cos(theta) * speed;
+          vy = -(1.85 + Math.random() * 2.1);
+        } else {
+          const side = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.95);
+          vx =
+            ux * (0.15 + Math.random() * 0.35) +
+            nx * side * 1.15 +
+            (Math.random() - 0.5) * 0.45;
+          vy = -(1.95 + Math.random() * 2.15) + ny * 0.12;
+        }
+        pushWakeSpray({
+          x: cx + (Math.random() - 0.5) * 4,
+          y: cy + (Math.random() - 0.5) * 3,
+          vx,
+          vy,
+          floorY: cy + 3 + Math.random() * 5,
+          radius: isMist ? 0.95 + Math.random() * 0.45 : 1.55 + Math.random() * 1.25,
+          age: 0,
+          life: 0.38 + Math.random() * 0.24,
+          kind: isMist ? 'mist' : 'drop',
+        });
+      }
+    };
+
     const resize = () => {
       const rawDpr = window.devicePixelRatio || 1;
       glDpr = Math.min(rawDpr, 1.5);
@@ -598,6 +668,9 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         lastSparkleX = e.clientX;
         lastSparkleY = e.clientY;
         lastSparkleTs = now;
+        lastSprayX = e.clientX;
+        lastSprayY = e.clientY;
+        lastSprayTs = now;
         return;
       }
 
@@ -610,13 +683,20 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const horizonY = getHorizonPxY();
 
       if (e.clientY >= horizonY - 4) {
-        // Lake Zone: feed WebGL Anime Kelvin Boat Wake nodes (zero 2D stickers)
+        // Lake Zone: feed WebGL Anime Kelvin Boat Wake nodes & sparse ballistic blue water spray
         const distFromWake = Math.hypot(e.clientX - lastWakeX, e.clientY - lastWakeY);
         if (distFromWake >= 10 && now - lastWakeTs >= 12) {
           pushWakeNode(e.clientX, e.clientY);
           lastWakeX = e.clientX;
           lastWakeY = e.clientY;
           lastWakeTs = now;
+        }
+        const distFromSpray = Math.hypot(e.clientX - lastSprayX, e.clientY - lastSprayY);
+        if (distFromSpray >= 13 && now - lastSprayTs >= 20 && moveDist >= 4) {
+          spawnLakeWakeSpray(e.clientX, e.clientY, moveDx, moveDy, moveDist > 18 ? 2 : 1);
+          lastSprayX = e.clientX;
+          lastSprayY = e.clientY;
+          lastSprayTs = now;
         }
       }
 
@@ -650,9 +730,13 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       if (e.clientY >= horizonY - 4) {
         registerClickRipple(e.clientX, e.clientY);
         pushWakeNode(e.clientX, e.clientY);
+        spawnLakeWakeSpray(e.clientX, e.clientY, 0, 0, 5, true);
         lastWakeX = e.clientX;
         lastWakeY = e.clientY;
         lastWakeTs = now;
+        lastSprayX = e.clientX;
+        lastSprayY = e.clientY;
+        lastSprayTs = now;
       } else {
         spawnSkyClickSparkles(e.clientX, e.clientY);
       }
@@ -810,6 +894,73 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
             fgCtx.fillStyle = grad;
             fgCtx.beginPath();
             fgCtx.arc(s.x, s.y, r * 1.75, 0, Math.PI * 2);
+            fgCtx.fill();
+          }
+
+          fgCtx.restore();
+        }
+      }
+
+      // 4. Lake Zone Restrained Ballistic Water Spray (translucent clear-blue droplets + mist; zero theme tint)
+      if (wakeSprays.length > 0) {
+        const dtSec = (dtFactor * 16.667) / 1000;
+        for (let i = wakeSprays.length - 1; i >= 0; i--) {
+          const s = wakeSprays[i];
+          s.age += dtSec;
+          s.vy += 0.145 * dtFactor;
+          s.vx *= Math.pow(0.985, dtFactor);
+          s.x += s.vx * dtFactor;
+          s.y += s.vy * dtFactor;
+
+          if (s.age >= s.life || (s.vy > 0 && s.y >= s.floorY)) {
+            wakeSprays.splice(i, 1);
+            continue;
+          }
+
+          const prog = s.age / s.life;
+          const landFade = s.vy > 0 ? Math.max(0, Math.min(1, (s.floorY - s.y) / 6)) : 1;
+          const alpha = Math.min(1, 0.4 + prog * 10) * Math.pow(1 - prog, 1.35) * landFade;
+          if (alpha <= 0.01) continue;
+
+          fgCtx.save();
+          fgCtx.globalAlpha = alpha;
+
+          if (s.kind === 'drop') {
+            const speed = Math.hypot(s.vx, s.vy);
+            const r = s.radius;
+            const rx = r * Math.min(1.48, 1 + speed * 0.11);
+            const ry = r * Math.max(0.76, 1 - speed * 0.045);
+            const ang = Math.atan2(s.vy, s.vx);
+
+            fgCtx.save();
+            fgCtx.translate(s.x, s.y);
+            fgCtx.rotate(ang);
+            const grad = fgCtx.createRadialGradient(-rx * 0.15, -ry * 0.15, 0, 0, 0, rx);
+            grad.addColorStop(0, 'rgba(240, 252, 255, 0.96)');
+            grad.addColorStop(0.52, 'rgba(56, 189, 248, 0.84)');
+            grad.addColorStop(1, 'rgba(14, 165, 233, 0.36)');
+            fgCtx.fillStyle = grad;
+            fgCtx.strokeStyle = 'rgba(14, 165, 233, 0.55)';
+            fgCtx.lineWidth = 0.75;
+            fgCtx.beginPath();
+            fgCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            fgCtx.fill();
+            fgCtx.stroke();
+            fgCtx.restore();
+
+            // Crisp white sunlit specular pinpoint offset toward upper-right in screen space
+            fgCtx.fillStyle = 'rgba(255, 255, 255, 0.98)';
+            fgCtx.beginPath();
+            fgCtx.arc(s.x + r * 0.28, s.y - r * 0.28, 0.65, 0, Math.PI * 2);
+            fgCtx.fill();
+          } else {
+            const mr = s.radius * 1.5;
+            const grad = fgCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, mr);
+            grad.addColorStop(0, 'rgba(235, 249, 255, 0.88)');
+            grad.addColorStop(1, 'rgba(125, 211, 252, 0)');
+            fgCtx.fillStyle = grad;
+            fgCtx.beginPath();
+            fgCtx.arc(s.x, s.y, mr, 0, Math.PI * 2);
             fgCtx.fill();
           }
 

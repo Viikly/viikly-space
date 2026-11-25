@@ -28,6 +28,12 @@ const SIDE_RAIL_LABEL: Record<SkyTheme, string> = {
   sunset: 'GOLDEN SUNSET · UTC+8',
 };
 
+const THEME_EYEBROW_LABEL: Record<SkyTheme, string> = {
+  morning: 'VIIKLY // MORNING HORIZON',
+  clear: 'VIIKLY // CLEAR SKY GATEWAY',
+  sunset: 'VIIKLY // GOLDEN SUNSET',
+};
+
 function readInitialTheme(): SkyTheme {
   try {
     const saved = window.sessionStorage.getItem('viikly_sky_theme');
@@ -154,13 +160,13 @@ function PortalHome() {
         </div>
       </div>
 
-      {/* Top Subtle Telemetry & Atmosphere Controls Header (z-30 & locked single row on md+ with zero layout jump) */}
+      {/* Top Subtle Telemetry & Atmosphere Controls Header (compact 2-row on mobile; locked single row on md+) */}
       <header className="relative z-30 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-5 pt-6 text-xs text-sky-950/80 sm:px-8 sm:pt-8 md:flex-nowrap xl:px-14">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={REVEAL_SPRING}
-          className="font-mono-tech inline-flex h-[34px] shrink-0 items-center gap-2 rounded-full border border-white/85 bg-white/78 px-3.5 text-xs whitespace-nowrap shadow-xs backdrop-blur-md"
+          className="font-mono-tech order-1 inline-flex h-[34px] shrink-0 items-center gap-2 rounded-full border border-white/85 bg-white/78 px-3.5 text-xs whitespace-nowrap shadow-xs backdrop-blur-md"
         >
           <Compass className="h-3.5 w-3.5 shrink-0 text-sky-600" />
           <span className="hidden tracking-wider lg:inline">
@@ -173,7 +179,7 @@ function PortalHome() {
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...REVEAL_SPRING, delay: 0.06 }}
-          className="flex flex-wrap items-center gap-1.5 md:flex-nowrap lg:gap-2"
+          className="order-3 flex w-full items-center justify-between gap-1.5 md:order-2 md:ml-auto md:w-auto md:justify-end lg:gap-2"
         >
           <button
             type="button"
@@ -189,6 +195,14 @@ function PortalHome() {
           </button>
           <SoundscapeCapsule skyTheme={skyTheme} />
           <SkyThemeSwitcher value={skyTheme} onChange={handleThemeChange} />
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...REVEAL_SPRING, delay: 0.1 }}
+          className="order-2 md:order-3"
+        >
           <DualClockCapsule skyTheme={skyTheme} />
         </motion.div>
       </header>
@@ -205,7 +219,11 @@ function PortalHome() {
               className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-white/90 bg-white/78 px-4 py-1 text-[11px] font-medium tracking-[0.22em] text-sky-800 shadow-xs backdrop-blur-md"
             >
               <Sparkles className="h-3 w-3 text-sky-600" />
-              <span>{data.portal.eyebrow}</span>
+              <span>
+                {!data.portal.eyebrow || data.portal.eyebrow === 'VIIKLY // CLEAR SKY GATEWAY'
+                  ? THEME_EYEBROW_LABEL[skyTheme]
+                  : data.portal.eyebrow}
+              </span>
             </motion.div>
 
             <div className="mt-5 flex items-start gap-4">
@@ -251,7 +269,7 @@ function PortalHome() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.7, delay: 0.55 }}
-              className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-[11px] tracking-wider text-sky-900/80 shadow-xs backdrop-blur-md"
+              className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/78 px-3.5 py-1.5 text-[11px] tracking-wider text-sky-950/85 shadow-xs backdrop-blur-md"
             >
               <Waves className="h-3.5 w-3.5 text-sky-600" />
               <span>轻拂晴空点亮微光星芒 · 掠过湖面漾起浪花航迹</span>

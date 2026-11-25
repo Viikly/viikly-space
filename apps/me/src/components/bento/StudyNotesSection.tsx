@@ -141,7 +141,7 @@ export function StudyNotesSection({
 
   return (
     <>
-      <section id="notes" className="scroll-mt-20">
+      <section id="notes" className="scroll-mt-24">
         <SectionHeading
           index="02"
           enTitle="NOTES"
@@ -223,7 +223,7 @@ export function StudyNotesSection({
                     </span>
                   </div>
 
-                  <h3 className="font-editorial mt-3 text-lg font-bold tracking-[0.01em] leading-snug text-slate-900 transition-colors group-hover/note:text-sky-700 sm:text-xl">
+                  <h3 className="font-editorial mt-3 line-clamp-2 text-base font-bold tracking-[0.01em] leading-snug text-slate-900 transition-colors group-hover/note:text-sky-700 sm:text-[18px]">
                     {note.title}
                   </h3>
 

@@ -171,7 +171,7 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
       }}
       whileHover={prefersReducedMotion ? undefined : { x: 5 }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.992 }}
-      className="group relative"
+      className="group relative z-10 hover:z-30 focus-within:z-30"
     >
       <motion.a
         ref={cardRef}
@@ -224,7 +224,7 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
               {project.title}
             </h2>
 
-            <p className="mt-1 line-clamp-1 text-sm text-slate-600">{project.summary}</p>
+            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-600">{project.summary}</p>
 
             {/* Fixed single-line non-wrapping tags row (0.00px CLS) */}
             <div className="mt-3 flex h-6 flex-nowrap items-center gap-1.5 overflow-hidden">
@@ -248,16 +248,12 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
         </div>
       </motion.a>
 
-      {/* Desktop Frosted Glass Live-Probe Hover Preview Popover (floats vertically within right column so left headline stays 100% clear) */}
+      {/* Desktop Frosted Glass Live-Probe Hover Preview Popover (opens downward below hovered card so top navbar & section heading stay 100% clear) */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none invisible absolute right-0 left-0 z-30 hidden rounded-2xl border border-white/95 bg-white/92 p-4 opacity-0 shadow-[0_24px_48px_-18px_rgba(14,116,184,0.34)] backdrop-blur-xl transition-all duration-200 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 lg:block ${
-          index === 0
-            ? 'bottom-[calc(100%+12px)] translate-y-2'
-            : 'top-[calc(100%+12px)] -translate-y-2'
-        }`}
+        className="pointer-events-none invisible absolute top-[calc(100%+10px)] right-0 left-0 z-30 hidden -translate-y-2 rounded-2xl border border-white/95 bg-white/96 p-3.5 opacity-0 shadow-[0_24px_48px_-18px_rgba(14,116,184,0.34)] backdrop-blur-xl transition-all duration-200 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 lg:block"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-sky-100 pb-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-sky-100 pb-2">
           <span className="font-mono-tech truncate text-[11px] font-semibold text-sky-700">
             {project.subdomainLabel}
           </span>
@@ -269,11 +265,11 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
           </span>
         </div>
 
-        <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+        <p className="mt-2 text-xs leading-relaxed text-slate-600">
           {project.description || project.summary}
         </p>
 
-        <div className="mt-3 flex flex-wrap gap-1">
+        <div className="mt-2.5 flex flex-wrap gap-1">
           {project.techTags.map((tag) => (
             <span
               key={tag}
@@ -284,7 +280,7 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
           ))}
         </div>
 
-        <div className="font-mono-tech mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400">
+        <div className="font-mono-tech mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[10px] text-slate-500">
           <span className="inline-flex shrink-0 items-center gap-1">
             <Clock className="h-3 w-3 text-sky-500" />
             <span>探测: {formatCheckedTime(probe?.checkedAt)}</span>

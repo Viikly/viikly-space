@@ -88,7 +88,7 @@ export function DualClockCapsule({ skyTheme }: DualClockCapsuleProps) {
         aria-expanded={showCompare}
         aria-pressed={showCompare}
         title={showCompare ? '收起双时区对比面板' : '点击展开双时区实时对比'}
-        className={`font-mono-tech tabular-nums group inline-flex h-[34px] w-[172px] shrink-0 items-center justify-between gap-1.5 rounded-full border px-3 text-xs whitespace-nowrap shadow-xs backdrop-blur-md transition-colors lg:w-[180px] lg:px-3.5 ${
+        className={`font-mono-tech tabular-nums group inline-flex h-[34px] w-[162px] shrink-0 items-center justify-between gap-1.5 rounded-full border px-3 text-xs whitespace-nowrap shadow-xs backdrop-blur-md transition-colors sm:w-[172px] lg:w-[180px] lg:px-3.5 ${
           showCompare
             ? 'border-sky-300 bg-white/95 text-sky-950'
             : 'border-white/85 bg-white/78 text-sky-950/85 hover:border-sky-200 hover:bg-white/92'
@@ -120,7 +120,7 @@ export function DualClockCapsule({ skyTheme }: DualClockCapsuleProps) {
             transition={{ type: 'spring', stiffness: 380, damping: 28 }}
             role="dialog"
             aria-label="双时区实时对比"
-            className="absolute top-[calc(100%+10px)] left-0 z-50 w-64 rounded-2xl border border-white/95 bg-white/94 p-3.5 text-left shadow-[0_24px_48px_-16px_rgba(14,116,184,0.36)] backdrop-blur-xl md:right-0 md:left-auto"
+            className="absolute top-[calc(100%+10px)] right-0 z-50 w-64 rounded-2xl border border-white/95 bg-white/94 p-3.5 text-left shadow-[0_24px_48px_-16px_rgba(14,116,184,0.36)] backdrop-blur-xl"
           >
             <div className="flex items-center justify-between border-b border-sky-100/90 pb-2">
               <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-sky-700">

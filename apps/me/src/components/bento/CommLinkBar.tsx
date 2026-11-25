@@ -61,7 +61,7 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
 
   return (
     <>
-      <section id="comm" className="scroll-mt-20">
+      <section id="comm" className="scroll-mt-24">
         <SectionHeading index="05" enTitle="CONTACT" zhTitle="联络方式" />
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">

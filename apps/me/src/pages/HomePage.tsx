@@ -1,5 +1,5 @@
 import { motion, useScroll, useSpring } from 'framer-motion';
-import { ArrowLeft, Compass, Search } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MePublicPayload, SpotlightPublicPayload } from '@viikly/shared';
 import { AmbientSkyBackdrop } from '../components/anime/AmbientSkyBackdrop';
@@ -210,7 +210,6 @@ export function HomePage() {
               <span className="anime-unskew inline-flex items-center gap-1.5">
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>viikly.com</span>
-                <Compass className="h-3.5 w-3.5" />
               </span>
             </a>
           </div>
