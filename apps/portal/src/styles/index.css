@@ -1,15 +1,14 @@
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
-      sans-serif;
-    --font-sans: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
-      "HarmonyOS Sans SC", system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo,
-      Consolas, monospace;
-  }
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-serif: "Noto Serif SC", "Plus Jakarta Sans", "Songti SC", "STSong", serif;
+  --font-editorial: "Noto Serif SC", "Plus Jakarta Sans", "Songti SC", "STSong", serif;
+  --font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 
+@layer base {
   html {
     margin: 0;
     padding: 0;
@@ -40,9 +39,15 @@
   }
 }
 
+.font-editorial {
+  font-family: var(--font-editorial);
+  letter-spacing: 0.015em;
+  font-feature-settings: "palt" 1;
+}
+
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 .font-mono-tech {

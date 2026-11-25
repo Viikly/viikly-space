@@ -12,7 +12,7 @@ export function NotFoundPage() {
           <span>404 · ROUTE NOT FOUND</span>
         </div>
 
-        <h1 className="font-display mt-5 text-4xl font-extrabold text-slate-900">
+        <h1 className="font-editorial mt-5 text-4xl font-bold tracking-[0.02em] text-slate-900">
           迷失在晴空水镜之外
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-slate-600">

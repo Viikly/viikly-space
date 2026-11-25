@@ -187,7 +187,7 @@ export function ProjectsMatrix({ projects }: ProjectsMatrixProps) {
                           </span>
                         </div>
 
-                        <h3 className="mt-2 text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover/work:text-sky-700 sm:text-xl">
+                        <h3 className="font-editorial mt-2 text-lg font-bold tracking-[0.01em] text-slate-900 transition-colors group-hover/work:text-sky-700 sm:text-xl">
                           {project.title}
                         </h3>
 
@@ -275,7 +275,9 @@ export function ProjectsMatrix({ projects }: ProjectsMatrixProps) {
                   <span className="font-mono-tech text-xs font-semibold text-sky-600">
                     {selected.subdomainLabel}
                   </span>
-                  <h3 className="mt-1.5 text-2xl font-bold text-slate-900">{selected.title}</h3>
+                  <h3 className="font-editorial mt-1.5 text-2xl font-bold tracking-[0.01em] text-slate-900">
+                    {selected.title}
+                  </h3>
                   <p className="mt-3 text-sm leading-relaxed text-slate-600">
                     {selected.description || selected.summary}
                   </p>

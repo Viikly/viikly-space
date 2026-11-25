@@ -191,7 +191,7 @@ export function StudyNotesSection({
                     </span>
                   </div>
 
-                  <h3 className="font-display mt-3 text-lg font-bold leading-snug text-slate-900 transition-colors group-hover/note:text-sky-700 sm:text-xl">
+                  <h3 className="font-editorial mt-3 text-lg font-bold tracking-[0.01em] leading-snug text-slate-900 transition-colors group-hover/note:text-sky-700 sm:text-xl">
                     {note.title}
                   </h3>
 
@@ -277,7 +277,7 @@ export function StudyNotesSection({
                 onScroll={handleDrawerScroll}
                 className="flex-1 overflow-y-auto px-5 py-6 sm:px-8"
               >
-                <h2 className="font-display text-2xl font-bold leading-tight text-slate-900 sm:text-3xl">
+                <h2 className="font-editorial text-2xl font-bold tracking-[0.01em] leading-tight text-slate-900 sm:text-3xl">
                   {selectedNote.title}
                 </h2>
                 <p className="mt-2.5 text-sm leading-relaxed text-slate-500">

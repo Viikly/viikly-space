@@ -22,7 +22,7 @@ export function SectionHeading({ index, enTitle, zhTitle, rightSlot }: SectionHe
               {enTitle}
             </span>
           </div>
-          <h2 className="font-display mt-0.5 text-2xl font-bold text-slate-900 sm:text-3xl">
+          <h2 className="font-editorial mt-0.5 text-2xl font-bold tracking-[0.02em] text-slate-900 sm:text-[1.75rem]">
             {zhTitle}
           </h2>
         </div>

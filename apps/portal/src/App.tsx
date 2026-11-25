@@ -216,7 +216,7 @@ function PortalHome() {
                     initial={{ y: '105%', opacity: 0 }}
                     animate={{ y: '0%', opacity: 1 }}
                     transition={{ ...REVEAL_SPRING, delay: 0.14 }}
-                    className="font-display text-3xl font-bold text-slate-900 drop-shadow-[0_2px_18px_rgba(255,255,255,0.95)] sm:text-4xl xl:text-5xl xl:leading-[1.15]"
+                    className="font-editorial text-4xl font-bold tracking-[0.02em] text-slate-900 drop-shadow-[0_2px_18px_rgba(255,255,255,0.95)] sm:text-5xl xl:text-[3.4rem] xl:leading-[1.16]"
                   >
                     {data.portal.headline}
                   </motion.h1>
