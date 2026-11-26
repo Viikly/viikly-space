@@ -342,6 +342,14 @@ export function ensureSeeded(): void {
       iconKey: 'mail',
       sortOrder: 20,
     },
+    {
+      platform: 'Bilibili',
+      handle: '曦晨契',
+      urlOrValue: 'https://space.bilibili.com/67803528',
+      actionType: 'LINK' as const,
+      iconKey: 'bilibili',
+      sortOrder: 30,
+    },
   ];
   for (const social of socials) {
     createSocial(social);

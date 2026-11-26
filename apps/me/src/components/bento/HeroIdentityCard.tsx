@@ -222,7 +222,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-sky-700">
                 <MessageCircleHeart className="h-4 w-4 text-sky-500" />
-                <span>近况留言</span>
+                <span>此刻状态</span>
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/80">
                 <span className="relative flex h-2 w-2">

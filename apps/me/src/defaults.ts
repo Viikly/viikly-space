@@ -180,5 +180,14 @@ if (uv.y >= horizonY) {
       iconKey: 'mail',
       sortOrder: 20,
     },
+    {
+      id: 3,
+      platform: 'Bilibili',
+      handle: '曦晨契',
+      urlOrValue: 'https://space.bilibili.com/67803528',
+      actionType: 'LINK',
+      iconKey: 'bilibili',
+      sortOrder: 30,
+    },
   ],
 };
