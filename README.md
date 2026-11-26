@@ -1,6 +1,7 @@
 # viikly-space — `viikly.com` & `me.viikly.com` 个人品牌数字矩阵
 
 [![CI Quality Gate](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg)](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square)
 ![Node.js >=22.13](https://img.shields.io/badge/Node.js-%3E%3D22.13%20%7C%2024%20LTS-10B981?style=flat-square&logo=node.js&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-0EA5E9?style=flat-square&logo=react&logoColor=white)
 ![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -15,6 +16,7 @@
 - **协作与 PR 规范手册**：[CONTRIBUTING.md](./CONTRIBUTING.md)
 - **生产部署与运维手册**：[DEPLOY.md](./DEPLOY.md)
 - **安全政策与纵深防御**：[SECURITY.md](./SECURITY.md)
+- **版本变更记录**：[CHANGELOG.md](./CHANGELOG.md) · 开源协议：[MIT LICENSE](./LICENSE)
 
 ---
 

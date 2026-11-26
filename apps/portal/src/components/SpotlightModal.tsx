@@ -46,8 +46,9 @@ export function SpotlightModal({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const meOrigin =
-    typeof window !== 'undefined' && window.location.hostname === 'localhost'
-      ? 'http://localhost:5174'
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? `http://${window.location.hostname}:5174`
       : 'https://me.viikly.com';
 
   const entries = useMemo<CommandEntry[]>(() => {
