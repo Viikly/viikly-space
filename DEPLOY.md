@@ -98,3 +98,11 @@ docker stats --no-stream
 # 每日 03:30 备份 SQLite 快照 + uploads 图片（保留 14 天）
 30 3 * * * /usr/bin/bash /opt/viikly/deploy/scripts/backup-ecs.sh >> /var/log/viikly-backup.log 2>&1
 ```
+
+---
+
+## 6. 抗爆破、反扫描与按量带宽风控建议
+
+1. **Nginx 行为级限流（不封禁境外正常访客）**：`deploy/nginx/viikly-main.conf` 已内置分级 `limit_req`（后台 `15r/m`、API `10r/s`、静态资源 `30r/s`）与并发上限（`limit_conn 30`），对直接扫 IP、未知 Host 握手及 `/.env`、`/.git`、`*.php` 等扫描路径直接返回 `444` 静默断连。
+2. **宿主机 `fail2ban` 自动拉黑**：建议启用 `sshd`、`nginx-http-auth` 与 `viikly-ratelimit`（盯住持续触发 `429` 的 IP）并配合 `ufw` 封禁 6 小时，同时在 `ignoreip` 中保留 `127.0.0.1/8`、`::1` 与管理专用虚拟网段（如 `100.64.0.0/10`）。
+3. **按量计费带宽上限保护**：若 ECS 采用按使用流量计费，建议在云控制台将公网带宽峰值调至贴合实际需求的合理区间（例如 `10–20 Mbps`）并开启账户余额/消费预警，防止脚本恶意压测在账单延迟出账期间消耗超额流量。
