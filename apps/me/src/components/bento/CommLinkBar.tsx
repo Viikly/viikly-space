@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { SocialLinkItem } from '@viikly/shared';
-import { FuiPanel } from '../fui/FuiPanel';
+import { SectionHeading } from '../anime/SectionHeading';
 import { SPRING_SNAPPY } from '../fui/MotionTokens';
 
 interface CommLinkBarProps {
@@ -61,25 +61,22 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
 
   return (
     <>
-      <FuiPanel
-        id="comm"
-        code="04 // COMM_LINK"
-        title="EXTERNAL CHANNELS & CONTACT"
-        className="lg:col-span-12"
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section id="comm" className="scroll-mt-24">
+        <SectionHeading index="05" enTitle="CONTACT" zhTitle="联络方式" />
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {socials.map((item) => {
             const inner = (
               <>
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-sky-100 bg-white text-sky-600 transition-transform duration-200 group-hover/social:scale-105 group-hover/social:border-sky-300">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-100 transition-transform duration-200 group-hover/social:scale-105 group-hover/social:bg-sky-500 group-hover/social:text-white">
                     {renderSocialIcon(item.iconKey)}
                   </span>
                   <div className="min-w-0">
-                    <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="text-[11px] font-semibold tracking-wider text-slate-400">
                       {item.platform}
                     </p>
-                    <p className="truncate text-sm font-medium text-slate-800">{item.handle}</p>
+                    <p className="truncate text-sm font-semibold text-slate-900">{item.handle}</p>
                   </div>
                 </div>
 
@@ -95,10 +92,9 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
                   )}
                 </span>
 
-                {/* Bottom sweep bar */}
                 <span
                   aria-hidden="true"
-                  className="absolute right-0 bottom-0 left-0 h-[2px] origin-left scale-x-0 bg-sky-500 transition-transform duration-300 group-hover/social:scale-x-100"
+                  className="absolute right-0 bottom-0 left-0 h-0.5 origin-left scale-x-0 bg-gradient-to-r from-sky-400 to-cyan-400 transition-transform duration-300 group-hover/social:scale-x-100"
                 />
               </>
             );
@@ -107,30 +103,29 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
               <motion.button
                 key={item.id}
                 type="button"
-                whileHover={{ y: -2, transition: SPRING_SNAPPY }}
+                whileHover={{ y: -3, transition: SPRING_SNAPPY }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => handleCopy(item)}
-                className="group/social relative flex items-center justify-between gap-3 overflow-hidden border border-slate-200/85 bg-slate-50/60 p-3.5 text-left transition-colors hover:border-sky-300 hover:bg-white"
+                className="group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-sky-100/90 bg-white/95 p-4 text-left shadow-[0_10px_28px_-20px_rgba(14,165,233,0.25)] transition-colors hover:border-sky-300"
               >
                 {inner}
               </motion.button>
             ) : (
               <motion.a
                 key={item.id}
-                whileHover={{ y: -2, transition: SPRING_SNAPPY }}
+                whileHover={{ y: -3, transition: SPRING_SNAPPY }}
                 href={item.urlOrValue}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group/social relative flex items-center justify-between gap-3 overflow-hidden border border-slate-200/85 bg-slate-50/60 p-3.5 transition-colors hover:border-sky-300 hover:bg-white"
+                className="group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-sky-100/90 bg-white/95 p-4 shadow-[0_10px_28px_-20px_rgba(14,165,233,0.25)] transition-colors hover:border-sky-300"
               >
                 {inner}
               </motion.a>
             );
           })}
         </div>
-      </FuiPanel>
+      </section>
 
-      {/* Spring Copy Toast with Animated Countdown Progress Line */}
       <AnimatePresence>
         {toastText ? (
           <motion.div
@@ -138,7 +133,7 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={SPRING_SNAPPY}
-            className="font-mono-tech fixed right-5 bottom-5 z-50 overflow-hidden border border-sky-200 bg-white px-4 py-3 text-xs font-medium text-slate-800 shadow-lg"
+            className="fixed right-5 bottom-20 z-50 overflow-hidden rounded-2xl border border-sky-200 bg-white px-4 py-3 text-xs font-medium text-slate-800 shadow-lg"
           >
             <div className="flex items-center gap-2">
               <Check className="h-4 w-4 text-emerald-500" />
@@ -148,7 +143,7 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
               initial={{ scaleX: 1 }}
               animate={{ scaleX: 0 }}
               transition={{ duration: 2.5, ease: 'linear' }}
-              className="mt-2 h-[2px] w-full origin-left bg-sky-500"
+              className="mt-2 h-0.5 w-full origin-left rounded-full bg-sky-500"
             />
           </motion.div>
         ) : null}

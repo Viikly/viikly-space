@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   type AdminSnapshotPayload,
+  NoteInputSchema,
   PortalConfigSchema,
   ProfileConfigSchema,
   ProjectInputSchema,
@@ -15,12 +16,14 @@ import {
 } from '@viikly/shared';
 import { config } from '../config.js';
 import {
+  createNote,
   createProject,
   createSkill,
   createSnapshotBuffer,
   createSocial,
   createTimeline,
   deleteMediaAssetByFilename,
+  deleteNote,
   deleteProject,
   deleteSkill,
   deleteSocial,
@@ -29,12 +32,14 @@ import {
   getPortalConfig,
   getProfileConfig,
   listMediaAssets,
+  listNotes,
   listProjects,
   listSkills,
   listSocials,
   listTimeline,
   recordMediaAsset,
   setConfigValue,
+  updateNote,
   updateProject,
   updateSkill,
   updateSocial,
@@ -48,6 +53,7 @@ import {
   isRateLimited,
   recordLoginFailure,
   requireAdmin,
+  requireTrustedAdminOrigin,
   setAdminSessionCookie,
   verifySecret,
 } from '../middleware/auth.js';
@@ -99,7 +105,7 @@ function parseIdParam(raw: string): number | null {
   return id;
 }
 
-async function parseJson<T extends z.ZodTypeAny>(
+async function parseJson<T extends z.ZodType>(
   req: Request,
   schema: T
 ): Promise<{ ok: true; data: z.infer<T> } | { ok: false; error: string }> {
@@ -119,6 +125,9 @@ async function parseJson<T extends z.ZodTypeAny>(
 }
 
 export const adminRoutes = new Hono();
+
+// Strict CSRF Origin enforcement on all state-changing admin routes (including login/logout)
+adminRoutes.use('*', requireTrustedAdminOrigin);
 
 // --- Auth Endpoints ---
 adminRoutes.post('/auth/login', async (c) => {
@@ -176,6 +185,7 @@ adminRoutes.get('/snapshot', (c) => {
     portal: getPortalConfig(),
     profile: getProfileConfig(),
     projects: listProjects(),
+    notes: listNotes(),
     skills: listSkills(),
     timeline: listTimeline(),
     socials: listSocials(),
@@ -238,6 +248,46 @@ adminRoutes.delete('/projects/:id', (c) => {
   const id = parseIdParam(c.req.param('id'));
   if (!id) return c.json({ error: 'Invalid project id' }, 400);
   if (!deleteProject(id)) return c.json({ error: 'Project not found' }, 404);
+  return c.json({ ok: true });
+});
+
+// --- Study Notes CRUD ---
+adminRoutes.post('/notes', async (c) => {
+  const parsed = await parseJson(c.req.raw, NoteInputSchema);
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+  try {
+    return c.json(createNote(parsed.data), 201);
+  } catch (err) {
+    const message =
+      err instanceof Error && err.message.includes('UNIQUE')
+        ? '手记 Slug 已存在，请更换唯一标识'
+        : '创建手记失败';
+    return c.json({ error: message }, 409);
+  }
+});
+
+adminRoutes.put('/notes/:id', async (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  if (!id) return c.json({ error: 'Invalid note id' }, 400);
+  const parsed = await parseJson(c.req.raw, NoteInputSchema);
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+  try {
+    const updated = updateNote(id, parsed.data);
+    if (!updated) return c.json({ error: 'Note not found' }, 404);
+    return c.json(updated);
+  } catch (err) {
+    const message =
+      err instanceof Error && err.message.includes('UNIQUE')
+        ? '手记 Slug 与其他手记冲突'
+        : '更新手记失败';
+    return c.json({ error: message }, 409);
+  }
+});
+
+adminRoutes.delete('/notes/:id', (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  if (!id) return c.json({ error: 'Invalid note id' }, 400);
+  if (!deleteNote(id)) return c.json({ error: 'Note not found' }, 404);
   return c.json({ ok: true });
 });
 

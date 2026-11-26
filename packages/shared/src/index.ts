@@ -1,5 +1,31 @@
 import { z } from 'zod';
 
+const isHttpOrHttpsUrl = (raw: string): boolean => {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+export const httpUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine(isHttpOrHttpsUrl, 'URL must use http:// or https:// protocol');
+
+export const optionalImageUrlSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((val) => {
+    if (!val) return true;
+    if (val.startsWith('/uploads/') || val.startsWith('/images/')) return !val.includes('..');
+    return isHttpOrHttpsUrl(val);
+  }, 'Image URL must be empty, /uploads/..., /images/..., or an http(s):// URL')
+  .default('');
+
 // ==========================================
 // 1. Site Compliance & Portal & Profile
 // ==========================================
@@ -7,7 +33,7 @@ import { z } from 'zod';
 export const SiteComplianceConfigSchema = z.object({
   siteName: z.string().trim().min(1).max(80),
   icpNumber: z.string().trim().min(1).max(60),
-  icpUrl: z.string().trim().url().default('https://beian.miit.gov.cn/'),
+  icpUrl: httpUrlSchema.default('https://beian.miit.gov.cn/'),
   psbNumber: z.string().trim().max(80).default(''),
   psbCode: z.string().trim().max(40).default(''),
   showPsb: z.boolean().default(false),
@@ -28,17 +54,26 @@ export type PortalConfig = z.infer<typeof PortalConfigSchema>;
 export const ProfileStatusStateSchema = z.enum(['ONLINE', 'BUILDING', 'AWAY']);
 export type ProfileStatusState = z.infer<typeof ProfileStatusStateSchema>;
 
+export const DEFAULT_YUI_DIALOGUES: string[] = [
+  '今天也是适合写代码和弹吉他的一天呢 ♪',
+  '欢迎来到 Viikly 的晴空数字空间！要喝杯放学后红茶吗？',
+  '按 Ctrl+K 可以立刻检索全站手记与子域名航线哦～',
+  '吉太已经调好音了，灵感随时准备起飞！',
+  '偶尔也要看看窗外的积雨云，休息一下再继续折腾吧 ✦',
+];
+
 export const ProfileConfigSchema = z.object({
   name: z.string().trim().min(1).max(60),
   handle: z.string().trim().min(1).max(40),
   codeId: z.string().trim().min(1).max(40),
   roles: z.array(z.string().trim().min(1).max(40)).max(8),
   bio: z.string().trim().min(1).max(600),
-  avatarUrl: z.string().trim().max(300).default(''),
+  avatarUrl: optionalImageUrlSchema,
   statusText: z.string().trim().max(140).default(''),
   statusState: ProfileStatusStateSchema.default('ONLINE'),
   location: z.string().trim().max(80).default(''),
   motto: z.string().trim().max(160).default(''),
+  dialogues: z.array(z.string().trim().min(1).max(120)).max(20).default(DEFAULT_YUI_DIALOGUES),
 });
 export type ProfileConfig = z.infer<typeof ProfileConfigSchema>;
 
@@ -57,11 +92,11 @@ export const ProjectInputSchema = z.object({
     .max(40)
     .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens'),
   title: z.string().trim().min(1).max(80),
-  subdomainUrl: z.string().trim().url(),
+  subdomainUrl: httpUrlSchema,
   subdomainLabel: z.string().trim().min(1).max(80),
   summary: z.string().trim().min(1).max(200),
   description: z.string().trim().max(1000).default(''),
-  coverUrl: z.string().trim().max(300).default(''),
+  coverUrl: optionalImageUrlSchema,
   accentColor: z
     .string()
     .trim()
@@ -127,14 +162,24 @@ export interface TimelineItem extends TimelineInput {
 export const SocialActionTypeSchema = z.enum(['LINK', 'COPY']);
 export type SocialActionType = z.infer<typeof SocialActionTypeSchema>;
 
-export const SocialLinkInputSchema = z.object({
-  platform: z.string().trim().min(1).max(40),
-  handle: z.string().trim().min(1).max(80),
-  urlOrValue: z.string().trim().min(1).max(240),
-  actionType: SocialActionTypeSchema.default('LINK'),
-  iconKey: z.string().trim().min(1).max(30).default('globe'),
-  sortOrder: z.number().int().min(0).max(9999).default(100),
-});
+export const SocialLinkInputSchema = z
+  .object({
+    platform: z.string().trim().min(1).max(40),
+    handle: z.string().trim().min(1).max(80),
+    urlOrValue: z.string().trim().min(1).max(240),
+    actionType: SocialActionTypeSchema.default('LINK'),
+    iconKey: z.string().trim().min(1).max(30).default('globe'),
+    sortOrder: z.number().int().min(0).max(9999).default(100),
+  })
+  .superRefine((data, ctx) => {
+    if (data.actionType === 'LINK' && !isHttpOrHttpsUrl(data.urlOrValue)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['urlOrValue'],
+        message: 'LINK urlOrValue must use http:// or https:// protocol',
+      });
+    }
+  });
 export type SocialLinkInput = z.infer<typeof SocialLinkInputSchema>;
 
 export interface SocialLinkItem extends SocialLinkInput {
@@ -142,7 +187,72 @@ export interface SocialLinkItem extends SocialLinkInput {
 }
 
 // ==========================================
-// 6. Media Assets & Composite Payloads
+// 6. Live Subdomain Probe & Study Notes Summary
+// ==========================================
+
+export const ProbeStateSchema = z.enum(['ONLINE', 'DEGRADED', 'DEV', 'OFFLINE']);
+export type ProbeState = z.infer<typeof ProbeStateSchema>;
+
+export interface SubdomainProbeItem {
+  projectId: number;
+  slug: string;
+  subdomainLabel: string;
+  url: string;
+  state: ProbeState;
+  statusCode: number | null;
+  latencyMs: number | null;
+  checkedAt: string;
+}
+
+export interface ProbeResponsePayload {
+  items: SubdomainProbeItem[];
+  cached: boolean;
+  ttlSeconds: number;
+}
+
+export interface NoteSummaryItem {
+  id: number;
+  slug: string;
+  title: string;
+  category: string;
+  tags: string[];
+  excerpt: string;
+  readingMinutes: number;
+  publishedAt: string;
+}
+
+export const NoteInputSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens'),
+  title: z.string().trim().min(1).max(120),
+  summary: z.string().trim().min(1).max(300),
+  contentMd: z.string().trim().min(1).max(50000),
+  category: z.string().trim().min(1).max(40).default('Engineering'),
+  tags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
+  published: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+});
+export type NoteInput = z.infer<typeof NoteInputSchema>;
+
+export interface NoteItem extends NoteInput {
+  id: number;
+  readingMinutes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SpotlightPublicPayload {
+  projects: ProjectItem[];
+  notes: NoteSummaryItem[];
+  socials: SocialLinkItem[];
+}
+
+// ==========================================
+// 7. Media Assets & Composite Payloads
 // ==========================================
 
 export interface MediaAssetItem {
@@ -164,6 +274,7 @@ export interface MePublicPayload {
   compliance: SiteComplianceConfig;
   profile: ProfileConfig;
   projects: ProjectItem[];
+  notes: NoteItem[];
   skills: SkillItem[];
   timeline: TimelineItem[];
   socials: SocialLinkItem[];
@@ -174,6 +285,7 @@ export interface AdminSnapshotPayload {
   portal: PortalConfig;
   profile: ProfileConfig;
   projects: ProjectItem[];
+  notes: NoteItem[];
   skills: SkillItem[];
   timeline: TimelineItem[];
   socials: SocialLinkItem[];

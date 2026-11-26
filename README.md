@@ -1,10 +1,40 @@
-# viikly.com 个人品牌数字矩阵
+# viikly-space — `viikly.com` & `me.viikly.com` 个人品牌数字矩阵
 
-本项目为 **`viikly.com`**（新海诚式晴空水波与玻璃棱镜传送门）与 **`me.viikly.com`**（白昼机能风二次元 FUI + Bento 个人主页及隐身后台）的一体化 `pnpm` Monorepo 全栈工程，专为中国大陆个人备案合规与 **阿里云 2核2G / 40GB ECS** 极致低内存占用设计。
+[![CI Quality Gate](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg)](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square)
+![Node.js >=22.13](https://img.shields.io/badge/Node.js-%3E%3D22.13%20%7C%2024%20LTS-10B981?style=flat-square&logo=node.js&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-0EA5E9?style=flat-square&logo=react&logoColor=white)
+![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Hono + SQLite WAL](https://img.shields.io/badge/Hono-node%3Asqlite%20WAL-6366F1?style=flat-square)
+![Tailwind CSS v4](https://img.shields.io/badge/Tailwind%20CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)
 
-- **GitHub 仓库**：`https://github.com/Viikly/viikly-space.git`
-- **协作与 PR 规范手册**：请阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)
-- **AI 编程代理接手指南**：请阅读 [AGENTS.md](./AGENTS.md)
+> **线上站点**：主站传送门 [`https://viikly.com`](https://viikly.com) · 个人档案主页 [`https://me.viikly.com`](https://me.viikly.com)
+
+本项目为 **`viikly.com`**（新海诚式晴空水镜与玻璃棱镜传送门）与 **`me.viikly.com`**（白昼机能风二次元 FUI 个人档案、Markdown 学习手记与隐身控制台）的一体化 `pnpm` Monorepo 全栈工程，专为**中国大陆个人备案合规**与 **阿里云 2核2G / 40GB ECS** 极致低内存运行而设计。
+
+- **AI 代理接手规范**：[AGENTS.md](./AGENTS.md)
+- **协作与 PR 规范手册**：[CONTRIBUTING.md](./CONTRIBUTING.md)
+- **生产部署与运维手册**：[DEPLOY.md](./DEPLOY.md)
+- **安全政策与纵深防御**：[SECURITY.md](./SECURITY.md)
+- **版本变更记录**：[CHANGELOG.md](./CHANGELOG.md) · 开源协议：[MIT LICENSE](./LICENSE)
+
+---
+
+## 核心特性
+
+### 1. 主域名传送门 `viikly.com`（`@viikly/portal`）
+- **WebGL 晴空水镜着色器**：地平线分层微锐化、透视湖面波纹、Kelvin 船行尾波 SDF + 3-octave FBM 泡沫与晴空 / 黄昏 / 清晨三时段天光切换。
+- **治愈系视听体验**：纯 Web Audio 合成湖畔微风与三首钢琴环境音胶囊、实时双时区悬浮时钟、3D 磨砂玻璃棱镜卡片折射交互。
+- **全站瞬达检索 & 在线探针**：内置 `Ctrl+K` / `Cmd+K` Spotlight 检索面板与子域名实时健康状态预览。
+
+### 2. 白昼机能风个人主页 `me.viikly.com`（`@viikly/me`）
+- **洁净白昼 FUI 美学**：`#F2F5F9` 精密点阵底图 × 45° 切角面板 × 三边出血式立绘 Hero 构图 × 可交互 Yui 看板娘 Galgame 对话气泡。
+- **学习手记专栏（Study Notes）**：支持代码高亮与表格排版的 Markdown 阅读抽屉，支持 URL `#note-<slug>` 直达与后台实时编辑发布。
+- **路由级隐身管理台（`/manage-portal`）**：通过 `React.lazy()` 独立分包隔离，公开主页零后台代码混入，支持项目矩阵、学习手记、档案技能、时间轴、图库上传与 SQLite 一键热备。
+
+### 3. 轻量高安全后端（`@viikly/server` + `@viikly/shared`）
+- **单进程零外置库**：基于 `Hono` + Node 24 原生内置 `node:sqlite`（WAL 模式），常驻内存约 `60–80MB`。
+- **纵深防御体系**：主站管理路径 `404` 隔离、Basic Auth + HMAC-SHA256 `HttpOnly` Cookie 双重鉴权、严格 `Origin` CSRF 防护、SSRF 封锁（禁重定向/禁内网元数据地址）与 `sharp` 二进制魔数 WebP 图片转码。
 
 ---
 
@@ -12,25 +42,33 @@
 
 ```text
 viikly-space/
-├── .github/workflows/deploy.yml   # GitHub Actions 云端编译并同步至 ECS
+├── .github/
+│   ├── ISSUE_TEMPLATE/             # 功能需求与缺陷报告表单模板
+│   ├── workflows/
+│   │   ├── ci.yml                  # PR / main 自动化质量与合规门禁
+│   │   └── deploy.yml              # 手动 / 可选自动构建与 ECS 同步流水线
+│   └── pull_request_template.md    # PR 合规与验收检查清单
 ├── apps/
-│   ├── portal/                    # 主域名 viikly.com（GLSL 晴空水波传送门）
-│   ├── me/                        # me.viikly.com（BA/终末地风 FUI 主页 + 懒加载 /manage-portal）
-│   └── server/                    # Hono + Node.js 原生 node:sqlite (WAL) 轻量后端
+│   ├── portal/                     # 主域名 viikly.com（GLSL 晴空水镜传送门）
+│   ├── me/                         # me.viikly.com（白昼 FUI 主页 + 学习手记 + 懒加载控制台）
+│   └── server/                     # Hono + node:sqlite (WAL) 后端 + 安全回归脚本
 ├── packages/
-│   └── shared/                    # 共享 TypeScript 类型与 Zod 校验契约
-└── deploy/
-    ├── nginx/viikly-main.conf     # 主域名 + me 子域名生产 Nginx（含 Basic Auth）
-    ├── nginx/subdomain.conf.example # 未来新子域名（如 aster.viikly.com）接入模板
-    ├── systemd/viikly-api.service # 后端守护进程（MemoryMax=256M）
-    └── scripts/setup-ecs.sh       # 2C2G ECS 一键初始化脚本
+│   └── shared/                     # 共享 TypeScript 类型与 Zod 校验契约
+├── deploy/
+│   ├── nginx/                      # 宿主机 / Docker 反代配置与新子域名模板
+│   ├── systemd/                    # 后端守护进程单元（MemoryMax=256M）
+│   └── scripts/                    # ECS 初始化与每日热备份脚本（backup-ecs.sh）
+├── AGENTS.md                       # AI 编程代理护栏与工程避坑指南
+├── CONTRIBUTING.md                 # 分支、Commit、设计红线与 PR 验收手册
+├── DEPLOY.md                       # 2C2G ECS 原生与 Docker 完整部署指引
+└── SECURITY.md                     # 安全响应策略与纵深防御说明
 ```
 
 ---
 
 ## 本地开发
 
-> 环境要求：Node.js `>= 22.13`（推荐 `24 LTS`），`pnpm 10+`（或 `corepack pnpm`）。
+> 环境要求：Node.js `>= 22.13.0`（推荐 `24 LTS`），`pnpm 10+`（Windows 无全局 `pnpm` 时可先 `$env:COREPACK_ENABLE_DOWNLOAD_PROMPT="0"` 后使用 `corepack pnpm`）。
 
 ```bash
 # 1. 复制环境变量
@@ -41,86 +79,24 @@ pnpm install
 
 # 3. 并行启动后端 (3100)、主站 (5173) 与个人主页 (5174)
 pnpm dev
+
+# 4. 运行全仓类型检查、生产构建与安全回归测试
+pnpm --filter @viikly/shared build
+pnpm -r typecheck
+pnpm build
+pnpm --filter @viikly/server run test:security
 ```
 
 - 主域名预览：`http://localhost:5173`
 - 个人主页预览：`http://localhost:5174`
-- 隐藏后台预览：`http://localhost:5174/manage-portal`（默认开发密钥见 `.env.example` 中的 `ADMIN_SECRET`）
+- 隐藏后台预览：`http://localhost:5174/manage-portal`（开发密钥见 `.env.example` 中的 `ADMIN_SECRET`）
 
 ---
 
-## 阿里云 2C2G ECS 首次部署指南
+## 生产部署与演进路线
 
-### 1. 阿里云 DNS 解析
-在阿里云云解析 DNS 添加 3 条 **A 记录** 指向 ECS 公网 IP：
-- `@` → `<ECS_IP>`
-- `www` → `<ECS_IP>`
-- `*` → `<ECS_IP>`（泛解析，之后新上线任何子域名都无需再配 DNS）
-
-### 2. 初始化服务器环境
-登录 ECS（Ubuntu 22.04/24.04 或 Debian 12）：
-```bash
-sudo bash deploy/scripts/setup-ecs.sh
-```
-
-### 3. 申请泛域名 HTTPS 证书（`acme.sh` + 阿里云 DNS）
-```bash
-curl https://get.acme.sh | sh
-source ~/.bashrc
-
-export Ali_Key="你的阿里云AccessKeyId"
-export Ali_Secret="你的阿里云AccessKeySecret"
-
-~/.acme.sh/acme.sh --issue --dns dns_ali -d viikly.com -d '*.viikly.com'
-~/.acme.sh/acme.sh --install-cert -d viikly.com \
-  --fullchain-file /etc/nginx/ssl/viikly.com/fullchain.pem \
-  --key-file       /etc/nginx/ssl/viikly.com/privkey.pem \
-  --reloadcmd     "systemctl reload nginx"
-```
-
-### 4. 配置隐身后台第一道锁（HTTP Basic Auth）与环境变量
-```bash
-# 创建 Basic Auth 访问账密
-sudo htpasswd -c /etc/nginx/.viikly_htpasswd admin
-
-# 创建后端环境变量
-sudo tee /opt/viikly/.env > /dev/null <<'EOF'
-NODE_ENV=production
-PORT=3100
-HOST=127.0.0.1
-DATA_DIR=/var/lib/viikly
-UPLOAD_DIR=/var/lib/viikly/uploads
-ADMIN_SECRET=请替换为32位以上高强度随机密钥
-CORS_ORIGINS=https://viikly.com,https://me.viikly.com
-EOF
-sudo chmod 600 /opt/viikly/.env
-sudo chown www-data:www-data /opt/viikly/.env
-```
-
-### 5. 启用 Nginx 与 systemd 服务
-```bash
-sudo cp deploy/nginx/viikly-main.conf /etc/nginx/conf.d/viikly-main.conf
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl reload nginx
-
-sudo cp deploy/systemd/viikly-api.service /etc/systemd/system/viikly-api.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now viikly-api
-```
-
-### 6. 配置 GitHub Actions 自动部署
-在 GitHub 仓库 `Settings -> Secrets and variables -> Actions` 添加：
-- `ECS_HOST`：服务器公网 IP
-- `ECS_USER`：SSH 登录用户名（如 `ubuntu` 或有 sudo 免密权限的部署用户）
-- `ECS_PORT`：SSH 端口（默认 `22`）
-- `ECS_SSH_KEY`：SSH 私钥全文
-
-推送至 `main` 分支后，GitHub Actions 会自动在云端完成编译并增量同步至服务器。
-
----
-
-## 3 步上线新子域名项目（如 `aster.viikly.com`）
-
-1. 将新项目构建产物放入 `/var/www/aster`（或将后端运行在 ECS 本地端口如 `127.0.0.1:4000`）。
-2. 复制 `deploy/nginx/subdomain.conf.example` 为 `/etc/nginx/conf.d/aster.conf`，修改域名后执行 `sudo nginx -t && sudo systemctl reload nginx`。
-3. 访问 `https://me.viikly.com/manage-portal` 新增一条项目记录并勾选展示到传送门/个人主页即可生效。
+- **生产部署**：支持 **原生 `systemd` + 宿主机 Nginx**（推荐，内存更省）与 **Docker Compose** 两种方案，完整步骤与备份恢复脚本见 [DEPLOY.md](./DEPLOY.md)。
+- **演进路线（Roadmap）**：
+  - **V1.0（已上线）**：双站白昼体验、学习手记、实时探针、安全加固与个人 ICP 合规落地。
+  - **V1.1（进行中）**：公安联网备案挂牌、CI/CD 质量门禁完善与 2C2G 轻量巡检告警。
+  - **V2.0（规划中）**：`aster.viikly.com` AI 实验场、`kit.viikly.com` FUI 组件文档站及手记目录/RSS 增强（详见仓库 Issues 与 Milestones）。

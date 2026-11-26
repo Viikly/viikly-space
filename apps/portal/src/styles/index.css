@@ -1,102 +1,93 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-serif: "Noto Serif SC", "Plus Jakarta Sans", "Songti SC", "STSong", serif;
+  --font-editorial: "Noto Serif SC", "Plus Jakarta Sans", "Songti SC", "STSong", serif;
+  --font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 @layer base {
-  :root {
-    --font-sans: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI",
-      system-ui, -apple-system, sans-serif;
-    --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo,
-      Consolas, monospace;
+  html {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: #0f172a;
+    background: linear-gradient(
+      180deg,
+      #1e88e5 0%,
+      #64b5f6 38%,
+      #e3f2fd 61%,
+      #90caf9 63%,
+      #e0f2fe 100%
+    );
   }
 
-  html,
   body {
     margin: 0;
     padding: 0;
     min-height: 100%;
     font-family: var(--font-sans);
-    color: #0f172a;
-    background: linear-gradient(
-      180deg,
-      #1e88e5 0%,
-      #64b5f6 36%,
-      #e3f2fd 69%,
-      #90caf9 71%,
-      #f0f9ff 100%
-    );
+    line-height: 1.68;
+    letter-spacing: 0.01em;
+    background: transparent;
   }
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+  letter-spacing: 0.015em;
+  font-feature-settings: "palt" 1;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
 }
 
 .font-mono-tech {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .writing-vertical {
   writing-mode: vertical-rl;
 }
 
-@keyframes spin-compass {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes spin-compass-reverse {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
-}
-
-.animate-compass-slow {
-  animation: spin-compass 72s linear infinite;
-}
-
-.animate-compass-reverse {
-  animation: spin-compass-reverse 54s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-compass-slow,
-  .animate-compass-reverse {
-    animation: none;
-  }
-}
-
-/* Frosted Glass Prism Card with 3D depth support */
-.prism-card {
+/* Zero-CLS Frosted Glass Bookmark Portal Strip */
+.portal-bookmark {
   position: relative;
-  transform-style: preserve-3d;
   background: linear-gradient(
-    140deg,
-    rgba(255, 255, 255, 0.8) 0%,
-    rgba(246, 251, 255, 0.64) 52%,
-    rgba(255, 255, 255, 0.76) 100%
+    125deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(248, 252, 255, 0.72) 55%,
+    rgba(255, 255, 255, 0.82) 100%
   );
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
   box-shadow:
-    0 20px 48px -24px rgba(14, 116, 184, 0.34),
-    0 4px 16px -6px rgba(56, 189, 248, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 18px 42px -22px rgba(14, 116, 184, 0.32),
+    0 4px 14px -6px rgba(56, 189, 248, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
-.prism-card::before {
+.portal-bookmark::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   padding: 1px;
   background: linear-gradient(
-    125deg,
-    rgba(255, 255, 255, 0.96),
-    rgba(125, 211, 252, 0.72) 44%,
-    rgba(253, 224, 71, 0.38) 72%,
-    rgba(255, 255, 255, 0.9)
+    120deg,
+    rgba(255, 255, 255, 0.98),
+    rgba(125, 211, 252, 0.7) 48%,
+    rgba(253, 224, 71, 0.35) 75%,
+    rgba(255, 255, 255, 0.92)
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -104,4 +95,88 @@
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+}
+
+/* Specular diagonal glass sweep on bookmark hover */
+.portal-bookmark-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.78) 48%,
+    rgba(186, 230, 253, 0.28) 58%,
+    transparent 78%
+  );
+  transform: translateX(-115%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.group:hover .portal-bookmark-sheen {
+  transform: translateX(115%);
+}
+
+/* Cursor-following frosted glass refraction spotlight */
+.portal-card-spotlight {
+  background: radial-gradient(
+    240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 255, 255, 0.72),
+    rgba(186, 230, 253, 0.24) 42%,
+    transparent 74%
+  );
+}
+
+.portal-bookmark {
+  transition:
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.3s ease;
+}
+
+.group:hover .portal-bookmark {
+  box-shadow:
+    0 24px 50px -20px rgba(14, 116, 184, 0.38),
+    0 8px 20px -8px rgba(56, 189, 248, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+@keyframes eq-pulse {
+  0% {
+    transform: scaleY(0.35);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid rgba(14, 165, 233, 0.72);
+  outline-offset: 2px;
+}
+
+.daylight-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.4) transparent;
+}
+
+.daylight-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.daylight-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.daylight-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.38);
+}
+
+.daylight-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(14, 165, 233, 0.62);
 }

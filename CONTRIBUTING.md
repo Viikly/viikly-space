@@ -10,11 +10,12 @@
 
 | 路径 | 包名 | 职责与边界 |
 | :--- | :--- | :--- |
-| `packages/shared/` | `@viikly/shared` | 前后端共享类型与 **Zod 校验 Schema**。任何数据结构变更必须先更新此包并执行编译。 |
-| `apps/portal/` | `@viikly/portal` | **主域名 `viikly.com`**：新海诚式晴空水镜 WebGL 着色器 + 3D 磨砂棱镜传送门 + 双备案底栏。**严禁出现任何后台或交互表单**。 |
-| `apps/me/` | `@viikly/me` | **个人主页 `me.viikly.com`**：白昼机能风二次元 FUI（BA / 终末地风格）+ Bento 网格。隐藏后台 `ManagePortal` **必须保持路由级 `React.lazy()` 独立分包**。 |
-| `apps/server/` | `@viikly/server` | **统一后端 (`Hono` + 原生 `node:sqlite`)**：单进程提供 `/api/public/*`、`/api/admin/*` 与 WebP 图片转码上传。 |
-| `deploy/` | — | 生产环境 Nginx 配置、新子域名模板、`systemd` 守护脚本与 ECS 初始化脚本。 |
+| `packages/shared/` | `@viikly/shared` | 前后端共享类型与 **Zod 校验 Schema**（含学习手记、实时探针、Spotlight 契约与 URL/图片协议校验）。任何数据结构变更必须先更新此包并执行编译。 |
+| `apps/portal/` | `@viikly/portal` | **主域名 `viikly.com`**：新海诚式晴空水镜 WebGL 着色器 + 三时段天光 + Web Audio 音景 + 3D 磨砂棱镜传送门 + Spotlight + 双备案底栏。**严禁出现任何后台或交互表单**。 |
+| `apps/me/` | `@viikly/me` | **个人主页 `me.viikly.com`**：白昼机能风二次元 FUI（BA / 终末地风格）+ Bento 网格 + Markdown 学习手记专栏 + Spotlight。隐藏后台 `ManagePortal` **必须保持路由级 `React.lazy()` 独立分包**。 |
+| `apps/server/` | `@viikly/server` | **统一后端 (`Hono` + 原生 `node:sqlite`)**：单进程提供 `/api/public/*`（含缓存式子域名探针）、`/api/admin/*`（HMAC 鉴权 + `Origin` CSRF）、WebP 图片转码上传与 `scripts/security-regression.mts` 安全回归。 |
+| `deploy/` & 文档 | — | `DEPLOY.md`、[SECURITY.md](./SECURITY.md)、Nginx 生产/Docker 配置、新子域名模板、`systemd` 守护脚本与 `backup-ecs.sh` 热备份脚本。 |
+| `.github/` | — | `workflows/ci.yml` 自动门禁、`workflows/deploy.yml` 发布编排、Issue Forms 与 PR 模板。 |
 
 ---
 
@@ -52,21 +53,27 @@
 
 ---
 
-## 四、 个人 ICP 备案合规与安全红线
+## 四、 个人 ICP 备案合规与安全隐私红线
 
 > [!CAUTION]
 > **任何 PR 触犯以下任意一条红线，直接驳回合并：**
 
 1. **公开面零交互与零后台引用**：
-   - `viikly.com`（`apps/portal`）与 `me.viikly.com` 公开主页（`HomePage.tsx`）**绝对不允许**出现登录按钮、注册入口、后台跳转链接、评论区、留言板或公开表单。
+   - `viikly.com`（`apps/portal`）与 `me.viikly.com` 公开主页（`HomePage.tsx`）**绝对不允许**出现登录按钮、注册入口、后台跳转链接、评论区、留言板或任何交互式提交表单。
+   - 公开页面文案避免使用「留言」「评论」等容易触发审核误判的措辞（状态气泡固定使用「此刻状态」）。
    - 构建后的 `apps/me/dist/assets/index-*.js` 主包中不得包含 `ManagePortal` 代码（必须维持 `React.lazy()` 独立分包）。
 2. **双备案底栏不可缺失**：
    - 双站底部必须保留动态读取自 `compliance` 的 ICP 备案号链接（指向 `https://beian.miit.gov.cn/`）与公安备案开关位。
+   - V1.0 未部署的子域名保留占位卡片并禁用跳出，防止出现死链。
 3. **主站实质内容**：
    - `viikly.com` 不得改为纯 HTTP 301/302 跳转至子域名，必须保留完整的中文欢迎语与站内导航卡片。
-4. **管理端纵深防御**：
-   - `/api/admin/*` 所有写接口必须走 `requireAdmin` 中间件校验 HMAC-SHA256 `HttpOnly` Cookie；
-   - 文件上传必须做二进制魔数校验（PNG/JPEG/WebP/GIF）、大小限制（≤ 5MB）与路径穿越防护。
+4. **管理端与接口纵深防御（详见 [SECURITY.md](./SECURITY.md)）**：
+   - `/api/admin/*` 所有写接口必须走 `requireAdmin` 中间件校验 HMAC-SHA256 `HttpOnly` Cookie 与严格 `Origin` CSRF；
+   - `services/probe.ts` 与共享 Zod Schema 必须保持 SSRF 防护（禁用跳转跟随、封锁内网/回环/元数据 IP）与 URL/图片协议白名单；
+   - 文件上传必须做二进制魔数校验（PNG/JPEG/WebP/GIF）、大小限制（≤ 5MB）、经 `sharp` 剥离 EXIF 并进行路径穿越防护；
+   - `apps/*/public/robots.txt` 禁止出现 `/manage-portal` 或 `/api/admin` 等敏感路径。
+5. **零敏感信息入库**：
+   - 严禁在任何代码、文档、Commit、Issue 或 PR 中出现真实姓名、证件号、服务器公网 IP 或任何密钥/凭证。
 
 ---
 
@@ -77,16 +84,18 @@
   1. 复制 `deploy/nginx/subdomain.conf.example` 为 `/etc/nginx/conf.d/<slug>.conf`，复用 `/etc/nginx/ssl/viikly.com/` 泛域名证书。
   2. `sudo nginx -t && sudo systemctl reload nginx`。
   3. 登录 `https://me.viikly.com/manage-portal` 添加项目条目，按需勾选是否同步展示在 `viikly.com` 与 `me.viikly.com`。
+- 完整生产部署与备份恢复流程请参见 [DEPLOY.md](./DEPLOY.md)。
 
 ---
 
 ## 六、 Git 分支、提交规范与 PR 验收标准
 
 ### 1. 分支命名规范
-- `main`：受保护的生产发布分支，推送至 `main` 会触发 `.github/workflows/deploy.yml` 自动构建部署。
+- `main`：受保护的生产发布分支，所有变更均通过 Pull Request 合并并经 [CI Quality Gate](./.github/workflows/ci.yml) 验证。
 - 功能开发：`feat/<简短英文描述>`（例如 `feat/portal-water-mirror`）
 - 缺陷修复：`fix/<简短英文描述>`（例如 `fix/sqlite-tsup-prefix`）
-- 视觉/动效调优：`style/<简短英文描述>`
+- 视觉/动效调优：`style/<简短英文描述>` 或 `polish/<简短英文描述>`
+- 安全加固：`security/<简短英文描述>`
 - 文档/运维：`docs/<描述>` 或 `chore/<描述>`
 
 ### 2. Commit Message 规范（Conventional Commits）
@@ -94,7 +103,8 @@
 
 - `feat`：新功能 / 新模块
 - `fix`：Bug 修复
-- `style`：视觉样式、布局或动效调整（不改业务逻辑）
+- `style` / `polish`：视觉样式、布局或动效优化（不改业务逻辑）
+- `security`：安全加固、鉴权或合规修复
 - `refactor`：代码结构重构
 - `perf`：性能优化（内存、FPS、包体积）
 - `chore`：依赖升级、CI/CD、Nginx/systemd 配置
@@ -106,17 +116,17 @@
 - `docs: add CONTRIBUTING and AI handoff guide`
 
 ### 3. PR 合并前强制验收清单（Acceptance Criteria）
-发起 PR 或提交给维护者验收前，必须全部满足：
+发起 PR 或提交给维护者验收前，必须全部满足（与 `.github/workflows/ci.yml` 对齐）：
 1. **类型与构建全绿**：
    - `packages/shared` 编译通过；
    - 全部 4 个工作区（`shared` / `server` / `portal` / `me`）`typecheck` 零报错；
    - `server`、`portal`、`me` 生产 `build` 成功。
 2. **分包与隐私隔离校验**：
    - `apps/me/dist/assets/ManagePortal-*.js` 独立存在；
-   - 公开页面无任何登录/后台入口或敏感硬编码密钥。
-3. **接口与存储回归（如改动 `server` 或 `shared`）**：
-   - `/api/health`、`GET /api/public/portal`、`GET /api/public/me` 返回结构符合 `@viikly/shared` 契约；
-   - 未鉴权访问 `/api/admin/*` 返回 `401`；图片上传与 `/api/admin/backup` 正常。
+   - `index-*.js` 不含 `STEALTH CONSOLE` 与 `近况留言`；
+   - `robots.txt` 未泄露后台管理路径；无敏感信息或硬编码密钥。
+3. **接口与安全回归**：
+   - `pnpm --filter @viikly/server run test:security` 全项通过（覆盖 SSRF 单测、`/api/health`、公开接口契约、401 鉴权拦截及 `/api/admin/backup`）。
 4. **浏览器实机视觉验收（如改动前端）**：
    - 桌面端（`1280×800`）与移动端（`390×844`）均无横向溢出、文字遮挡或卡片换行错位；
    - 浏览器 Console 零报错、Network 无非预期 4xx/5xx 请求；

@@ -1,0 +1,39 @@
+name: 🐛 缺陷报告 (Bug Report)
+description: 反馈界面渲染异常、接口错误、动效卡顿或部署问题
+title: "[Bug] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题所在模块 (Area)
+      options:
+        - "portal (viikly.com)"
+        - "me (me.viikly.com)"
+        - "server (Hono / SQLite)"
+        - "infra / deploy (Nginx / systemd / CI)"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境与视口 (Environment & Viewport)
+      placeholder: "例如：Windows 11 Chrome 132 / 1280x800 或 iOS Safari / 390x844"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 (Steps to Reproduce)
+      placeholder: |
+        1. 打开 ...
+        2. 点击 / 触发 ...
+        3. 观察到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为 vs 实际现象 (Expected vs Actual)
+      description: 请勿在 Issue 中粘贴真实密钥、Token 或个人隐私信息。
+    validations:
+      required: true

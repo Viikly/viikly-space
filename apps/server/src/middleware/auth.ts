@@ -133,3 +133,70 @@ export async function requireAdmin(c: Context, next: Next): Promise<Response | v
   }
   await next();
 }
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
+
+function parseValidOrigin(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const origin = new URL(raw).origin;
+    return origin === 'null' ? null : origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Enforces strict Origin / Referer verification on admin mutating routes so sibling
+ * subdomains (e.g. aster.viikly.com) cannot forge cross-subdomain CSRF requests.
+ */
+export async function requireTrustedAdminOrigin(c: Context, next: Next): Promise<Response | void> {
+  if (!MUTATING_METHODS.has(c.req.method.toUpperCase())) {
+    await next();
+    return;
+  }
+
+  const proto =
+    c.req.header('x-forwarded-proto')?.split(',')[0]?.trim() ||
+    (c.req.url.startsWith('https://') ? 'https' : 'http');
+  const host = c.req.header('host')?.trim() || '';
+  const expectedOrigin = host ? parseValidOrigin(`${proto}://${host}`) : null;
+
+  const allowedOrigins = new Set<string>();
+  if (expectedOrigin) allowedOrigins.add(expectedOrigin);
+  if (!config.isProd) {
+    for (const devOrigin of config.corsOrigins) {
+      const parsed = parseValidOrigin(devOrigin);
+      if (parsed) allowedOrigins.add(parsed);
+    }
+  }
+
+  const originHeader = c.req.header('origin');
+  if (originHeader !== undefined) {
+    const parsedOrigin = parseValidOrigin(originHeader);
+    if (!parsedOrigin || !allowedOrigins.has(parsedOrigin)) {
+      return c.json({ error: 'Forbidden: untrusted origin' }, 403);
+    }
+    await next();
+    return;
+  }
+
+  const refererHeader = c.req.header('referer');
+  if (refererHeader !== undefined) {
+    const parsedReferer = parseValidOrigin(refererHeader);
+    if (!parsedReferer || !allowedOrigins.has(parsedReferer)) {
+      return c.json({ error: 'Forbidden: untrusted referer' }, 403);
+    }
+    await next();
+    return;
+  }
+
+  const authHeader = c.req.header('authorization');
+  const hasCookie = Boolean(getCookie(c, ADMIN_COOKIE_NAME));
+  if (authHeader?.startsWith('Bearer ') || (!config.isProd && !hasCookie)) {
+    await next();
+    return;
+  }
+
+  return c.json({ error: 'Forbidden: missing origin' }, 403);
+}
