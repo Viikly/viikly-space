@@ -13,10 +13,10 @@
 本项目为 **`viikly.com`**（新海诚式晴空水镜与玻璃棱镜传送门）与 **`me.viikly.com`**（白昼机能风二次元 FUI 个人档案、Markdown 学习手记与隐身控制台）的一体化 `pnpm` Monorepo 全栈工程，专为**中国大陆个人备案合规**与 **阿里云 2核2G / 40GB ECS** 极致低内存运行而设计。
 
 - **AI 代理接手规范**：[AGENTS.md](./AGENTS.md)
-- **协作与 PR 规范手册**：[CONTRIBUTING.md](./CONTRIBUTING.md)
-- **生产部署与运维手册**：[DEPLOY.md](./DEPLOY.md)
-- **安全政策与纵深防御**：[SECURITY.md](./SECURITY.md)
-- **版本变更记录**：[CHANGELOG.md](./CHANGELOG.md) · 开源协议：[MIT LICENSE](./LICENSE)
+- **协作与 PR 规范手册**：[.github/CONTRIBUTING.md](./.github/CONTRIBUTING.md)
+- **生产部署与运维手册**：[docs/DEPLOY.md](./docs/DEPLOY.md)
+- **安全政策与纵深防御**：[.github/SECURITY.md](./.github/SECURITY.md)
+- **版本变更记录**：[docs/CHANGELOG.md](./docs/CHANGELOG.md) · 开源协议：[MIT LICENSE](./LICENSE)
 
 ---
 
@@ -47,21 +47,24 @@ viikly-space/
 │   ├── workflows/
 │   │   ├── ci.yml                  # PR / main 自动化质量与合规门禁
 │   │   └── deploy.yml              # 手动 / 可选自动构建与 ECS 同步流水线
+│   ├── CONTRIBUTING.md             # 分支、Commit、设计红线与 PR 验收手册
+│   ├── SECURITY.md                 # 安全响应策略与纵深防御说明
+│   ├── dependabot.yml              # 自动化依赖检查与分组配置
 │   └── pull_request_template.md    # PR 合规与验收检查清单
 ├── apps/
 │   ├── portal/                     # 主域名 viikly.com（GLSL 晴空水镜传送门）
 │   ├── me/                         # me.viikly.com（白昼 FUI 主页 + 学习手记 + 懒加载控制台）
 │   └── server/                     # Hono + node:sqlite (WAL) 后端 + 安全回归脚本
-├── packages/
-│   └── shared/                     # 共享 TypeScript 类型与 Zod 校验契约
 ├── deploy/
 │   ├── nginx/                      # 宿主机 / Docker 反代配置与新子域名模板
 │   ├── systemd/                    # 后端守护进程单元（MemoryMax=256M）
 │   └── scripts/                    # ECS 初始化与每日热备份脚本（backup-ecs.sh）
-├── AGENTS.md                       # AI 编程代理护栏与工程避坑指南
-├── CONTRIBUTING.md                 # 分支、Commit、设计红线与 PR 验收手册
-├── DEPLOY.md                       # 2C2G ECS 原生与 Docker 完整部署指引
-└── SECURITY.md                     # 安全响应策略与纵深防御说明
+├── docs/
+│   ├── CHANGELOG.md                # 版本变更记录
+│   └── DEPLOY.md                   # 2C2G ECS 原生与 Docker 完整部署指引
+├── packages/
+│   └── shared/                     # 共享 TypeScript 类型与 Zod 校验契约
+└── AGENTS.md                       # AI 编程代理护栏与工程避坑指南
 ```
 
 ---
@@ -95,7 +98,7 @@ pnpm --filter @viikly/server run test:security
 
 ## 生产部署与演进路线
 
-- **生产部署**：支持 **原生 `systemd` + 宿主机 Nginx**（推荐，内存更省）与 **Docker Compose** 两种方案，完整步骤与备份恢复脚本见 [DEPLOY.md](./DEPLOY.md)。
+- **生产部署**：支持 **原生 `systemd` + 宿主机 Nginx**（推荐，内存更省）与 **Docker Compose** 两种方案，完整步骤与备份恢复脚本见 [docs/DEPLOY.md](./docs/DEPLOY.md)。
 - **演进路线（Roadmap）**：
   - **V1.0（已上线）**：双站白昼体验、学习手记、实时探针、安全加固与个人 ICP 合规落地。
   - **V1.1（进行中）**：公安联网备案挂牌、CI/CD 质量门禁完善与 2C2G 轻量巡检告警。

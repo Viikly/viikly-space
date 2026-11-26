@@ -1,6 +1,6 @@
 # AGENTS.md — AI 编程代理接手指南
 
-欢迎接手 `viikly-space`（`viikly.com` & `me.viikly.com`）。在修改任何代码前，请先完整阅读本文件、[CONTRIBUTING.md](./CONTRIBUTING.md) 与 [SECURITY.md](./SECURITY.md)。
+欢迎接手 `viikly-space`（`viikly.com` & `me.viikly.com`）。在修改任何代码前，请先完整阅读本文件、[.github/CONTRIBUTING.md](./.github/CONTRIBUTING.md) 与 [.github/SECURITY.md](./.github/SECURITY.md)。
 
 ---
 
@@ -12,7 +12,7 @@
   - `apps/portal`：主站 `viikly.com`（`SkyWaterCanvas.tsx` WebGL 晴空水镜、三时段天光切换、Web Audio 湖畔音景、`PortalCard.tsx` 3D 折射棱镜、`SpotlightModal.tsx`）。
   - `apps/me`：个人主页 `me.viikly.com`（`AmbientSkyBackdrop.tsx`、`HeroIdentityCard.tsx` + Yui 对话气泡、`StudyNotesSection.tsx` Markdown 专栏、`SpotlightModal.tsx` 与懒加载 `ManagePortal.tsx` + `NotesEditor.tsx`）。
   - `apps/server`：`Hono` 统一 API、`node:sqlite` (WAL) 持久化、`services/probe.ts` 缓存式子域名探针、`sharp` WebP 转码与 `scripts/security-regression.mts` 安全回归套件。
-  - `deploy`：Nginx 站点配置、`systemd` 守护单元、`DEPLOY.md` 与 `deploy/scripts/backup-ecs.sh` 热备份脚本。
+  - `deploy` & `docs`：Nginx 站点配置、`systemd` 守护单元、`docs/DEPLOY.md` 与 `deploy/scripts/backup-ecs.sh` 热备份脚本。
 - **运行目标**：阿里云 2核2G / 40GB ECS（Ubuntu/Debian + Nginx 泛域名反代 + `systemd` 单进程 Node 24 + `node:sqlite` WAL）。
 
 ## 2. 不可违背的核心护栏（Guardrails）
