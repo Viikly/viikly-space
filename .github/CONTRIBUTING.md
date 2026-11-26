@@ -14,7 +14,7 @@
 | `apps/portal/` | `@viikly/portal` | **主域名 `viikly.com`**：新海诚式晴空水镜 WebGL 着色器 + 三时段天光 + Web Audio 音景 + 3D 磨砂棱镜传送门 + Spotlight + 双备案底栏。**严禁出现任何后台或交互表单**。 |
 | `apps/me/` | `@viikly/me` | **个人主页 `me.viikly.com`**：白昼机能风二次元 FUI（BA / 终末地风格）+ Bento 网格 + Markdown 学习手记专栏 + Spotlight。隐藏后台 `ManagePortal` **必须保持路由级 `React.lazy()` 独立分包**。 |
 | `apps/server/` | `@viikly/server` | **统一后端 (`Hono` + 原生 `node:sqlite`)**：单进程提供 `/api/public/*`（含缓存式子域名探针）、`/api/admin/*`（HMAC 鉴权 + `Origin` CSRF）、WebP 图片转码上传与 `scripts/security-regression.mts` 安全回归。 |
-| `deploy/` & 文档 | — | `DEPLOY.md`、[SECURITY.md](./SECURITY.md)、Nginx 生产/Docker 配置、新子域名模板、`systemd` 守护脚本与 `backup-ecs.sh` 热备份脚本。 |
+| `deploy/` & 文档 | — | [docs/DEPLOY.md](../docs/DEPLOY.md)、[SECURITY.md](./SECURITY.md)、Nginx 生产/Docker 配置、新子域名模板、`systemd` 守护脚本与 `backup-ecs.sh` 热备份脚本。 |
 | `.github/` | — | `workflows/ci.yml` 自动门禁、`workflows/deploy.yml` 发布编排、Issue Forms 与 PR 模板。 |
 
 ---
@@ -84,14 +84,14 @@
   1. 复制 `deploy/nginx/subdomain.conf.example` 为 `/etc/nginx/conf.d/<slug>.conf`，复用 `/etc/nginx/ssl/viikly.com/` 泛域名证书。
   2. `sudo nginx -t && sudo systemctl reload nginx`。
   3. 登录 `https://me.viikly.com/manage-portal` 添加项目条目，按需勾选是否同步展示在 `viikly.com` 与 `me.viikly.com`。
-- 完整生产部署与备份恢复流程请参见 [DEPLOY.md](./DEPLOY.md)。
+- 完整生产部署与备份恢复流程请参见 [docs/DEPLOY.md](../docs/DEPLOY.md)。
 
 ---
 
 ## 六、 Git 分支、提交规范与 PR 验收标准
 
 ### 1. 分支命名规范
-- `main`：受保护的生产发布分支，所有变更均通过 Pull Request 合并并经 [CI Quality Gate](./.github/workflows/ci.yml) 验证。
+- `main`：受保护的生产发布分支，所有变更均通过 Pull Request 合并并经 [CI Quality Gate](./workflows/ci.yml) 验证。
 - 功能开发：`feat/<简短英文描述>`（例如 `feat/portal-water-mirror`）
 - 缺陷修复：`fix/<简短英文描述>`（例如 `fix/sqlite-tsup-prefix`）
 - 视觉/动效调优：`style/<简短英文描述>` 或 `polish/<简短英文描述>`

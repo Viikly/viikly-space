@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Backend & Shared Contracts (`@viikly/server`, `@viikly/shared`)**:
   - Single-process `Hono` API backed by Node 24 built-in `node:sqlite` (WAL mode) with Zod validation schemas, cached subdomain health prober (`/api/public/probe`), `sharp` WebP image conversion, and hot SQLite backup export.
 - **Deployment & Governance**:
-  - Production native `systemd` + Nginx wildcard HTTPS and Docker Compose deployment specs (`DEPLOY.md`, `deploy/`), automated backup script (`backup-ecs.sh`), `CI Quality & Compliance Gate` workflow, `SECURITY.md`, Issue/PR templates, and `LICENSE`.
+  - Production native `systemd` + Nginx wildcard HTTPS and Docker Compose deployment specs (`docs/DEPLOY.md`, `deploy/`), automated backup script (`backup-ecs.sh`), `CI Quality & Compliance Gate` workflow, `.github/SECURITY.md`, Issue/PR templates, and `LICENSE`.
 
 ### Security & Compliance
 - Enforced strict SSRF protections on subdomain probing (redirect blocking, private/loopback/cloud-metadata IP rejection, protocol allowlists).
