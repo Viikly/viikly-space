@@ -1,0 +1,40 @@
+name: ✨ 功能需求 / 规划 (Feature / Roadmap)
+description: 提议新功能、新子域名企划、视觉动效增强或工程优化
+title: "[Feature] "
+labels:
+  - type: feature
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块 (Area)
+      options:
+        - "portal (viikly.com 晴空水镜)"
+        - "me (me.viikly.com FUI 主页 / 手记 / 隐身后台)"
+        - "server & shared (Hono API / SQLite WAL / Zod 契约)"
+        - "infra & deploy (Nginx / systemd / Docker / CI)"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 背景与动机 (Motivation)
+      description: 想要解决什么问题，或希望新增什么能力/子域名体验？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 设想方案与验收标准 (Proposal & Acceptance Criteria)
+      description: 列出关键交互、接口契约或需要满足的约束。
+    validations:
+      required: true
+  - type: checkboxes
+    id: guardrails
+    attributes:
+      label: 红线与合规自检 (Guardrails)
+      options:
+        - label: 该需求严格遵守白昼高明度美学（无暗黑霓虹 / 无 Three.js / 无境外字体 CDN）
+          required: true
+        - label: 公开页面不引入登录、评论、留言或交互式提交表单
+          required: true

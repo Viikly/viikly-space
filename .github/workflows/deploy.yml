@@ -1,10 +1,11 @@
 name: Build and Deploy viikly.com
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+  # Uncomment automatic deploy on main after configuring ECS_HOST / ECS_USER / ECS_SSH_KEY Secrets:
+  # push:
+  #   branches:
+  #     - main
 
 jobs:
   build-and-deploy:

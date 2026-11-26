@@ -1,0 +1,88 @@
+name: CI Quality & Compliance Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @viikly/shared build
+
+      - name: Typecheck all workspaces
+        run: pnpm -r typecheck
+
+      - name: Build server, portal, and me apps
+        run: |
+          pnpm --filter @viikly/server build
+          pnpm --filter @viikly/portal build
+          pnpm --filter @viikly/me build
+
+      - name: Verify chunk isolation & compliance guardrails
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const assetsDir = path.join('apps', 'me', 'dist', 'assets');
+          const files = fs.readdirSync(assetsDir);
+          const manageChunks = files.filter((f) => /^ManagePortal-.*\.js$/.test(f));
+          const indexChunks = files.filter((f) => /^index-.*\.js$/.test(f));
+
+          if (manageChunks.length !== 1) {
+            throw new Error(`Expected 1 lazy ManagePortal chunk, found: ${manageChunks.join(', ')}`);
+          }
+          if (indexChunks.length !== 1) {
+            throw new Error(`Expected 1 me index chunk, found: ${indexChunks.join(', ')}`);
+          }
+
+          const indexCode = fs.readFileSync(path.join(assetsDir, indexChunks[0]), 'utf8');
+          if (indexCode.includes('STEALTH CONSOLE')) {
+            throw new Error('Compliance violation: STEALTH CONSOLE leaked into public me index chunk');
+          }
+          if (indexCode.includes('近况留言')) {
+            throw new Error('Compliance violation: ambiguous wording "近况留言" found in public me index chunk');
+          }
+
+          for (const app of ['portal', 'me']) {
+            const robots = fs.readFileSync(path.join('apps', app, 'dist', 'robots.txt'), 'utf8');
+            if (/manage-portal|\/api\/admin/i.test(robots)) {
+              throw new Error(`Security violation: ${app}/dist/robots.txt exposes admin paths`);
+            }
+          }
+
+          console.log('CI Guardrails OK:', {
+            manageChunk: manageChunks[0],
+            indexChunk: indexChunks[0],
+          });
+          EOF
+
+      - name: Run server security regression tests
+        run: pnpm --filter @viikly/server run test:security
