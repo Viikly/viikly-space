@@ -47,6 +47,7 @@ export default function ManagePortal() {
   const [dialoguesText, setDialoguesText] = useState('');
 
   const [activeTab, setActiveTab] = useState<AdminTab>('projects');
+  const [mascotPreviewError, setMascotPreviewError] = useState(false);
   const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(null);
 
   const notify = useCallback((text: string, isError = false) => {
@@ -146,16 +147,30 @@ export default function ManagePortal() {
     }
   };
 
-  const handleAvatarUpload = async (file: File | undefined) => {
+  const handleMascotUpload = async (file: File | undefined) => {
     if (!file || !profile) return;
     try {
       const asset = await uploadImageAsset(file);
-      setProfile({ ...profile, avatarUrl: asset.url });
-      notify('头像已上传至 R2，请点击保存个人档案');
-      await loadSnapshot();
+      setMascotPreviewError(false);
+      setProfile({
+        ...profile,
+        mascotImageUrl: asset.url,
+      });
+      setSnapshot((prev) => (prev ? { ...prev, media: [asset, ...prev.media] } : prev));
+      notify('看板娘立绘已上传至 R2，请点击「保存个人档案」生效');
     } catch (err) {
-      notify(err instanceof Error ? err.message : '头像上传失败', true);
+      notify(err instanceof Error ? err.message : '立绘上传失败', true);
     }
+  };
+
+  const handleClearMascotImage = () => {
+    if (!profile) return;
+    setMascotPreviewError(false);
+    setProfile({
+      ...profile,
+      mascotImageUrl: '',
+    });
+    notify('已清空立绘图片，请点击「保存个人档案」恢复默认 Observatory Companion 向导');
   };
 
   const handleDeleteMedia = async (filename: string) => {
@@ -421,6 +436,37 @@ export default function ManagePortal() {
                   />
                 </div>
               </div>
+
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <h3 className="text-xs font-semibold text-slate-800">
+                  开源仓库入口（GitHub Open-Source Links）
+                </h3>
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(compliance.showOpenSourceLinks)}
+                    onChange={(e) =>
+                      setCompliance({ ...compliance, showOpenSourceLinks: e.target.checked })
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                  />
+                  <span>
+                    在公开页面展示 GitHub 开源仓库入口（建议确认仓库已转为 Public 后再启用）
+                  </span>
+                </label>
+                <div>
+                  <label className={LABEL_CLASS}>开源仓库地址</label>
+                  <input
+                    type="url"
+                    placeholder="https://github.com/Viikly/viikly-space"
+                    className={INPUT_CLASS}
+                    value={compliance.openSourceUrl ?? ''}
+                    onChange={(e) =>
+                      setCompliance({ ...compliance, openSourceUrl: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
@@ -588,38 +634,118 @@ export default function ManagePortal() {
               </div>
             </div>
 
-            <div>
-              <label className={LABEL_CLASS}>头像图片 URL (支持直接上传至 R2)</label>
-              <div className="flex gap-2">
-                <input
-                  className={INPUT_CLASS}
-                  value={profile.avatarUrl}
-                  onChange={(e) => setProfile({ ...profile, avatarUrl: e.target.value })}
-                />
-                <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700 hover:bg-sky-100">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>上传头像</span>
+            <div className="space-y-4 rounded-xl border border-sky-100 bg-sky-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-2.5">
+                <div>
+                  <h3 className="text-xs font-semibold text-slate-900">
+                    看板娘 / 站点向导模块（Mascot &amp; Guide）
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    留空立绘 URL 或图片加载失败时自动展示默认 Observatory Companion 晴空棱镜向导；已预留 Phase 2 智能向导扩展结构。
+                  </p>
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
                   <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    className="hidden"
-                    onChange={(e) => handleAvatarUpload(e.target.files?.[0])}
+                    type="checkbox"
+                    checked={profile.mascotEnabled ?? true}
+                    onChange={(e) => setProfile({ ...profile, mascotEnabled: e.target.checked })}
+                    className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
                   />
+                  <span>启用看板娘展示</span>
                 </label>
               </div>
-            </div>
 
-            <div>
-              <label className={LABEL_CLASS}>
-                Galgame 立绘点击互动台词 (每行一条，最多 20 条)
-              </label>
-              <textarea
-                rows={5}
-                className={INPUT_CLASS}
-                value={dialoguesText}
-                onChange={(e) => setDialoguesText(e.target.value)}
-                placeholder="每行输入一条呆唯互动气泡台词..."
-              />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className={LABEL_CLASS}>看板娘名称 / 气泡角标</label>
+                  <input
+                    className={INPUT_CLASS}
+                    placeholder="Observatory Guide"
+                    value={profile.mascotName ?? ''}
+                    onChange={(e) => setProfile({ ...profile, mascotName: e.target.value })}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={LABEL_CLASS}>立绘图片 URL（支持直接上传至 R2 或清空恢复默认向导）</label>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      className={`${INPUT_CLASS} min-w-[180px] flex-1`}
+                      placeholder="留空则展示默认 Observatory Companion 晴空棱镜向导"
+                      value={profile.mascotImageUrl ?? ''}
+                      onChange={(e) => {
+                        setMascotPreviewError(false);
+                        setProfile({
+                          ...profile,
+                          mascotImageUrl: e.target.value,
+                        });
+                      }}
+                    />
+                    <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-3 py-2 text-xs font-medium text-sky-700 hover:bg-sky-50">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>{profile.mascotImageUrl ? '替换立绘' : '上传立绘'}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="hidden"
+                        onChange={(e) => handleMascotUpload(e.target.files?.[0])}
+                      />
+                    </label>
+                    {profile.mascotImageUrl ? (
+                      <button
+                        type="button"
+                        onClick={handleClearMascotImage}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>删除立绘</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-lg border border-slate-200/80 bg-white p-3">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-sky-100 bg-sky-50/70">
+                  {profile.mascotImageUrl && !mascotPreviewError ? (
+                    <img
+                      src={profile.mascotImageUrl}
+                      alt="看板娘预览"
+                      onError={() => setMascotPreviewError(true)}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <span className="font-mono-tech text-center text-[10px] font-semibold text-sky-600">
+                      GUIDE
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-slate-600">
+                  {profile.mascotImageUrl ? (
+                    mascotPreviewError ? (
+                      <span className="font-medium text-amber-600">
+                        当前立绘 URL 无法加载，前台将自动回退展示默认 Observatory Companion 晴空棱镜向导。
+                      </span>
+                    ) : (
+                      <span>已配置自定义立绘，前台将以居中/底对齐方式融合于晴空光环中展示。</span>
+                    )
+                  ) : (
+                    <span>当前未配置自定义立绘，前台将展示正式默认的 Observatory Companion 晴空棱镜向导。</span>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>
+                  互动气泡台词（每行一条，最多 20 条）
+                </label>
+                <textarea
+                  rows={5}
+                  className={INPUT_CLASS}
+                  value={dialoguesText}
+                  onChange={(e) => setDialoguesText(e.target.value)}
+                  placeholder="每行输入一条点击看板娘后弹出的互动气泡台词..."
+                />
+              </div>
             </div>
 
             <button

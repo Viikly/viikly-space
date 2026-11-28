@@ -1,5 +1,7 @@
 import {
-  DEFAULT_YUI_DIALOGUES,
+  DEFAULT_MASCOT_DIALOGUES,
+  ProfileConfigSchema,
+  SiteComplianceConfigSchema,
   type BackupPayload,
   type MediaAssetItem,
   type NoteInput,
@@ -28,6 +30,8 @@ const FALLBACK_COMPLIANCE: SiteComplianceConfig = {
   showPsb: false,
   copyrightOwner: 'Viikly',
   siteLaunchDate: '2026-11-26',
+  openSourceUrl: 'https://github.com/Viikly/viikly-space',
+  showOpenSourceLinks: false,
 };
 
 const FALLBACK_PORTAL: PortalConfig = {
@@ -45,11 +49,14 @@ const FALLBACK_PROFILE: ProfileConfig = {
   roles: ['SE Student', 'Web & AI Tinkerer', 'Anime Lover'],
   bio: '软件工程在读，喜欢写代码、看番，也爱折腾各种奇怪又好玩的小项目。平时在 Web 全栈、AI 应用和环境排坑之间反复横跳，偶尔把灵光一现的想法做成能直接点开的独立站点。',
   avatarUrl: '',
+  mascotEnabled: true,
+  mascotName: 'Observatory Guide',
+  mascotImageUrl: '',
   statusText: '刚刚迁移至 Cloudflare 边缘架构，继续折腾有趣的小项目',
   statusState: 'ONLINE',
   location: 'Solar System · UTC+1 / UTC+8',
   motto: 'Coding, anime, and building random little things.',
-  dialogues: DEFAULT_YUI_DIALOGUES,
+  dialogues: DEFAULT_MASCOT_DIALOGUES,
 };
 
 export async function getConfigValue<T>(db: D1Database, key: ConfigKey): Promise<T | null> {
@@ -75,7 +82,11 @@ export async function setConfigValue<T>(db: D1Database, key: ConfigKey, value: T
 }
 
 export async function getComplianceConfig(db: D1Database): Promise<SiteComplianceConfig> {
-  return (await getConfigValue<SiteComplianceConfig>(db, 'compliance')) ?? FALLBACK_COMPLIANCE;
+  const raw = await getConfigValue<Partial<SiteComplianceConfig>>(db, 'compliance');
+  if (!raw) return FALLBACK_COMPLIANCE;
+  const merged = { ...FALLBACK_COMPLIANCE, ...raw };
+  const parsed = SiteComplianceConfigSchema.safeParse(merged);
+  return parsed.success ? parsed.data : merged;
 }
 
 export async function getPortalConfig(db: D1Database): Promise<PortalConfig> {
@@ -83,7 +94,14 @@ export async function getPortalConfig(db: D1Database): Promise<PortalConfig> {
 }
 
 export async function getProfileConfig(db: D1Database): Promise<ProfileConfig> {
-  return (await getConfigValue<ProfileConfig>(db, 'profile')) ?? FALLBACK_PROFILE;
+  const raw = await getConfigValue<Partial<ProfileConfig>>(db, 'profile');
+  if (!raw) return FALLBACK_PROFILE;
+  const merged = {
+    ...FALLBACK_PROFILE,
+    ...raw,
+  };
+  const parsed = ProfileConfigSchema.safeParse(merged);
+  return parsed.success ? parsed.data : merged;
 }
 
 interface RawProjectRow {

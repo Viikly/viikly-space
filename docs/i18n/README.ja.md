@@ -35,7 +35,7 @@
 
 ## 実機ショーケース
 
-**Viikly Space** は、晴れた昼間の光影と透明感を軸に、「新海誠風の晴空水鏡ポータル」と「整然とした白昼アニメ調 FUI ワークベンチ」の2つの体験を一貫した世界観で設計しています。以下はすべて **本番 `v2.0.0` 環境から実際に撮影したスクリーンショット** です：
+**Viikly Space** は、晴れた昼間の光影と透明感を軸に、「新海誠風の晴空水鏡ポータル」と「整然とした白昼アニメ調 FUI ワークベンチ」の2つの体験を一貫した世界観で設計しています。下図の `viikly.com` は **`v2.0.0` 本番環境の実機キャプチャ**、`me.viikly.com` は **OSS 初期状態の既定案内役（オリジナルの Observatory Companion プリズム）** を撮影したものです（制作者個人の本番サイト向けキャラクター立ち絵はプライベート R2 経由で配信し、リポジトリには同梱していません）：
 
 ### デスクトップ版 2サイト実機ビュー（`1440×900`）
 
@@ -47,9 +47,9 @@
       <sub>自作 WebGL フラグメントシェーダーによる空と水面反射・Kelvin 航跡波・リアルタイム稼働プローブ</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me 白昼 FUI 本番スクリーンショット" width="100%" /></a><br />
+      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me 白昼 FUI 既定案内役スクリーンショット" width="100%" /></a><br />
       <strong><code>me.viikly.com</code> — Viikly // Me 白昼機能風 FUI</strong><br />
-      <sub><code>#F2F5F9</code> ドットグリッド × 45° 面取り Bento パネル × Yui 三辺裁ち落とし立ち絵＆吹き出し</sub>
+      <sub><code>#F2F5F9</code> ドットグリッド × 45° 面取り Bento パネル × カスタマイズ可能マスコット（既定の Observatory Companion 案内役）＆吹き出し</sub>
     </td>
   </tr>
   <tr>
@@ -109,7 +109,7 @@
       <h4>白昼 FUI パーソナル空間 · <code>apps/me</code></h4>
       <ul>
         <li><strong>Bento グリッド構成</strong>：制作物ギャラリー、スキルスタック、年表タイムライン、現在ステータス、連絡先バーをバランスよく配置。</li>
-        <li><strong>インタラクティブ看板娘 Yui</strong>：3辺裁ち落としイラストにノベルゲーム風セリフ吹き出し＆音符パーティクル演出を実装。</li>
+        <li><strong>カスタマイズ可能なマスコット／案内役モジュール</strong>：白昼 FUI のオリジナル <strong>Observatory Companion</strong> を既定の案内役として内蔵し、管理画面から表示 ON/OFF、R2 立ち絵のアップロード・差し替え・削除、名称とセリフ設定が可能。画像未設定や読込失敗時は既定の案内役へ自動フォールバックし、Phase 2 AI 案内役拡張に対応。</li>
         <li><strong>R2 画像ドラッグ＆貼り付け対応</strong>：記事エディタからクリップボード貼付・ドロップで直接 Cloudflare R2 へアップロード（ブラウザ側 WebP 最適化対応）。</li>
         <li><strong>セルフホストフォント</strong>：<code>Noto Sans SC</code> / <code>Noto Serif SC</code> / <code>Plus Jakarta Sans</code> / <code>JetBrains Mono</code> を同梱し外部 CDN 遅延を排除。</li>
       </ul>
@@ -211,6 +211,15 @@ pnpm --filter @viikly/server run test:e2e
 ```
 
 <details>
+<summary><strong>セルフホスト＆看板娘カスタマイズガイド</strong></summary>
+
+1. **ドメインと Wrangler 設定の置換**：フォーク後、[apps/server/wrangler.jsonc](../../apps/server/wrangler.jsonc) 内の `database_id`、`routes`、`R2_PUBLIC_BASE_URL`、`CORS_ORIGINS`、`ADMIN_ALLOWED_HOSTS` を独自ドメインへ書き換えてください（詳細は [docs/DEPLOY-CLOUDFLARE.md](../DEPLOY-CLOUDFLARE.md)）。
+2. **マスコット画像とセリフのカスタマイズ**：`/manage-portal` の **プロフィール＆ライブ状態** からモジュールの有効／無効、表示名、セリフ一覧の設定および R2 への立ち絵アップロードが可能です。画像を削除した場合や読込エラー時は自動的に既定の **Observatory Companion** へ戻ります。
+3. **OSS リポジトリリンクの表示切替**：**サイト基本情報＆ポータル文言** にてリポジトリ URL と表示切替スイッチ（初期値 OFF）を管理できます。
+
+</details>
+
+<details>
 <summary><strong>Monorepo ディレクトリ構成を見る</strong></summary>
 
 ```text
@@ -245,6 +254,7 @@ viikly-space/
 | **[AGENTS.md](../../AGENTS.md)** | 開発エージェント規約、デザイン／セキュリティ禁止事項＆多言語 README 同期ルール |
 | **[.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md)** | ブランチ・コミット規約、ビジュアル原則＆ PR 受け入れ基準 |
 | **[.github/SECURITY.md](../../.github/SECURITY.md)** | 脆弱性報告窓口、Zero Trust 分離、WAF 境界および多層防御アーキテクチャ概要 |
+| **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)** | ソースコード・SVG・AI 背景画像・ローカルフォントおよび第三者素材の権利境界 |
 | **[docs/CHANGELOG.md](../CHANGELOG.md)** | `v2.0.0` および `v1.0.0` の変更履歴 |
 | **[archive/ecs-docker/](../../archive/ecs-docker/README.md)** | 旧 Aliyun ECS (`systemd` + Nginx + `node:sqlite`) と Docker 構成のアーカイブ |
 
@@ -252,9 +262,9 @@ viikly-space/
 
 ## ライセンス
 
-本リポジトリに含まれるソースコードは **[MIT License](../../LICENSE)** の下で公開されています。
+本リポジトリのオリジナルソースコードおよび独自制作 SVG は **[MIT License](../../LICENSE)** の下で公開されています。
 
-> **第三者素材・著作権に関する注記**：MIT ライセンスが適用されるのは **本リポジトリ内のオリジナルソースコードのみ** です。キャラクター関連のイラスト、AI 生成背景画像、同梱ローカルフォント（`Noto Sans SC`・`Noto Serif SC`・`Plus Jakarta Sans`・`JetBrains Mono`）その他すべての第三者による視覚素材・ブランド素材は各権利者に帰属し、それぞれの原ライセンスに従います（本リポジトリの MIT 再配布許諾の対象外です）。
+> **第三者素材・著作権に関する注記**：権利境界の詳細は **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)** を参照してください。MIT ライセンスの適用対象は **本リポジトリ内のオリジナルソースコードとオリジナル SVG のみ** であり、第三者のアニメ・キャラクター画像は同梱していません（管理画面から R2 にアップロードするカスタム画像の権利処理は各サイト管理者の責任となります）。AI 生成背景イラスト（Google Gemini）および同梱フォント（`Noto Sans SC`・`Noto Serif SC`・`Plus Jakarta Sans`・`JetBrains Mono`、`SIL OFL 1.1`）は各原ライセンスに従います。
 
 ---
 

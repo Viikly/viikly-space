@@ -21,11 +21,21 @@ export function ComplianceFooter({ compliance }: ComplianceFooterProps) {
           <a href="https://viikly.com" className="transition-colors hover:text-sky-600">
             viikly.com
           </a>
+          {compliance.showOpenSourceLinks && compliance.openSourceUrl ? (
+            <a
+              href={compliance.openSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-sky-600"
+            >
+              Open Source · MIT
+            </a>
+          ) : null}
         </div>
       </div>
 
       <p className="mx-auto mt-2 max-w-6xl px-4 text-[11px] text-slate-400 sm:px-6">
-        项目插画由 Gemini 生成，平泽唯立绘为 Stable Diffusion 生成的 AI 同人作品。
+        项目插画由 Gemini 生成；看板娘立绘可由站长于后台自定义配置。
       </p>
     </footer>
   );

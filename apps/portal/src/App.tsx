@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Compass, Search, Sparkles, Waves } from 'lucide-react';
+import { Compass, Github, Search, Sparkles, Waves } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type {
   PortalPublicPayload,
@@ -194,6 +194,18 @@ function PortalHome() {
               ⌘K
             </kbd>
           </button>
+          {data.compliance.showOpenSourceLinks && data.compliance.openSourceUrl ? (
+            <a
+              href={data.compliance.openSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="查看 GitHub 开源仓库"
+              title="Open Source · GitHub"
+              className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-white/85 bg-white/78 text-sky-950/80 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/92 hover:text-sky-800"
+            >
+              <Github className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
           <SoundscapeCapsule skyTheme={skyTheme} />
           <SkyThemeSwitcher value={skyTheme} onChange={handleThemeChange} />
         </motion.div>

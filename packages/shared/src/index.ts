@@ -44,6 +44,13 @@ export const SiteComplianceConfigSchema = z.object({
   showPsb: z.boolean().default(false),
   copyrightOwner: z.string().trim().min(1).max(60),
   siteLaunchDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format must be YYYY-MM-DD'),
+  openSourceUrl: z
+    .string()
+    .trim()
+    .max(240)
+    .refine((val) => !val || isHttpOrHttpsUrl(val), 'URL must use http:// or https:// protocol')
+    .default('https://github.com/Viikly/viikly-space'),
+  showOpenSourceLinks: z.boolean().default(false),
 });
 export type SiteComplianceConfig = z.infer<typeof SiteComplianceConfigSchema>;
 
@@ -59,13 +66,16 @@ export type PortalConfig = z.infer<typeof PortalConfigSchema>;
 export const ProfileStatusStateSchema = z.enum(['ONLINE', 'BUILDING', 'AWAY']);
 export type ProfileStatusState = z.infer<typeof ProfileStatusStateSchema>;
 
-export const DEFAULT_YUI_DIALOGUES: string[] = [
-  '今天也是适合写代码和弹吉他的一天呢 ♪',
-  '欢迎来到 Viikly 的晴空数字空间！要喝杯放学后红茶吗？',
-  '按 Ctrl+K 可以立刻检索全站手记与子域名航线哦～',
-  '吉太已经调好音了，灵感随时准备起飞！',
-  '偶尔也要看看窗外的积雨云，休息一下再继续折腾吧 ✦',
+export const DEFAULT_MASCOT_DIALOGUES: string[] = [
+  '晴空与风速正常，今天也适合安静写点有趣的代码 ✦',
+  '欢迎来到这座白昼数字观测站！试试按 Ctrl+K 检索全站内容吧。',
+  '在管理后台可以随时上传自定义立绘、修改名称与互动台词哦～',
+  '每一枚子域名，都是正在运转的小型数字实验。',
+  '偶尔也要抬头看看窗外的云，休息片刻再继续前行 ✦',
 ];
+
+/** @deprecated Kept as an alias for backwards compatibility; prefer DEFAULT_MASCOT_DIALOGUES. */
+export const DEFAULT_YUI_DIALOGUES: string[] = DEFAULT_MASCOT_DIALOGUES;
 
 export const ProfileConfigSchema = z.object({
   name: z.string().trim().min(1).max(60),
@@ -74,11 +84,17 @@ export const ProfileConfigSchema = z.object({
   roles: z.array(z.string().trim().min(1).max(40)).max(8),
   bio: z.string().trim().min(1).max(600),
   avatarUrl: optionalImageUrlSchema,
+  mascotEnabled: z.boolean().default(true),
+  mascotName: z.string().trim().max(40).default('Observatory Guide'),
+  mascotImageUrl: optionalImageUrlSchema,
   statusText: z.string().trim().max(140).default(''),
   statusState: ProfileStatusStateSchema.default('ONLINE'),
   location: z.string().trim().max(80).default(''),
   motto: z.string().trim().max(160).default(''),
-  dialogues: z.array(z.string().trim().min(1).max(120)).max(20).default(DEFAULT_YUI_DIALOGUES),
+  dialogues: z
+    .array(z.string().trim().min(1).max(120))
+    .max(20)
+    .default(DEFAULT_MASCOT_DIALOGUES),
 });
 export type ProfileConfig = z.infer<typeof ProfileConfigSchema>;
 

@@ -35,7 +35,7 @@
 
 ## Live Showcase
 
-Built around clear daylight, atmospheric optics, and clean information hierarchy, **Viikly Space** pairs a Makoto Shinkai–inspired sky-and-water portal with an anime-tactical FUI personal workbench. Every screenshot below was captured directly from the **live `v2.0.0` production sites**:
+Built around clear daylight, atmospheric optics, and clean information hierarchy, **Viikly Space** pairs a Makoto Shinkai–inspired sky-and-water portal with an anime-tactical FUI personal workbench. Below, `viikly.com` shows **live `v2.0.0` production captures**, while `me.viikly.com` previews the **open-source default Observatory Companion guide** (custom character art on the author's live site is hosted privately in R2 and excluded from the repo):
 
 ### Dual-Site Desktop Preview (`1440×900`)
 
@@ -47,9 +47,9 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
       <sub>Custom WebGL shader rendering sky gradients, lake reflections, Kelvin wakes &amp; live subdomain telemetry</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me live daylight FUI homepage screenshot" width="100%" /></a><br />
+      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me daylight FUI default Observatory Companion screenshot" width="100%" /></a><br />
       <strong><code>me.viikly.com</code> — Viikly // Me Daylight FUI</strong><br />
-      <sub><code>#F2F5F9</code> dotted grid × 45° chamfered Bento panels × 3-edge bleed Yui hero &amp; dialogue card</sub>
+      <sub><code>#F2F5F9</code> dotted grid × 45° chamfered Bento panels × customizable mascot stage (default Observatory Companion guide)</sub>
     </td>
   </tr>
   <tr>
@@ -109,7 +109,7 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
       <h4>Daylight FUI Space · <code>apps/me</code></h4>
       <ul>
         <li><strong>Bento Architecture</strong>: Project showcase matrix, skills inventory, chronicle timeline, live status pill, and contact action bar.</li>
-        <li><strong>Interactive Yui Mascot</strong>: Three-edge bleed illustration with Galgame dialogue bubbles and floating musical note particles.</li>
+        <li><strong>Customizable Mascot &amp; Guide Module</strong>: Features the original Daylight-FUI <strong>Observatory Companion</strong> as the default guide; supports enabling/disabling, uploading/replacing/deleting custom R2 art, custom badge name &amp; dialogues, graceful image-error fallback, and Phase 2 AI guide hooks.</li>
         <li><strong>R2 Drag/Paste Media Workflow</strong>: Paste or drop images directly in Markdown notes to upload to Cloudflare R2 (with optional client-side WebP prep).</li>
         <li><strong>Self-Hosted Typography</strong>: Bundled <code>Noto Sans SC</code>, <code>Noto Serif SC</code>, <code>Plus Jakarta Sans</code> &amp; <code>JetBrains Mono</code> with zero external font CDN calls.</li>
       </ul>
@@ -211,6 +211,15 @@ pnpm --filter @viikly/server run test:e2e
 ```
 
 <details>
+<summary><strong>Self-Hosting &amp; Mascot Customization Guide</strong></summary>
+
+1. **Domains &amp; Wrangler Config**: After forking, replace `database_id`, `routes`, `R2_PUBLIC_BASE_URL`, `CORS_ORIGINS`, and `ADMIN_ALLOWED_HOSTS` in [apps/server/wrangler.jsonc](../../apps/server/wrangler.jsonc) with your own domains (see [docs/DEPLOY-CLOUDFLARE.md](../DEPLOY-CLOUDFLARE.md)).
+2. **Customizing the Mascot**: Sign in to `/manage-portal` → **Profile &amp; Live Status** to toggle the mascot showcase, set a custom badge name and interactive dialogue lines, or upload custom artwork to your own R2 bucket; clearing the image or a failed image load automatically restores the default **Observatory Companion** guide.
+3. **Open-Source Repo Entry Toggle**: Under **Site Info &amp; Portal Copy**, configure your repository URL and toggle **"Show GitHub Open-Source Links"** (defaults to `false` until your fork/repo is public).
+
+</details>
+
+<details>
 <summary><strong>Expand Monorepo Layout</strong></summary>
 
 ```text
@@ -244,17 +253,18 @@ viikly-space/
 | **[docs/ROADMAP.md](../ROADMAP.md)** | Phased roadmap (`Phase 0–3` & Future website i18n), naming table & architectural decisions |
 | **[AGENTS.md](../../AGENTS.md)** | Coding agent guardrails, visual/security redlines, D1/R2 rules & verification checklist |
 | **[.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md)** | Branch naming, commit style, design rules & PR acceptance criteria |
-| **[.github/SECURITY.md](../../.github/SECURITY.md)** | Vulnerability reporting, Zero Trust isolation, WAF boundary & defense-in-depth overview |
+| **[.github/SECURITY.md](../../.github/SECURITY.md)** | Vulnerability reporting, Zero Trust isolation, WAF boundary &amp; defense-in-depth overview |
+| **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)** | Licensing boundaries for original code, SVGs, AI scenery, self-hosted fonts &amp; excluded third-party art |
 | **[docs/CHANGELOG.md](../CHANGELOG.md)** | Detailed release notes for `v2.0.0` and `v1.0.0` |
-| **[archive/ecs-docker/](../../archive/ecs-docker/README.md)** | Historical Aliyun ECS (`systemd` + Nginx + `node:sqlite`) & Docker archive |
+| **[archive/ecs-docker/](../../archive/ecs-docker/README.md)** | Historical Aliyun ECS (`systemd` + Nginx + `node:sqlite`) &amp; Docker archive |
 
 ---
 
 ## License
 
-The source code in this repository is licensed under the **[MIT License](../../LICENSE)**.
+The original source code and original project SVGs in this repository are licensed under the **[MIT License](../../LICENSE)**.
 
-> **Third-Party & Media Scope**: The MIT License applies **solely to the original source code** authored in this repository. Character-related artwork, AI-generated background illustrations, bundled local fonts (`Noto Sans SC`, `Noto Serif SC`, `Plus Jakarta Sans`, `JetBrains Mono`), and other third-party visual/brand assets remain the property of their respective rights holders under their original terms and are not granted redistribution rights under MIT.
+> **Media &amp; Third-Party Scope**: See **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)** for full licensing boundaries. MIT applies **solely to original source code and original project SVGs**; no third-party anime/character illustrations are bundled in this repository (any custom mascot uploaded to R2 remains the site owner's responsibility). AI-generated environmental art (Google Gemini) and bundled self-hosted fonts (`Noto Sans SC`, `Noto Serif SC`, `Plus Jakarta Sans`, `JetBrains Mono` under `SIL OFL 1.1`) remain governed by their respective notices and licenses.
 
 ---
 

@@ -35,7 +35,7 @@
 
 ## 实景展示
 
-`Viikly Space` 以「晴空、光影与秩序」作为统一的视觉起点：主门户是一片随天光流动的晴空水镜，个人主页则采用洁净明快的白昼机能风工作台布局。以下截图全部来自 **`v2.0.0` 正式线上环境实拍**：
+`Viikly Space` 以「晴空、光影与秩序」作为统一的视觉起点：主门户是一片随天光流动的晴空水镜，个人主页则采用洁净明快的白昼机能风工作台布局。下图中 `viikly.com` 为 **`v2.0.0` 正式线上实拍**，`me.viikly.com` 展示的则是**开源默认态自带的 Observatory Companion 晴空棱镜向导**；个人生产站点中的定制角色立绘通过私有 R2 与后台独立托管，不随开源代码库打包分发：
 
 ### 双站桌面端总览（Desktop `1440×900`）
 
@@ -47,9 +47,9 @@
       <sub>自定义 WebGL 片元着色器渲染晴空、云影倒映、Kelvin 船行尾波与实时子域名探针</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="./docs/assets/readme/me-hero.png" alt="Viikly // Me 白昼机能风主页实景" width="100%" /></a><br />
+      <a href="https://me.viikly.com"><img src="./docs/assets/readme/me-hero.png" alt="Viikly // Me 白昼机能风主页（默认晴空棱镜向导）" width="100%" /></a><br />
       <strong><code>me.viikly.com</code> — Viikly // Me 白昼机能风主页</strong><br />
-      <sub><code>#F2F5F9</code> 精密点阵底图 × 45° 切角 Bento 面板 × Yui 三边出血式立绘与状态气泡</sub>
+      <sub><code>#F2F5F9</code> 精密点阵底图 × 45° 切角 Bento 面板 × 可定制看板娘（默认 Observatory Companion 棱镜向导）与状态气泡</sub>
     </td>
   </tr>
   <tr>
@@ -109,7 +109,7 @@
       <h4>机能风个人空间 · <code>apps/me</code></h4>
       <ul>
         <li><strong>Bento 信息矩阵</strong>：作品企划画廊、技术栈能力图鉴、年度演进时间轴、此刻状态卡片与社交联络条。</li>
-        <li><strong>Yui 看板娘与对话系统</strong>：三边出血构图搭配点击对话气泡与音符粒子交互。</li>
+        <li><strong>可定制看板娘模块（Mascot &amp; Guide）</strong>：默认呈现原创白昼机能风 <strong>Observatory Companion</strong> 晴空棱镜向导，支持在后台开关模块、上传/替换/删除 R2 自定义立绘、设置名称与互动台词，并在加载失败时自动优雅回退至默认向导，预留 Phase 2 智能向导扩展能力。</li>
         <li><strong>Markdown 传图与阅读</strong>：支持从剪贴板粘贴或拖拽图片直接上传至 Cloudflare R2（可选浏览端轻量化 WebP 预处理）。</li>
         <li><strong>自托管排印字体</strong>：内置 <code>Noto Sans SC</code>、<code>Noto Serif SC</code>、<code>Plus Jakarta Sans</code> 与 <code>JetBrains Mono</code>，无境外字体 CDN 阻塞。</li>
       </ul>
@@ -211,6 +211,15 @@ pnpm --filter @viikly/server run test:e2e
 ```
 
 <details>
+<summary><strong>自托管与看板娘自定义配置指南</strong></summary>
+
+1. **域名与 Wrangler 配置替换**：Fork 本仓库后，将 [apps/server/wrangler.jsonc](./apps/server/wrangler.jsonc) 中的 `database_id`、自定义路由（`routes`）以及 `R2_PUBLIC_BASE_URL`、`CORS_ORIGINS`、`ADMIN_ALLOWED_HOSTS` 替换为你的自有域名（详见 [docs/DEPLOY-CLOUDFLARE.md](./docs/DEPLOY-CLOUDFLARE.md)）。
+2. **自定义看板娘立绘与文案**：部署后登录个人站隐藏控制台 `/manage-portal` → **个人档案 &amp; 实时状态**，即可直接开关看板娘模块、修改角标名称与气泡台词，或上传自定义立绘至你的 R2 图床；删除立绘或加载失败时会自动恢复默认 **Observatory Companion** 晴空棱镜向导。
+3. **开源仓库入口开关**：在控制台 **站点信息 &amp; 主站文案** 中可设置仓库地址并按需开启 **「展示 GitHub 开源仓库入口」**（默认关闭，推荐确认仓库公开后再开启）。
+
+</details>
+
+<details>
 <summary><strong>展开 Monorepo 目录结构总览</strong></summary>
 
 ```text
@@ -245,6 +254,7 @@ viikly-space/
 | **[AGENTS.md](./AGENTS.md)** | AI 编程代理护栏、视觉/安全红线、D1/R2 细节与交付前必检命令 |
 | **[.github/CONTRIBUTING.md](./.github/CONTRIBUTING.md)** | 分支、Commit 规范、设计红线与 PR 验收检查清单 |
 | **[.github/SECURITY.md](./.github/SECURITY.md)** | 漏洞披露通道、Zero Trust 隔离、WAF 边界与纵深防御摘要 |
+| **[ASSETS-LICENSE.md](./ASSETS-LICENSE.md)** | 原创代码、SVG、AI 插画、自托管字体与第三方素材的授权边界总览 |
 | **[docs/CHANGELOG.md](./docs/CHANGELOG.md)** | `v2.0.0` 与 `v1.0.0` 完整变更记录 |
 | **[archive/ecs-docker/](./archive/ecs-docker/README.md)** | 原单机 ECS (`systemd` + Nginx + `node:sqlite`) 与 Docker 历史配置归档 |
 
@@ -252,9 +262,9 @@ viikly-space/
 
 ## 开源协议
 
-本项目源代码依据 **[MIT License](./LICENSE)** 开源发布。
+本项目原创源代码及原创工程 SVG 依据 **[MIT License](./LICENSE)** 开源发布。
 
-> **素材与第三方权利边界说明**：MIT 协议**仅适用于本仓库的原创源代码**。仓库及关联站点中包含的二次元角色相关立绘、AI 生成背景插画、内置本地字体文件（`Noto Sans SC` / `Noto Serif SC` / `Plus Jakarta Sans` / `JetBrains Mono`）及其他第三方视觉/品牌素材均归其各自权利人所有并受原许可约束，不包含在本项目的 MIT 再分发授权范围内。
+> **素材与第三方权利边界说明**：代码与各类视觉素材遵循分层授权边界（详见 **[ASSETS-LICENSE.md](./ASSETS-LICENSE.md)**）。MIT 协议**仅适用于本仓库原创源代码与原创项目 SVG**；仓库不含第三方动漫角色立绘，站长自行上传至 R2 的自定义图片由站长自行承担版权合规责任；AI 生成场景插画（Google Gemini）及内置自托管字体（`Noto Sans SC` / `Noto Serif SC` / `Plus Jakarta Sans` / `JetBrains Mono`，遵循 `SIL OFL 1.1`）均受各自条款与原许可约束。
 
 ---
 

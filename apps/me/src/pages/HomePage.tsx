@@ -240,7 +240,10 @@ export function HomePage() {
           <ChronicleTimeline timeline={data.timeline} />
         </div>
 
-        <CommLinkBar socials={data.socials} />
+        <CommLinkBar
+          socials={data.socials}
+          openSourceUrl={data.compliance.showOpenSourceLinks ? data.compliance.openSourceUrl : ''}
+        />
       </main>
 
       <ComplianceFooter compliance={data.compliance} />

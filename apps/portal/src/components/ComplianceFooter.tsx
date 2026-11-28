@@ -24,6 +24,22 @@ export function ComplianceFooter({ compliance }: ComplianceFooterProps) {
         >
           me.viikly.com
         </a>
+
+        {compliance.showOpenSourceLinks && compliance.openSourceUrl ? (
+          <>
+            <span aria-hidden="true" className="text-slate-300">
+              |
+            </span>
+            <a
+              href={compliance.openSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-sky-700"
+            >
+              Open Source · MIT
+            </a>
+          </>
+        ) : null}
       </div>
 
       <p className="text-center text-[11px] text-slate-600/85 drop-shadow-[0_1px_4px_rgba(255,255,255,0.8)]">

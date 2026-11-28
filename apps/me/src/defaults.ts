@@ -1,4 +1,4 @@
-import { DEFAULT_YUI_DIALOGUES, type MePublicPayload } from '@viikly/shared';
+import { DEFAULT_MASCOT_DIALOGUES, type MePublicPayload } from '@viikly/shared';
 
 export const DEFAULT_ME_PAYLOAD: MePublicPayload = {
   compliance: {
@@ -10,6 +10,8 @@ export const DEFAULT_ME_PAYLOAD: MePublicPayload = {
     showPsb: false,
     copyrightOwner: 'Viikly',
     siteLaunchDate: '2026-11-26',
+    openSourceUrl: 'https://github.com/Viikly/viikly-space',
+    showOpenSourceLinks: false,
   },
   profile: {
     name: 'Viikly',
@@ -18,11 +20,14 @@ export const DEFAULT_ME_PAYLOAD: MePublicPayload = {
     roles: ['SE Student', 'Web & AI Tinkerer', 'Anime Lover'],
     bio: '软件工程在读，喜欢写代码、看番，也爱折腾各种奇怪又好玩的小项目。平时在 Web 全栈、AI 应用和环境排坑之间反复横跳，偶尔把灵光一现的想法做成能直接点开的独立站点。',
     avatarUrl: '',
+    mascotEnabled: true,
+    mascotName: 'Observatory Guide',
+    mascotImageUrl: '',
     statusText: '刚刚迁移至 Cloudflare 边缘架构，继续折腾有趣的小项目',
     statusState: 'ONLINE',
     location: 'Solar System · UTC+1 / UTC+8',
     motto: 'Coding, anime, and building random little things.',
-    dialogues: DEFAULT_YUI_DIALOGUES,
+    dialogues: DEFAULT_MASCOT_DIALOGUES,
   },
   projects: [
     {

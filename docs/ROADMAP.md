@@ -106,6 +106,6 @@
      - 提供四语言切换器与本地/URL 偏好持久化（如 `?lang=` 或语言前缀路由）；
      - 规划 `观测手记 // FIELD NOTES`、`此刻状态 // NOW` 与 `晴空向导 // YUI GUIDE` 的多语言内容存储或回退机制，以及面向搜索引擎的 `hreflang` / Open Graph 多语言元标签；
      - 保持零境外字体阻塞与免费套餐边缘渲染预算。
-2. **子域名矩阵扩展（Milestone #3）**
+2. **子域名矩阵扩展（Future Milestone）**
    - 在 Phase 1–3 全部稳定验收后，继续在 Cloudflare Pages / Workers 免费额度下推进 `aster.viikly.com`（轻量 AI 智能体工作流实验场）与 `kit.viikly.com`（白昼二次元 FUI 组件库与动效文档站）。
 

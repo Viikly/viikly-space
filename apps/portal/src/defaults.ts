@@ -10,6 +10,8 @@ export const DEFAULT_PORTAL_PAYLOAD: PortalPublicPayload = {
     showPsb: false,
     copyrightOwner: 'Viikly',
     siteLaunchDate: '2026-11-26',
+    openSourceUrl: 'https://github.com/Viikly/viikly-space',
+    showOpenSourceLinks: false,
   },
   portal: {
     eyebrow: 'VIIKLY // CLEAR SKY GATEWAY',

@@ -17,6 +17,17 @@ import { SPRING_SNAPPY } from '../fui/MotionTokens';
 
 interface CommLinkBarProps {
   socials: SocialLinkItem[];
+  openSourceUrl?: string;
+}
+
+function formatRepoLabel(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const trimmedPath = parsed.pathname.replace(/^\/+|\/+$/g, '');
+    return trimmedPath || parsed.host;
+  } catch {
+    return 'Open Source Repo';
+  }
 }
 
 function renderSocialIcon(iconKey: string) {
@@ -38,7 +49,7 @@ function renderSocialIcon(iconKey: string) {
   }
 }
 
-export function CommLinkBar({ socials }: CommLinkBarProps) {
+export function CommLinkBar({ socials, openSourceUrl }: CommLinkBarProps) {
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
 
@@ -59,12 +70,19 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
     }
   };
 
+  const trimmedRepoUrl = (openSourceUrl || '').trim();
+  const totalCards = socials.length + (trimmedRepoUrl ? 1 : 0);
+  const gridColsClass =
+    totalCards >= 5
+      ? 'grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5'
+      : 'grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4';
+
   return (
     <>
       <section id="comm" className="scroll-mt-24">
         <SectionHeading index="05" enTitle="CONTACT" zhTitle="联络方式" />
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`grid ${gridColsClass}`}>
           {socials.map((item) => {
             const inner = (
               <>
@@ -123,6 +141,39 @@ export function CommLinkBar({ socials }: CommLinkBarProps) {
               </motion.a>
             );
           })}
+
+          {trimmedRepoUrl ? (
+            <motion.a
+              whileHover={{ y: -3, transition: SPRING_SNAPPY }}
+              href={trimmedRepoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-sky-200/90 bg-gradient-to-br from-sky-50/60 via-white to-white p-4 shadow-[0_10px_28px_-20px_rgba(14,165,233,0.28)] transition-colors hover:border-sky-300"
+            >
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100/80 text-sky-700 ring-1 ring-sky-200 transition-transform duration-200 group-hover/social:scale-105 group-hover/social:bg-sky-500 group-hover/social:text-white">
+                  <Code2 className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-mono-tech text-[10px] font-semibold tracking-wider text-sky-600">
+                    SOURCE CODE · MIT
+                  </p>
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {formatRepoLabel(trimmedRepoUrl)}
+                  </p>
+                </div>
+              </div>
+
+              <span className="shrink-0 text-slate-400 transition-transform duration-200 group-hover/social:translate-x-0.5 group-hover/social:-translate-y-0.5 group-hover/social:text-sky-600">
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+
+              <span
+                aria-hidden="true"
+                className="absolute right-0 bottom-0 left-0 h-0.5 origin-left scale-x-0 bg-gradient-to-r from-sky-400 to-cyan-400 transition-transform duration-300 group-hover/social:scale-x-100"
+              />
+            </motion.a>
+          ) : null}
         </div>
       </section>
 

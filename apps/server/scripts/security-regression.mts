@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type * as NodeSqlite from 'node:sqlite';
 import { createSessionToken, verifySecret, verifySessionToken } from '../src/middleware/auth.js';
+import { getComplianceConfig, getProfileConfig } from '../src/db/database.js';
 import { detectImageType, uploadToR2WithRollback } from '../src/routes/admin.js';
 import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/probe.js';
 import { exportSqliteFile } from './export-sqlite-to-d1.mts';
@@ -157,7 +158,15 @@ function runFrontendPagesArtifactsChecks(): void {
     );
 
     const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
-    assert.equal(/\.(pages|workers|r2)\.dev|闽ICP备|beian\.miit\.gov\.cn/i.test(html), false);
+    assert.equal(/\.(pages|workers|r2)\.dev|闽ICP备|beian\.miit\.gov\.cn|hero-character\.webp/i.test(html), false);
+
+    if (app === 'me') {
+      assert.equal(
+        fs.existsSync(path.join(distDir, 'images', 'hero-character.webp')),
+        false,
+        'me/dist must not bundle excluded third-party character art (hero-character.webp)'
+      );
+    }
 
     const assetsDir = path.join(distDir, 'assets');
     for (const file of fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'))) {
@@ -166,6 +175,11 @@ function runFrontendPagesArtifactsChecks(): void {
         /\.(pages|workers|r2)\.dev/i.test(code),
         false,
         `Forbidden default Cloudflare domain leaked into ${app}/dist/assets/${file}`
+      );
+      assert.equal(
+        code.includes('hero-character.webp'),
+        false,
+        `Excluded hero-character.webp reference leaked into ${app}/dist/assets/${file}`
       );
       if (/^index-.*\.js$/.test(file) && app === 'me') {
         assert.equal(code.includes('STEALTH CONSOLE'), false, 'STEALTH CONSOLE leaked into public me bundle');
@@ -266,6 +280,60 @@ function runSqliteExporterChecks(tmpDir: string): void {
   console.log('[5/5] SQLITE_EXPORTER_CHECK_OK');
 }
 
+async function runLegacyConfigHydrationChecks(): Promise<void> {
+  const legacyRows: Record<string, string> = {
+    compliance: JSON.stringify({
+      siteName: 'Legacy Site',
+      icpNumber: '',
+      icpUrl: '',
+      psbNumber: '',
+      psbCode: '',
+      showPsb: false,
+      copyrightOwner: 'Viikly',
+      siteLaunchDate: '2026-11-26',
+    }),
+    profile: JSON.stringify({
+      name: 'Viikly',
+      handle: '@viikly',
+      codeId: 'OP-VIIKLY // 01',
+      roles: ['SE Student'],
+      bio: 'Bio',
+      avatarUrl: 'https://assets.viikly.com/uploads/custom.webp',
+      statusText: 'Online',
+      statusState: 'ONLINE',
+      location: 'UTC+8',
+      motto: 'Motto',
+      dialogues: ['Hello'],
+    }),
+  };
+
+  const mockDb = {
+    prepare() {
+      return {
+        bind(key: string) {
+          return {
+            async first() {
+              const value = legacyRows[key];
+              return value ? { value } : null;
+            },
+          };
+        },
+      };
+    },
+  } as unknown as D1Database;
+
+  const compliance = await getComplianceConfig(mockDb);
+  assert.equal(compliance.showOpenSourceLinks, false);
+  assert.equal(compliance.openSourceUrl, 'https://github.com/Viikly/viikly-space');
+
+  const profile = await getProfileConfig(mockDb);
+  assert.equal(profile.mascotEnabled, true);
+  assert.equal(profile.mascotName, 'Observatory Guide');
+  assert.equal(profile.avatarUrl, 'https://assets.viikly.com/uploads/custom.webp');
+  assert.equal(profile.mascotImageUrl, '');
+  console.log('[6/6] LEGACY_CONFIG_HYDRATION_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -274,6 +342,7 @@ async function main(): Promise<void> {
     await runUploadValidationAndCompensationChecks();
     runFrontendPagesArtifactsChecks();
     runSqliteExporterChecks(tmpDir);
+    await runLegacyConfigHydrationChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

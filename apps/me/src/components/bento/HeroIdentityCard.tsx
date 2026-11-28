@@ -1,8 +1,8 @@
 import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
-import { ArrowDown, Check, Copy, MapPin, MessageCircleHeart, Music, Sparkles } from 'lucide-react';
+import { ArrowDown, Check, Copy, MapPin, MessageCircleHeart, Sparkles } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_YUI_DIALOGUES, type ProfileConfig } from '@viikly/shared';
+import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
 import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
 
 interface HeroIdentityCardProps {
@@ -18,7 +18,7 @@ const STATUS_DOT: Record<ProfileConfig['statusState'], { label: string; color: s
 
 const PARALLAX_SPRING = { stiffness: 130, damping: 22, mass: 0.75 };
 
-interface NoteBurst {
+interface ParticleBurst {
   id: number;
   glyph: string;
   dx: number;
@@ -26,18 +26,131 @@ interface NoteBurst {
   rot: number;
 }
 
-const NOTE_GLYPHS = ['♪', '♫', '♬', '✦', '♩'];
+const BURST_GLYPHS = ['✦', '◇', '♪', '✧', '○'];
+
+function ObservatoryCompanionArtwork({ label }: { label: string }) {
+  return (
+    <div
+      data-hero-mascot-placeholder="true"
+      className="animate-tachie-breathe relative flex h-[230px] w-[230px] items-center justify-center sm:h-[268px] sm:w-[268px] md:h-[310px] md:w-[310px] lg:h-[348px] lg:w-[348px]"
+    >
+      <svg
+        viewBox="0 0 320 320"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="h-full w-full drop-shadow-[0_20px_32px_rgba(14,165,233,0.22)]"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="prismCoreGlow" cx="50%" cy="46%" r="50%">
+            <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.95" />
+            <stop offset="55%" stopColor="#BAE6FD" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="prismFacetTop" x1="110" y1="54" x2="210" y2="178" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="48%" stopColor="#E0F2FE" />
+            <stop offset="100%" stopColor="#38BDF8" />
+          </linearGradient>
+          <linearGradient id="prismFacetLeft" x1="88" y1="112" x2="160" y2="254" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#F0F9FF" />
+            <stop offset="100%" stopColor="#7DD3FC" />
+          </linearGradient>
+          <linearGradient id="prismFacetRight" x1="160" y1="112" x2="232" y2="254" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="100%" stopColor="#0284C7" />
+          </linearGradient>
+          <linearGradient id="orbitalRibbon" x1="56" y1="210" x2="264" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.15" />
+            <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.45" />
+          </linearGradient>
+        </defs>
+
+        {/* Soft luminous aura */}
+        <circle cx="160" cy="154" r="118" fill="url(#prismCoreGlow)" />
+
+        {/* FUI Calibration Arcs */}
+        <circle
+          cx="160"
+          cy="154"
+          r="102"
+          stroke="rgba(14, 165, 233, 0.24)"
+          strokeWidth="1.2"
+          strokeDasharray="6 6"
+        />
+        <ellipse
+          cx="160"
+          cy="160"
+          rx="124"
+          ry="44"
+          transform="rotate(-18 160 160)"
+          stroke="url(#orbitalRibbon)"
+          strokeWidth="2.2"
+        />
+
+        {/* Faceted Clear-Sky Observatory Prism */}
+        <polygon
+          points="160,48 222,148 160,256 98,148"
+          fill="#FFFFFF"
+          fillOpacity="0.9"
+          stroke="#BAE6FD"
+          strokeWidth="2"
+        />
+        <polygon points="160,48 222,148 160,174" fill="url(#prismFacetTop)" fillOpacity="0.95" />
+        <polygon points="160,48 98,148 160,174" fill="url(#prismFacetLeft)" fillOpacity="0.92" />
+        <polygon points="160,174 222,148 160,256" fill="url(#prismFacetRight)" fillOpacity="0.88" />
+        <polygon points="160,174 98,148 160,256" fill="#E0F2FE" fillOpacity="0.85" />
+
+        {/* Inner specular lines & core spark */}
+        <line x1="160" y1="48" x2="160" y2="256" stroke="#FFFFFF" strokeWidth="1.8" strokeOpacity="0.9" />
+        <line x1="98" y1="148" x2="222" y2="148" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.85" />
+        <circle cx="160" cy="148" r="9" fill="#FFFFFF" stroke="#0EA5E9" strokeWidth="2.2" />
+        <circle cx="160" cy="148" r="3.5" fill="#0EA5E9" />
+
+        {/* Companion Satellite Nodes */}
+        <g transform="translate(248 98)">
+          <rect x="-12" y="-12" width="24" height="24" rx="7" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1.6" />
+          <circle cx="0" cy="0" r="4.5" fill="#0EA5E9" />
+        </g>
+        <g transform="translate(68 202)">
+          <rect x="-10" y="-10" width="20" height="20" rx="6" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1.6" />
+          <circle cx="0" cy="0" r="3.5" fill="#F59E0B" />
+        </g>
+
+        {/* Subtle 4-point star reflections */}
+        <path d="M96 82 L99 90 L107 93 L99 96 L96 104 L93 96 L85 93 L93 90 Z" fill="#FBBF24" />
+        <path d="M226 218 L228.5 224 L234.5 226.5 L228.5 229 L226 235 L223.5 229 L217.5 226.5 L223.5 224 Z" fill="#38BDF8" />
+      </svg>
+
+      {/* FUI Standby Telemetry Pill */}
+      <div className="font-mono-tech pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-sky-200/90 bg-white/92 px-3 py-1 text-[10px] font-semibold tracking-widest text-sky-700 shadow-xs backdrop-blur-sm">
+        {label} // STANDBY
+      </div>
+    </div>
+  );
+}
 
 export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProps) {
   const [copied, setCopied] = useState(false);
   const [dialogueIdx, setDialogueIdx] = useState(0);
   const [bubbleVisible, setBubbleVisible] = useState(false);
   const [bounceSeq, setBounceSeq] = useState(0);
-  const [noteBursts, setNoteBursts] = useState<NoteBurst[]>([]);
+  const [noteBursts, setNoteBursts] = useState<ParticleBurst[]>([]);
+  const [imageError, setImageError] = useState(false);
   const bubbleTimerRef = useRef<number | null>(null);
 
+  const mascotEnabled = profile.mascotEnabled ?? true;
+  const mascotImageSrc = (profile.mascotImageUrl || '').trim();
+  const mascotLabel = (profile.mascotName || '').trim() || 'Observatory Guide';
+  const hasValidCustomImage = Boolean(mascotImageSrc) && !imageError;
+
   const dialogues =
-    profile.dialogues && profile.dialogues.length > 0 ? profile.dialogues : DEFAULT_YUI_DIALOGUES;
+    profile.dialogues && profile.dialogues.length > 0 ? profile.dialogues : DEFAULT_MASCOT_DIALOGUES;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [mascotImageSrc]);
 
   useEffect(() => {
     return () => {
@@ -45,7 +158,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
     };
   }, []);
 
-  const triggerYuiReaction = () => {
+  const triggerMascotReaction = () => {
     setBounceSeq((prev) => prev + 1);
     setDialogueIdx((prev) => (bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length));
     setBubbleVisible(true);
@@ -58,9 +171,9 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
     }, 4600);
 
     const seedBase = Date.now();
-    const spawned: NoteBurst[] = Array.from({ length: 5 }, (_, idx) => ({
+    const spawned: ParticleBurst[] = Array.from({ length: 5 }, (_, idx) => ({
       id: seedBase + idx,
-      glyph: NOTE_GLYPHS[idx % NOTE_GLYPHS.length],
+      glyph: BURST_GLYPHS[idx % BURST_GLYPHS.length],
       dx: (idx - 2) * 26 + (Math.random() - 0.5) * 14,
       dy: -62 - idx * 12 - Math.random() * 20,
       rot: (idx - 2) * 12,
@@ -77,7 +190,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
   const backX = useSpring(rawBackX, PARALLAX_SPRING);
   const backY = useSpring(rawBackY, PARALLAX_SPRING);
 
-  // Mid plane (100% upright character standing art) moves smoothly with cursor — NO tilt!
+  // Mid plane (upright mascot stage) moves smoothly with cursor — NO tilt
   const rawMidX = useMotionValue(0);
   const rawMidY = useMotionValue(0);
   const midX = useSpring(rawMidX, PARALLAX_SPRING);
@@ -123,7 +236,6 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
   };
 
   const statusMeta = STATUS_DOT[profile.statusState];
-  const heroArtSrc = profile.avatarUrl || '/images/hero-character.webp';
 
   return (
     <section
@@ -133,21 +245,19 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
       onMouseLeave={handleStageLeave}
       className="relative z-10 scroll-mt-24 overflow-hidden rounded-3xl border border-sky-100/90 bg-white/95 shadow-[0_24px_60px_-28px_rgba(14,165,233,0.28)] backdrop-blur-md"
     >
-      {/* Back Plane: Narrowed Right Skewed Sky-Cyan Architectural Zone (leaves left md:col-span-7 100% pure white) */}
+      {/* Back Plane: Narrowed Right Skewed Sky-Cyan Architectural Zone */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        {/* Mobile top subtle cyan wash inside character window only */}
-        <div className="absolute inset-x-0 top-0 h-[370px] bg-gradient-to-b from-sky-50/85 via-sky-50/40 to-white sm:h-[400px] md:hidden" />
+        {mascotEnabled ? (
+          <div className="absolute inset-x-0 top-0 h-[370px] bg-gradient-to-b from-sky-50/85 via-sky-50/40 to-white sm:h-[400px] md:hidden" />
+        ) : null}
 
-        {/* Desktop/Tablet clean SVG diagonal wedge occupying strictly the right ~40-42% */}
         <motion.div
           style={{ x: backX, y: backY }}
-          className="absolute -top-6 -right-6 -bottom-6 hidden w-[43%] md:block lg:w-[41%] xl:w-[40%]"
+          className={`absolute -top-6 -right-6 -bottom-6 hidden md:block ${
+            mascotEnabled ? 'w-[43%] lg:w-[41%] xl:w-[40%]' : 'w-[24%] lg:w-[22%]'
+          }`}
         >
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="h-full w-full"
-          >
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
             <defs>
               <linearGradient id="heroSkyWedge" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="rgba(224, 242, 254, 0.92)" />
@@ -173,14 +283,20 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
         </div>
       </div>
 
-      {/* Main Content + Relative Upright Character Showcase */}
-      <div className="relative z-10 grid grid-cols-1 items-center gap-0 md:min-h-[455px] md:grid-cols-12 lg:min-h-[505px] xl:min-h-[535px]">
-        {/* Left Editorial Profile + Visual Novel Dialogue Bubble (strictly confined inside pure white zone) */}
+      {/* Main Content + Adaptive Mascot Stage */}
+      <div
+        className={`relative z-10 grid grid-cols-1 items-center gap-0 md:grid-cols-12 ${
+          mascotEnabled ? 'md:min-h-[455px] lg:min-h-[505px] xl:min-h-[535px]' : ''
+        }`}
+      >
+        {/* Left Editorial Profile + Visual Novel Dialogue Bubble */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={SPRING_GENTLE}
-          className="relative z-10 order-2 p-5 sm:p-8 md:order-1 md:col-span-7 md:py-8 md:pr-8 md:pl-8 lg:py-10 lg:pr-12 lg:pl-11"
+          className={`relative z-10 order-2 p-5 sm:p-8 md:order-1 md:py-8 md:pr-8 md:pl-8 lg:py-10 lg:pr-12 lg:pl-11 ${
+            mascotEnabled ? 'md:col-span-7' : 'md:col-span-12'
+          }`}
         >
           <div className="flex flex-wrap items-center gap-3">
             <span className="anime-skew inline-flex items-center bg-sky-500 px-3.5 py-1 text-xs font-semibold tracking-wider text-white shadow-xs">
@@ -202,7 +318,9 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
             {profile.name}
           </h1>
 
-          <div className="mt-3 flex max-w-lg flex-wrap gap-2">
+          <div
+            className={`mt-3 flex flex-wrap gap-2 ${mascotEnabled ? 'max-w-lg' : 'max-w-3xl'}`}
+          >
             {profile.roles.map((role) => (
               <span
                 key={role}
@@ -213,12 +331,20 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
             ))}
           </div>
 
-          <p className="mt-4 max-w-lg text-sm leading-relaxed text-slate-600 sm:text-[15.5px]">
+          <p
+            className={`mt-4 text-sm leading-relaxed text-slate-600 sm:text-[15.5px] ${
+              mascotEnabled ? 'max-w-lg' : 'max-w-3xl'
+            }`}
+          >
             {profile.bio}
           </p>
 
           {/* Visual Novel Status Dialogue Bubble */}
-          <div className="mt-5 max-w-lg rounded-2xl border border-sky-200/80 bg-gradient-to-r from-sky-50/90 via-white to-white p-4 shadow-[0_8px_24px_-16px_rgba(14,165,233,0.3)]">
+          <div
+            className={`mt-5 rounded-2xl border border-sky-200/80 bg-gradient-to-r from-sky-50/90 via-white to-white p-4 shadow-[0_8px_24px_-16px_rgba(14,165,233,0.3)] ${
+              mascotEnabled ? 'max-w-lg' : 'max-w-2xl'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-sky-700">
                 <MessageCircleHeart className="h-4 w-4 text-sky-500" />
@@ -280,159 +406,166 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
           </div>
         </motion.div>
 
-        {/* Right Upright Character Showcase Window (shared relative stage locks Halo center to Yui center) */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ ...SPRING_GENTLE, delay: 0.1 }}
-          className="relative order-1 flex h-[312px] w-full items-center justify-center overflow-hidden border-b border-sky-100/80 pt-0 sm:h-[365px] md:order-2 md:col-span-5 md:h-auto md:min-h-full md:self-stretch md:overflow-visible md:border-b-0"
-        >
-          {/* Mobile-only soft white-mist bottom fade so lower illustration blends smoothly into profile */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-14 bg-gradient-to-t from-white via-white/75 to-transparent md:hidden"
-          />
-          {/* Shared w-fit relative stage: Halo ring and interactive character share identical center axis */}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="与立绘角色互动查看对话"
-            onClick={triggerYuiReaction}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                triggerYuiReaction();
-              }
-            }}
-            className="group/yui relative flex h-full w-fit cursor-pointer items-end justify-center select-none focus:outline-none md:absolute md:inset-y-0 md:right-0 md:justify-end"
+        {/* Right Mascot Showcase Window (custom R2 art or original Daylight-FUI Companion fallback) */}
+        {mascotEnabled ? (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ ...SPRING_GENTLE, delay: 0.1 }}
+            className="relative order-1 flex h-[312px] w-full items-center justify-center overflow-hidden border-b border-sky-100/80 pt-0 sm:h-[365px] md:order-2 md:col-span-5 md:h-auto md:min-h-full md:self-stretch md:overflow-visible md:border-b-0"
           >
-            {/* Galgame Speech Bubble anchored in lower corner so Yui's face & hands stay 100% unobstructed */}
-            <AnimatePresence mode="wait">
-              {bubbleVisible ? (
-                <motion.div
-                  key={`dialogue-${dialogueIdx}`}
-                  initial={{ opacity: 0, y: 8, scale: 0.94 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                  transition={SPRING_SNAPPY}
-                  className="pointer-events-none absolute right-2 bottom-4 left-2 z-30 mx-auto w-[92%] max-w-[265px] rounded-2xl border border-sky-200/95 bg-white/95 px-3.5 py-2.5 text-left shadow-[0_14px_30px_-14px_rgba(14,165,233,0.42)] backdrop-blur-md md:right-5 md:bottom-5 md:left-auto md:mx-0 md:w-64"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-t border-l border-sky-200/95 bg-white md:right-14 md:left-auto md:translate-x-0"
-                  />
-                  <div className="font-mono-tech flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-sky-600">
-                    <span className="inline-flex items-center gap-1">
-                      <Music className="h-3 w-3" />
-                      <span>YUI // 轻音部</span>
-                    </span>
-                    <span className="text-slate-400">
-                      {dialogueIdx + 1}/{dialogues.length}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs font-medium leading-relaxed text-slate-800">
-                    「{dialogues[dialogueIdx]}」
-                  </p>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-
-            {/* Floating Musical Note Burst on Click */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
-              <AnimatePresence>
-                {noteBursts.map((note) => (
-                  <motion.span
-                    key={note.id}
-                    initial={{ opacity: 0.95, x: 0, y: 0, scale: 0.75, rotate: 0 }}
-                    animate={{
-                      opacity: 0,
-                      x: note.dx,
-                      y: note.dy,
-                      scale: 1.15,
-                      rotate: note.rot,
-                    }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 1.05, ease: 'easeOut' }}
-                    className="absolute top-[36%] left-1/2 text-base font-bold text-sky-500 drop-shadow-xs"
-                  >
-                    {note.glyph}
-                  </motion.span>
-                ))}
-              </AnimatePresence>
-            </div>
-
-            {/* Subtle Hover Interaction Cue */}
-            {!bubbleVisible ? (
-              <span
-                aria-hidden="true"
-                className="font-mono-tech pointer-events-none absolute right-3 bottom-4 z-30 rounded-full border border-sky-200/90 bg-white/90 px-2.5 py-0.5 text-[10px] font-medium text-sky-700 opacity-0 shadow-xs backdrop-blur-sm transition-opacity duration-200 group-hover/yui:opacity-100"
-              >
-                轻点互动 ♪
-              </span>
-            ) : null}
-
-            {/* Back Plane Halo Ring locked to character horizontal/vertical center */}
+            {/* Mobile-only soft white-mist bottom fade */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[44%] left-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-14 bg-gradient-to-t from-white via-white/75 to-transparent md:hidden"
+            />
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={`与${mascotLabel}互动查看对话`}
+              onClick={triggerMascotReaction}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerMascotReaction();
+                }
+              }}
+              className={`group/mascot relative flex h-full w-full cursor-pointer justify-center select-none focus:outline-none ${
+                hasValidCustomImage ? 'items-end' : 'items-center'
+              }`}
             >
-              <motion.div style={{ x: backX, y: backY }}>
-                <svg
-                  viewBox="0 0 380 380"
-                  className="animate-halo-spin h-64 w-64 text-sky-400/55 sm:h-72 sm:w-72 lg:h-84 lg:w-84 xl:h-96 xl:w-96"
-                  fill="none"
+              {/* Galgame Speech Bubble */}
+              <AnimatePresence mode="wait">
+                {bubbleVisible ? (
+                  <motion.div
+                    key={`dialogue-${dialogueIdx}`}
+                    initial={{ opacity: 0, y: 8, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                    transition={SPRING_SNAPPY}
+                    className="pointer-events-none absolute right-2 bottom-4 left-2 z-30 mx-auto w-[92%] max-w-[265px] rounded-2xl border border-sky-200/95 bg-white/95 px-3.5 py-2.5 text-left shadow-[0_14px_30px_-14px_rgba(14,165,233,0.42)] backdrop-blur-md md:right-5 md:bottom-5 md:left-auto md:mx-0 md:w-64"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-t border-l border-sky-200/95 bg-white md:right-14 md:left-auto md:translate-x-0"
+                    />
+                    <div className="font-mono-tech flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-sky-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Sparkles className="h-3 w-3" />
+                        <span>{mascotLabel}</span>
+                      </span>
+                      <span className="text-slate-400">
+                        {dialogueIdx + 1}/{dialogues.length}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs font-medium leading-relaxed text-slate-800">
+                      「{dialogues[dialogueIdx]}」
+                    </p>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
+              {/* Floating Particle Burst on Click */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+                <AnimatePresence>
+                  {noteBursts.map((note) => (
+                    <motion.span
+                      key={note.id}
+                      initial={{ opacity: 0.95, x: 0, y: 0, scale: 0.75, rotate: 0 }}
+                      animate={{
+                        opacity: 0,
+                        x: note.dx,
+                        y: note.dy,
+                        scale: 1.15,
+                        rotate: note.rot,
+                      }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 1.05, ease: 'easeOut' }}
+                      className="absolute top-[36%] left-1/2 text-base font-bold text-sky-500 drop-shadow-xs"
+                    >
+                      {note.glyph}
+                    </motion.span>
+                  ))}
+                </AnimatePresence>
+              </div>
+
+              {/* Subtle Hover Interaction Cue */}
+              {!bubbleVisible ? (
+                <span
+                  aria-hidden="true"
+                  className="font-mono-tech pointer-events-none absolute right-3 bottom-4 z-30 rounded-full border border-sky-200/90 bg-white/90 px-2.5 py-0.5 text-[10px] font-medium text-sky-700 opacity-0 shadow-xs backdrop-blur-sm transition-opacity duration-200 group-hover/mascot:opacity-100 md:right-5"
                 >
-                  <circle
-                    cx="190"
-                    cy="190"
-                    r="176"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeDasharray="14 10"
+                  轻点互动 ✦
+                </span>
+              ) : null}
+
+              {/* Back Plane Halo Ring locked to showcase center */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-[46%] left-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
+              >
+                <motion.div style={{ x: backX, y: backY }}>
+                  <svg
+                    viewBox="0 0 380 380"
+                    className="animate-halo-spin h-64 w-64 text-sky-400/55 sm:h-72 sm:w-72 lg:h-84 lg:w-84 xl:h-96 xl:w-96"
+                    fill="none"
+                  >
+                    <circle
+                      cx="190"
+                      cy="190"
+                      r="176"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                      strokeDasharray="14 10"
+                    />
+                    <circle cx="190" cy="190" r="144" stroke="rgba(255,255,255,0.92)" strokeWidth="2" />
+                    <circle cx="190" cy="14" r="4" fill="#38BDF8" />
+                    <circle cx="190" cy="366" r="3" fill="#FBBF24" />
+                  </svg>
+                </motion.div>
+              </div>
+
+              {/* Mid Plane: Custom Mascot Image or Original Daylight-FUI Observatory Companion */}
+              <motion.div
+                key={bounceSeq}
+                style={{ x: midX, y: midY }}
+                initial={bounceSeq > 0 ? { scale: 1.025, y: 0 } : false}
+                animate={bounceSeq > 0 ? { scale: 1, y: 0 } : undefined}
+                transition={SPRING_SNAPPY}
+                className={`relative z-10 flex h-full w-full justify-center ${
+                  hasValidCustomImage ? 'items-end' : 'items-center'
+                }`}
+              >
+                {hasValidCustomImage ? (
+                  <img
+                    data-hero-tachie="true"
+                    src={mascotImageSrc}
+                    alt={`${mascotLabel} 立绘`}
+                    onError={() => setImageError(true)}
+                    className="animate-tachie-breathe -mb-[8px] max-h-[96%] w-auto max-w-[92%] shrink-0 select-none object-contain drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] md:-mb-[10px] md:max-h-[465px] lg:max-h-[505px] xl:max-h-[525px]"
                   />
-                  <circle cx="190" cy="190" r="144" stroke="rgba(255,255,255,0.92)" strokeWidth="2" />
-                  <circle cx="190" cy="14" r="4" fill="#38BDF8" />
-                  <circle cx="190" cy="366" r="3" fill="#FBBF24" />
-                </svg>
+                ) : (
+                  <ObservatoryCompanionArtwork label={mascotLabel.toUpperCase()} />
+                )}
+              </motion.div>
+
+              {/* Front Plane: Floating Sunlit Sparkles inside mascot stage */}
+              <motion.div
+                style={{ x: frontX, y: frontY }}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-20"
+              >
+                <span className="absolute top-10 right-8 text-lg text-amber-400 drop-shadow-xs">
+                  ✦
+                </span>
+                <span className="absolute bottom-14 left-6 text-base text-sky-400 drop-shadow-xs">
+                  ✦
+                </span>
               </motion.div>
             </div>
-
-            {/* Mid Plane: 100% Upright Character Art (completed hair crown inside card with generous headroom; right & bottom edges tucked cleanly) */}
-            <motion.div
-              key={bounceSeq}
-              style={{ x: midX, y: midY }}
-              initial={bounceSeq > 0 ? { scale: 1.025, y: 0 } : false}
-              animate={bounceSeq > 0 ? { scale: 1, y: 0 } : undefined}
-              transition={SPRING_SNAPPY}
-              className="relative z-10 flex h-full items-end justify-center md:justify-end"
-            >
-              <img
-                data-hero-tachie="true"
-                src={heroArtSrc}
-                alt={`${profile.name} 角色立绘`}
-                className={`animate-tachie-breathe select-none object-contain drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] ${
-                  profile.avatarUrl
-                    ? 'mx-auto my-auto h-[84%] w-auto rounded-2xl border-4 border-white/95 bg-white/85 p-1.5 shadow-md md:mr-8 md:h-[340px] lg:h-[370px]'
-                    : '-mb-[10px] h-[98%] w-auto max-w-none shrink-0 md:-mr-3.5 md:-mb-[12px] md:h-[98%]'
-                }`}
-              />
-            </motion.div>
-
-            {/* Front Plane: Floating Sunlit Sparkles inside character stage */}
-            <motion.div
-              style={{ x: frontX, y: frontY }}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-20"
-            >
-              <span className="absolute top-10 right-8 text-lg text-amber-400 drop-shadow-xs">
-                ✦
-              </span>
-              <span className="absolute bottom-14 left-6 text-base text-sky-400 drop-shadow-xs">
-                ✦
-              </span>
-            </motion.div>
-          </div>
-        </motion.div>
+          </motion.div>
+        ) : null}
       </div>
     </section>
   );

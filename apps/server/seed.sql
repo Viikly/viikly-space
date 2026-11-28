@@ -4,7 +4,7 @@
 INSERT OR IGNORE INTO site_config (key, value) VALUES
   (
     'compliance',
-    '{"siteName":"Viikly Space","icpNumber":"","icpUrl":"","psbNumber":"","psbCode":"","showPsb":false,"copyrightOwner":"Viikly","siteLaunchDate":"2026-11-25"}'
+    '{"siteName":"Viikly Space","icpNumber":"","icpUrl":"","psbNumber":"","psbCode":"","showPsb":false,"copyrightOwner":"Viikly","siteLaunchDate":"2026-11-25","openSourceUrl":"https://github.com/Viikly/viikly-space","showOpenSourceLinks":false}'
   ),
   (
     'portal',
@@ -12,7 +12,7 @@ INSERT OR IGNORE INTO site_config (key, value) VALUES
   ),
   (
     'profile',
-    '{"name":"Viikly","handle":"@viikly","codeId":"OP-VIIKLY // 01","roles":["SE Student","Web & AI Tinkerer","Anime Lover"],"bio":"软件工程在读，喜欢写代码、看番，也爱折腾各种奇怪又好玩的小项目。平时在 Web 全栈、AI 应用和环境排坑之间反复横跳，偶尔把灵光一现的想法做成能直接点开的独立站点。","avatarUrl":"","statusText":"刚刚迁移至 Cloudflare 边缘架构，继续折腾有趣的小项目","statusState":"ONLINE","location":"Solar System · UTC+1 / UTC+8","motto":"Coding, anime, and building random little things.","dialogues":["今天也是适合写代码和弹吉他的一天呢 ♪","欢迎来到 Viikly 的晴空数字空间！要喝杯放学后红茶吗？","按 Ctrl+K 可以立刻检索全站手记与子域名航线哦～","吉太已经调好音了，灵感随时准备起飞！","偶尔也要看看窗外的积雨云，休息一下再继续折腾吧 ✦"]}'
+    '{"name":"Viikly","handle":"@viikly","codeId":"OP-VIIKLY // 01","roles":["SE Student","Web & AI Tinkerer","Anime Lover"],"bio":"软件工程在读，喜欢写代码、看番，也爱折腾各种奇怪又好玩的小项目。平时在 Web 全栈、AI 应用和环境排坑之间反复横跳，偶尔把灵光一现的想法做成能直接点开的独立站点。","avatarUrl":"","mascotEnabled":true,"mascotName":"Observatory Guide","mascotImageUrl":"","statusText":"刚刚迁移至 Cloudflare 边缘架构，继续折腾有趣的小项目","statusState":"ONLINE","location":"Solar System · UTC+1 / UTC+8","motto":"Coding, anime, and building random little things.","dialogues":["晴空与风速正常，今天也适合安静写点有趣的代码 ✦","欢迎来到这座白昼数字观测站！试试按 Ctrl+K 检索全站内容吧。","在管理后台可以随时上传自定义立绘、修改名称与互动台词哦～","每一枚子域名，都是正在运转的小型数字实验。","偶尔也要抬头看看窗外的云，休息片刻再继续前行 ✦"]}'
   );
 
 INSERT OR IGNORE INTO projects (

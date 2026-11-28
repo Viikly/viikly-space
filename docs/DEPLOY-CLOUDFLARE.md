@@ -142,3 +142,18 @@ npx wrangler pages deploy apps/me/dist --project-name=viikly-me --branch=main
    - 使用 `rclone` 配置 Cloudflare R2（S3 兼容 API）每日/定期全量拉取同步：`rclone sync cf-r2:viikly-assets ./backups/r2-assets`；恢复时反向执行 `rclone copy ./backups/r2-assets cf-r2:viikly-assets`。
 3. **D1 ↔ R2 一致性校验**：
    - 后台「社交渠道 & R2 图库」内置 **「R2 一致性检查」**（调用 `GET /api/admin/uploads/reconcile`），自动比对 `media_assets` 表与 R2 `BUCKET.list('uploads/')`，即时发现并定位孤儿对象（`orphanedInR2`）或失效记录（`missingInR2`）。
+
+---
+
+## 6. 开源自部署与看板娘配置速查
+
+1. **替换个人域名与资源 ID**：
+   - Fork 仓库后修改 `apps/server/wrangler.jsonc` 中的 `database_id`、`routes`、`R2_PUBLIC_BASE_URL`、`CORS_ORIGINS` 与 `ADMIN_ALLOWED_HOSTS`；
+   - 按需替换 `apps/portal/src/defaults.ts`、`apps/me/src/defaults.ts` 与 `apps/server/seed.sql` 中的示例文案及 `apps/*/public/images/` 插画。
+2. **自定义看板娘立绘与文案**：
+   - 开源仓库**不内置任何第三方角色立绘**，首次启动后主页自动展示正式默认的白昼机能风 **Observatory Companion** 晴空棱镜向导；
+   - 登录 `/manage-portal` → **「个人档案 & 实时状态」**，可在 **「看板娘 / 站点向导模块」** 开关显示、编辑名称与互动台词，或上传/替换/删除 R2 自定义立绘。
+   - **向后兼容说明**：老版本生产 D1 数据库中已有的 `profile` 与 `compliance` JSON 记录无需破坏性迁移或重跑 `seed.sql`——Worker 读取时会自动按 Schema 默认值水合（`mascotImageUrl` 独立于普通头像 `avatarUrl`，未配置时默认为 `""`，且 `showOpenSourceLinks` 默认保持 `false`）。
+   - **生产平滑升级顺序**：若个人生产站点希望在升级后继续通过私有 R2 展示定制角色立绘，务必先部署新版 `@viikly/server` Worker，再通过新版 `/manage-portal`（或 `PUT /api/admin/config/profile`）上传立绘至 R2 并写入 `mascotImageUrl`，最后再发布新版 `apps/me` Pages（避免依赖旧版管理后台中尚不存在的看板娘表单字段）。
+3. **开启开源仓库入口**：
+   - 在 `/manage-portal` → **「站点信息 & 主站文案」** 中设置 `openSourceUrl` 并勾选展示开关，即可在主门户顶栏/页脚与个人页联络区显示仓库入口。

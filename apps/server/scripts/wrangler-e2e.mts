@@ -357,19 +357,31 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     const portalRes = await workerRequest('/api/public/portal');
     assert.equal(portalRes.status, 200);
     const portalData = (await portalRes.json()) as {
-      compliance: { siteName: string; icpNumber: string };
+      compliance: { siteName: string; icpNumber: string; showOpenSourceLinks: boolean; openSourceUrl: string };
       portal: { headline: string };
     };
     assert.equal(portalData.compliance.siteName, 'Viikly Space');
     assert.equal(portalData.compliance.icpNumber, '');
+    assert.equal(portalData.compliance.showOpenSourceLinks, false);
 
     const meRes = await workerRequest('/api/public/me');
     assert.equal(meRes.status, 200);
     const meData = (await meRes.json()) as {
+      compliance: { showOpenSourceLinks: boolean; openSourceUrl: string };
+      profile: {
+        name: string;
+        mascotEnabled: boolean;
+        mascotName: string;
+        mascotImageUrl: string;
+        dialogues: string[];
+      };
       skills: unknown[];
       notes: Array<{ slug: string }>;
       socials: Array<{ platform: string }>;
     };
+    assert.equal(meData.profile.mascotEnabled, true);
+    assert.equal(meData.profile.mascotImageUrl, '');
+    assert.equal(meData.compliance.showOpenSourceLinks, false);
     assert.equal(meData.skills.length, 10);
     assert.ok(meData.notes.length >= 2);
     assert.ok(meData.socials.some((s) => s.platform === 'Bilibili'));
@@ -578,6 +590,111 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     ).json()) as { totalInDb: number; totalInR2: number };
     assert.equal(recAfterDel.totalInDb, 0);
     assert.equal(recAfterDel.totalInR2, 0);
+
+    // Mascot & Open-Source Link Configuration Roundtrip + Legacy JSON Hydration
+    const mascotPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 2]);
+    const mascotForm = new FormData();
+    mascotForm.append('file', new File([mascotPng], 'mascot.png', { type: 'image/png' }));
+    const mascotUploadRes = await workerRequest('/api/upload', {
+      method: 'POST',
+      headers: authHeaders,
+      body: mascotForm,
+    });
+    assert.equal(mascotUploadRes.status, 201);
+    const mascotAsset = (await mascotUploadRes.json()) as { filename: string; url: string };
+
+    const snapshotBeforeRes = await workerRequest('/api/admin/snapshot', { headers: authHeaders });
+    assert.equal(snapshotBeforeRes.status, 200);
+    const snapshotBefore = (await snapshotBeforeRes.json()) as {
+      profile: Record<string, unknown>;
+      compliance: Record<string, unknown>;
+    };
+
+    const setMascotRes = await workerRequest('/api/admin/config/profile', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...snapshotBefore.profile,
+        mascotEnabled: true,
+        mascotName: 'Sky Companion',
+        mascotImageUrl: mascotAsset.url,
+        dialogues: ['Custom mascot dialogue ✦'],
+      }),
+    });
+    assert.equal(setMascotRes.status, 200);
+
+    const meCustomMascot = (await (await workerRequest('/api/public/me')).json()) as {
+      profile: { mascotEnabled: boolean; mascotName: string; mascotImageUrl: string; dialogues: string[] };
+    };
+    assert.equal(meCustomMascot.profile.mascotEnabled, true);
+    assert.equal(meCustomMascot.profile.mascotName, 'Sky Companion');
+    assert.equal(meCustomMascot.profile.mascotImageUrl, mascotAsset.url);
+    assert.deepEqual(meCustomMascot.profile.dialogues, ['Custom mascot dialogue ✦']);
+
+    // Disable mascot & reset mascot image URL
+    const disableMascotRes = await workerRequest('/api/admin/config/profile', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...snapshotBefore.profile,
+        mascotEnabled: false,
+        mascotImageUrl: '',
+      }),
+    });
+    assert.equal(disableMascotRes.status, 200);
+    const meDisabledMascot = (await (await workerRequest('/api/public/me')).json()) as {
+      profile: { mascotEnabled: boolean; mascotImageUrl: string };
+    };
+    assert.equal(meDisabledMascot.profile.mascotEnabled, false);
+    assert.equal(meDisabledMascot.profile.mascotImageUrl, '');
+
+    // Toggle open-source repo links ON then restore OFF
+    const enableOssRes = await workerRequest('/api/admin/config/compliance', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...snapshotBefore.compliance,
+        showOpenSourceLinks: true,
+        openSourceUrl: 'https://github.com/Viikly/viikly-space',
+      }),
+    });
+    assert.equal(enableOssRes.status, 200);
+    const portalOssOn = (await (await workerRequest('/api/public/portal')).json()) as {
+      compliance: { showOpenSourceLinks: boolean; openSourceUrl: string };
+    };
+    assert.equal(portalOssOn.compliance.showOpenSourceLinks, true);
+    assert.equal(portalOssOn.compliance.openSourceUrl, 'https://github.com/Viikly/viikly-space');
+
+    // Restore original defaults & clean up mascot upload before backup test
+    assert.equal(
+      (
+        await workerRequest('/api/admin/config/profile', {
+          method: 'PUT',
+          headers: { ...authHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify(snapshotBefore.profile),
+        })
+      ).status,
+      200
+    );
+    assert.equal(
+      (
+        await workerRequest('/api/admin/config/compliance', {
+          method: 'PUT',
+          headers: { ...authHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify(snapshotBefore.compliance),
+        })
+      ).status,
+      200
+    );
+    assert.equal(
+      (
+        await workerRequest(`/api/admin/uploads?key=${encodeURIComponent(mascotAsset.filename)}`, {
+          method: 'DELETE',
+          headers: authHeaders,
+        })
+      ).status,
+      200
+    );
 
     // JSON Backup & Atomic Restore
     const backupRes = await workerRequest('/api/admin/backup', { headers: authHeaders });

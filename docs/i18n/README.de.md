@@ -35,7 +35,7 @@
 
 ## Live-Vorschau
 
-Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsstruktur verbindet **Viikly Space** ein von Makoto Shinkai inspiriertes Himmel-und-See-Portal mit einem Anime-FUI-Dashboard. Alle folgenden Screenshots stammen direkt aus der **produktiven `v2.0.0`-Umgebung**:
+Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsstruktur verbindet **Viikly Space** ein von Makoto Shinkai inspiriertes Himmel-und-See-Portal mit einem Anime-FUI-Dashboard. Unten zeigt `viikly.com` **produktive `v2.0.0`-Aufnahmen**, während die `me.viikly.com`-Ansichten den **Open-Source-Standard mit dem hauseigenen Observatory Companion als Standard-Guide** darstellen (individuelles Charakter-Artwork auf der Live-Seite des Autors wird privat über R2 ausgeliefert und nicht im Repository verteilt):
 
 ### Desktop-Ansicht im Vergleich (`1440×900`)
 
@@ -47,9 +47,9 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
       <sub>Eigener WebGL-Fragment-Shader mit Horizontschärfung, Wasserspiegelung, Kelvin-Kielwellen &amp; Live-Subdomain-Probe</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me Daylight FUI Live-Screenshot" width="100%" /></a><br />
+      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me Daylight FUI Standard-Observatory-Companion" width="100%" /></a><br />
       <strong><code>me.viikly.com</code> — Viikly // Me Daylight FUI</strong><br />
-      <sub><code>#F2F5F9</code> Punktraster × 45°-abgeschrägte Bento-Panels × randabfallendes Yui-Artwork &amp; Statuskarte</sub>
+      <sub><code>#F2F5F9</code> Punktraster × 45°-abgeschrägte Bento-Panels × anpassbares Maskottchen-Modul (Standard: Observatory Companion) &amp; Statuskarte</sub>
     </td>
   </tr>
   <tr>
@@ -109,7 +109,7 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
       <h4>Tageslicht-FUI-Bereich · <code>apps/me</code></h4>
       <ul>
         <li><strong>Bento-Informationsarchitektur</strong>: Projektgalerie, Skill-Matrix, Chronik-Timeline, Status-Widget und Kontaktleiste.</li>
-        <li><strong>Interaktives Yui-Maskottchen</strong>: Dreiseitig angeschnittene Illustration mit Galgame-Sprechblasen und animierten Notenpartikeln.</li>
+        <li><strong>Anpassbares Maskottchen- &amp; Guide-Modul</strong>: Nutzt den originalen Daylight-FUI <strong>Observatory Companion</strong> als Standard-Guide; ein-/ausschaltbar in <code>Viikly // Control</code>, eigener R2-Upload/Tausch/Löschung, anpassbarer Name &amp; Dialogzeilen, automatisches Fehler-Fallback und Phase-2-Erweiterungsstruktur.</li>
         <li><strong>Direkter R2-Bildupload</strong>: Screenshots per Drag &amp; Drop oder Zwischenablage direkt im Markdown-Editor nach Cloudflare R2 hochladen (mit optionaler WebP-Kompression).</li>
         <li><strong>Selbstgehostete Schriften</strong>: Eingebettetes <code>Noto Sans SC</code>, <code>Noto Serif SC</code>, <code>Plus Jakarta Sans</code> &amp; <code>JetBrains Mono</code> ohne blockierende Drittanbieter-CDNs.</li>
       </ul>
@@ -211,6 +211,15 @@ pnpm --filter @viikly/server run test:e2e
 ```
 
 <details>
+<summary><strong>Self-Hosting &amp; Maskottchen-Konfiguration</strong></summary>
+
+1. **Domains &amp; Wrangler anpassen**: Nach dem Fork in [apps/server/wrangler.jsonc](../../apps/server/wrangler.jsonc) `database_id`, `routes`, `R2_PUBLIC_BASE_URL`, `CORS_ORIGINS` und `ADMIN_ALLOWED_HOSTS` auf die eigenen Domains umstellen (siehe [docs/DEPLOY-CLOUDFLARE.md](../DEPLOY-CLOUDFLARE.md)).
+2. **Maskottchen personalisieren**: In `/manage-portal` unter **Profil &amp; Live-Status** lässt sich das Modul aktivieren/deaktivieren, Name und Sprechblasen-Texte festlegen sowie eigenes Artwork nach R2 hochladen; beim Löschen oder bei Ladefehlern wird automatisch der originale **Observatory Companion** wiederhergestellt.
+3. **Open-Source-Links steuern**: Unter **Site-Infos &amp; Portal-Texte** kann die Repository-URL hinterlegt und erst nach Umstellung auf Public aktiviert werden (standardmäßig deaktiviert).
+
+</details>
+
+<details>
 <summary><strong>Monorepo-Struktur anzeigen</strong></summary>
 
 ```text
@@ -245,6 +254,7 @@ viikly-space/
 | **[AGENTS.md](../../AGENTS.md)** | Verbindliche Entwicklungs-, Design-, Sicherheits- und Mehrsprachigkeits-Regeln |
 | **[.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md)** | Branch-Naming, Commit-Stil, visuelle Leitlinien &amp; PR-Abnahmeliste |
 | **[.github/SECURITY.md](../../.github/SECURITY.md)** | Sicherheitskonzept (Zero Trust, WAF-Grenzen, Defense in Depth) &amp; Schwachstellenmeldung |
+| **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)** | Lizenzabgrenzung für Code, SVGs, KI-Grafiken, lokale Schriften &amp; Drittinhalte |
 | **[docs/CHANGELOG.md](../CHANGELOG.md)** | Änderungsprotokoll für `v2.0.0` und `v1.0.0` |
 | **[archive/ecs-docker/](../../archive/ecs-docker/README.md)** | Historisches Archiv der früheren Aliyun-ECS- (`systemd` + Nginx + `node:sqlite`) &amp; Docker-Konfiguration |
 
@@ -252,9 +262,9 @@ viikly-space/
 
 ## Lizenz
 
-Der Quellcode dieses Repositories steht unter der **[MIT-Lizenz](../../LICENSE)**.
+Der in diesem Repository enthaltene Original-Quellcode sowie eigene Projekt-SVGs stehen unter der **[MIT-Lizenz](../../LICENSE)**.
 
-> **Hinweis zu Drittinhalten & Medien**: Die MIT-Lizenz gilt **ausschließlich für den in diesem Repository selbst verfassten Quellcode**. Charakter-bezogene Illustrationen, KI-generierte Hintergrundgrafiken, eingebettete lokale Schriftarten (`Noto Sans SC`, `Noto Serif SC`, `Plus Jakarta Sans`, `JetBrains Mono`) sowie sonstige visuelle Assets Dritter unterliegen den Rechten und Lizenzbedingungen der jeweiligen Urheber bzw. Rechteinhaber und sind von der MIT-Weitergabebefugnis ausgenommen.
+> **Hinweis zu Drittinhalten &amp; Medien**: Details zur Lizenzabgrenzung stehen in **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)**. Die MIT-Lizenz gilt **ausschließlich für Original-Quellcode und Projekt-SVGs**; das Repository enthält keine Drittanbieter-Charakter-Artworks (selbst über R2 hochgeladene Grafiken liegen in der Verantwortung des Betreibers). KI-generierte Landschaftsgrafiken (Google Gemini) sowie lokal eingebettete Schriften (`Noto Sans SC`, `Noto Serif SC`, `Plus Jakarta Sans`, `JetBrains Mono` unter `SIL OFL 1.1`) unterliegen ihren jeweiligen Bedingungen.
 
 ---
 
