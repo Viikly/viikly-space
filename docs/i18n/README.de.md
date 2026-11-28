@@ -1,0 +1,267 @@
+<p align="center">
+  <a href="../../README.md">简体中文</a> &nbsp;|&nbsp;
+  <a href="./README.en.md">English</a> &nbsp;|&nbsp;
+  <a href="./README.de.md"><strong>Deutsch</strong></a> &nbsp;|&nbsp;
+  <a href="./README.ja.md">日本語</a>
+</p>
+
+<p align="center">
+  <img src="../assets/readme/hero-banner.svg" alt="Viikly Space — Clear-Sky Observatory & Daylight FUI Personal Matrix" width="100%" />
+</p>
+
+<h1 align="center">Viikly Space</h1>
+
+<p align="center">
+  <strong>Unter klarem Himmel und ruhigem Wasser — ein digitales Observatorium für Code, Notizen und eigene Experimente.</strong><br />
+  Zwei <strong>Cloudflare Pages</strong>-Frontends (<a href="https://viikly.com"><code>viikly.com</code></a> &amp; <a href="https://me.viikly.com"><code>me.viikly.com</code></a>) × ein gemeinsamer <strong>Hono Edge Worker</strong> × <strong>D1</strong> × <strong>R2</strong>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml"><img src="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg" alt="CI Quality & Security Gate" /></a>
+  <a href="https://github.com/Viikly/viikly-space/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/Release-v2.0.0-0EA5E9?style=flat-square&logo=github" alt="Release v2.0.0" /></a>
+  <img src="https://img.shields.io/badge/Cloudflare-Edge%20Stack-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Edge Stack" />
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <a href="https://viikly.com">viikly.com</a> &nbsp;·&nbsp;
+  <a href="https://me.viikly.com">me.viikly.com</a> &nbsp;·&nbsp;
+  <a href="#live-vorschau">Live-Vorschau</a> &nbsp;·&nbsp;
+  <a href="#cloudflare-edge-architektur">Edge-Architektur</a> &nbsp;·&nbsp;
+  <a href="../ROADMAP.md">Roadmap</a>
+</p>
+
+---
+
+## Live-Vorschau
+
+Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsstruktur verbindet **Viikly Space** ein von Makoto Shinkai inspiriertes Himmel-und-See-Portal mit einem Anime-FUI-Dashboard. Alle folgenden Screenshots stammen direkt aus der **produktiven `v2.0.0`-Umgebung**:
+
+### Desktop-Ansicht im Vergleich (`1440×900`)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://viikly.com"><img src="../assets/readme/portal-clear.png" alt="Viikly Space Clear-Sky Portal Live-Screenshot" width="100%" /></a><br />
+      <strong><code>viikly.com</code> — Viikly Space Klarhimmel-Portal</strong><br />
+      <sub>Eigener WebGL-Fragment-Shader mit Horizontschärfung, Wasserspiegelung, Kelvin-Kielwellen &amp; Live-Subdomain-Probe</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me Daylight FUI Live-Screenshot" width="100%" /></a><br />
+      <strong><code>me.viikly.com</code> — Viikly // Me Daylight FUI</strong><br />
+      <sub><code>#F2F5F9</code> Punktraster × 45°-abgeschrägte Bento-Panels × randabfallendes Yui-Artwork &amp; Statuskarte</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../assets/readme/portal-sunset-shutter.png" alt="Abendrot-Voreinstellung mit zweischichtiger Schiebekarte" width="100%" /><br />
+      <strong>Abendrot-Modus × Zweischichtige Schiebekarte</strong><br />
+      <sub>Beim Hover gleitet die Deckschicht ruhig zur Seite und gibt Latenzen, Kurzbeschreibung &amp; Tech-Tags frei</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../assets/readme/me-notes-reader.png" alt="Field Notes Markdown-Leseschublade Live-Screenshot" width="100%" /><br />
+      <strong>Field Notes — Slide-Over Markdown-Reader</strong><br />
+      <sub>Saubere Editorial-Typografie, Code-Hervorhebung, Lesezeit &amp; Direktlinks via <code>#note-&lt;slug&gt;</code></sub>
+    </td>
+  </tr>
+</table>
+
+### Responsive Ansicht auf Mobilgeräten (`390×844`)
+
+<p align="center">
+  <a href="https://viikly.com"><img src="../assets/readme/portal-mobile.png" alt="viikly.com mobile Ansicht" width="240" /></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://me.viikly.com"><img src="../assets/readme/me-mobile.png" alt="me.viikly.com mobile Ansicht" width="240" /></a>
+  <br /><br />
+  <sub><strong><code>viikly.com</code> Mobil</strong> (Kompakte Himmelssteuerung &amp; Routenkarten) &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobil</strong> (Responsiver Hero &amp; Live-Status)</sub>
+</p>
+
+---
+
+## Designsprache & Markenmatrix
+
+| Bereich / Modul | Festgelegte Benennung | Status | Gestaltung & Abgrenzung |
+| :--- | :--- | :---: | :--- |
+| **Hauptportal** | **Viikly Space** (`viikly.com`) | `v2.0.0 Live` | Klares Tageslicht-Observatorium am Wasserspiegel mit Glasoptik |
+| **Persönliche Seite** | **Viikly // Me** (`me.viikly.com`) | `v2.0.0 Live` | Helles Anime-FUI (`#F2F5F9` Raster × `#FFFFFF` Facettenpanels × `#0EA5E9` Himmelcyan) |
+| **Admin-Konsole** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 Live` | Isolierter `React.lazy()`-Chunk hinter Zero Trust Access; kein Link auf öffentlichen Seiten |
+| **Artikel & Notizen** | **观测手记 // FIELD NOTES** | `v2.0.0 Live` · `Phase 1 Upgrade` | Markdown-Reader &amp; R2-Bildupload live; Phase 1 ergänzt Einzelrouten, Edge-SEO &amp; Reaktionen |
+| **Status & Aktivität** | **此刻状态 // NOW** | `v2.0.0 Karte` · `Phase 1 Vollständig` | Phase 1 bringt geplanten GitHub-GraphQL-Sync + persistierte D1-Heatmap in Himmelblau |
+| **KI-Begleiterin** | **晴空向导 // YUI GUIDE** | `Phase 2 Geplant` | Behält Yui-Persona &amp; Artwork; nutzt öffentliche D1-Daten &amp; Workers AI mit atomarem Tageslimit |
+| **Gästebuch & Links** | **晴空留言 // GUESTBOOK** &amp; **星轨友链 // ORBITAL LINKS** | `Phase 3 Geplant` | Vorab moderiertes Gästebuch (mit Turnstile), gepflegte Linkliste &amp; Admin-Statistiken |
+
+---
+
+## Kernfunktionen (v2.0.0)
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>Klarhimmel-Portal · <code>apps/portal</code></h4>
+      <ul>
+        <li><strong>Eigener WebGL-Fragment-Shader</strong>: Scharfer Horizont, perspektivische Seewellen, Kelvin-Kielwasser-SDF mit FBM-Schaum &amp; 4-Punkt-Funkeln.</li>
+        <li><strong>Drei Tageszeiten &amp; Dual-Zeitzonen-Uhr</strong>: Nahtloser Wechsel zwischen Klarhimmel, Abendrot und Morgendämmerung (<code>DPR ≤ 1.5</code>, automatische Pause bei inaktivem Tab).</li>
+        <li><strong>Reine Web-Audio-Klangwelt</strong>: Prozedural synthetisierte Seebrise und drei thematische Piano-Klanglandschaften ohne externe Audiodateien.</li>
+        <li><strong>Zweischichtige Prismen-Karten</strong>: Ruhige Schiebe-Animation mit Live-Status-Badge sowie globale <code>Ctrl/Cmd+K</code>-Spotlight-Suche.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4>Tageslicht-FUI-Bereich · <code>apps/me</code></h4>
+      <ul>
+        <li><strong>Bento-Informationsarchitektur</strong>: Projektgalerie, Skill-Matrix, Chronik-Timeline, Status-Widget und Kontaktleiste.</li>
+        <li><strong>Interaktives Yui-Maskottchen</strong>: Dreiseitig angeschnittene Illustration mit Galgame-Sprechblasen und animierten Notenpartikeln.</li>
+        <li><strong>Direkter R2-Bildupload</strong>: Screenshots per Drag &amp; Drop oder Zwischenablage direkt im Markdown-Editor nach Cloudflare R2 hochladen (mit optionaler WebP-Kompression).</li>
+        <li><strong>Selbstgehostete Schriften</strong>: Eingebettetes <code>Noto Sans SC</code>, <code>Noto Serif SC</code>, <code>Plus Jakarta Sans</code> &amp; <code>JetBrains Mono</code> ohne blockierende Drittanbieter-CDNs.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <h4>Edge-API &amp; Defense in Depth · <code>apps/server</code> + <code>packages/shared</code></h4>
+      <ul>
+        <li><strong>Einheitlicher Hono Edge Worker</strong>: Bedient <code>viikly.com/api/*</code> und <code>me.viikly.com/api/*</code> gemeinsam; <code>workers.dev</code> &amp; Preview-URLs sind produktiv deaktiviert.</li>
+        <li><strong>D1-Transaktionen &amp; R2-Konsistenz</strong>: Idempotente Datenbank-Initialisierung, atomarer JSON-Export/Restore via <code>db.batch()</code>, Magic-Byte-Uploadprüfung mit R2-Rollback bei D1-Fehlern sowie Konsistenzabgleich.</li>
+        <li><strong>Abgestufte Isolation &amp; Schutzgrenzen</strong>: In der Produktion blockiert die Zone WAF Admin-/Upload-Abfragen auf der Hauptdomain am Edge (<code>403</code>), abgesichert durch die Worker-Anwendungsebene mit <code>404</code>-Antwort; ergänzt durch Zero Trust Access, Host-only HMAC-Cookies, striktes CSRF und SSRF-geschützte Probes (Details in <a href="../../.github/SECURITY.md">SECURITY.md</a>).</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Cloudflare Edge-Architektur
+
+> Sauber migriert von einem einzelnen ECS + SQLite-Server auf den **Cloudflare Free-Tier Edge Stack** (React 19 + WebGL + Hono + D1 + R2) — mit global niedriger Latenz, minimalem Betriebsaufwand und unterbrechungsfreier Koexistenz für Aliyun Enterprise Mail (`MX / SPF / DKIM / DMARC` im DNS-Only-Modus).
+
+<p align="center">
+  <img src="../assets/readme/architecture.svg" alt="Viikly Space v2.0.0 Cloudflare Edge Architekturdiagramm" width="100%" />
+</p>
+
+- **Konsequente Domain-Hygiene**: Keine fest einprogrammierten Standard-/Preview-Domains (`*.pages.dev`, `*.workers.dev`, `*.r2.dev`) im Code; die Bildauslieferung erfolgt einheitlich über `assets.viikly.com` (Cache-Regeln und Free-Tier-Grenzen stehen in [docs/DEPLOY-CLOUDFLARE.md](../DEPLOY-CLOUDFLARE.md)).
+- **Nachvollziehbare Datensicherung**: Ein-Klick-JSON-Backup &amp; atomarer Restore in `Viikly // Control`, `wrangler d1 export`, D1 Time Travel (7 Tage) sowie bidirektionaler `rclone`-Abgleich für R2-Assets.
+
+---
+
+## Roadmap (Live vs. Geplant)
+
+> Produktive Funktionen der Version `v2.0.0` sind strikt von kommenden Meilensteinen getrennt. Jede Phase entsteht auf einem eigenen Branch mit unabhängiger Abnahme — Details stehen in [docs/ROADMAP.md](../ROADMAP.md).
+
+<table>
+  <thead>
+    <tr>
+      <th align="left" width="160">Phase</th>
+      <th align="center" width="110">Status</th>
+      <th align="left" width="742">Umfang &amp; Leitplanken</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Phase 0 (<code>v2.0.0</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/LIVE-10B981?style=flat-square" alt="LIVE" /></td>
+      <td>Vollständige Cloudflare-Migration, UI-/Interaktions-Feinschliff, Zero Trust &amp; Domain-Isolation, D1/R2-Backup-Baseline und Release</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 1 (<code>v2.1</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
+      <td><strong>Field Notes</strong> (<code>/notes/:slug</code>, Edge-<code>HTMLRewriter</code>-SEO, TOC, RSS/Sitemap, leichtgewichtige Aufrufe/Likes), <strong>NOW</strong>, geplante GitHub-Heatmap, Cloudflare Web Analytics &amp; CI/CD-Secrets</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 2 (<code>v2.2</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
+      <td>Gemeinsames Turnstile-Modul + <strong>Yui // Guide</strong> als kontextbewusster Seitenführer auf Basis öffentlicher D1-Daten und real getesteter Workers-AI-Tageslimits</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3 (<code>v2.3</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
+      <td><strong>Guestbook</strong> (vorab moderiert, mit Turnstile &amp; Antworten), <strong>Orbital Links</strong> (manuell kuratiert) und vollständiges Statistik-Dashboard in <strong>Viikly // Control</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Future</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/BACKLOG-64748B?style=flat-square" alt="BACKLOG" /></td>
+      <td><strong>Viersprachige Website-Lokalisierung (<code>zh-CN / en / de / ja</code>)</strong> (ohne Änderung der Reihenfolge von Phase 1–3) sowie Subdomain-Erweiterung (<code>aster.viikly.com</code>, <code>kit.viikly.com</code>)</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Lokale Entwicklung & Prüfung
+
+> Voraussetzungen: **Node.js `>= 22.13.0`** (empfohlen `24 LTS`) und **`pnpm 10+`**.
+
+```bash
+# 1. Lokale Entwicklungsgeheimnisse anlegen (per .gitignore ausgeschlossen)
+cp apps/server/.dev.vars.example apps/server/.dev.vars
+
+# 2. Abhängigkeiten installieren, Shared-Typen bauen & Wrangler-Typen erzeugen
+pnpm install
+pnpm --filter @viikly/shared build
+pnpm --filter @viikly/server run types
+
+# 3. Lokale Wrangler-D1-Datenbank idempotent initialisieren
+pnpm --filter @viikly/server run db:init:local
+
+# 4. Lokalen Worker (8787) und beide Vite-Frontends (5173 / 5174) starten
+pnpm dev
+
+# 5. Vollständige Prüfung: Typecheck, Builds, Security-Regression & lokaler Wrangler-E2E
+pnpm -r typecheck && pnpm build
+pnpm --filter @viikly/server run test:security
+pnpm --filter @viikly/server run test:e2e
+```
+
+<details>
+<summary><strong>Monorepo-Struktur anzeigen</strong></summary>
+
+```text
+viikly-space/
+├── apps/
+│   ├── portal/                 # viikly.com (Cloudflare Pages — Klarhimmel-Portal)
+│   ├── me/                     # me.viikly.com (Cloudflare Pages — Persönlicher Bereich & Control)
+│   └── server/                 # Hono Cloudflare Worker API + schema.sql / seed.sql / E2E
+├── packages/
+│   └── shared/                 # Geteilte TypeScript-Typen & Zod-Schemas
+├── docs/
+│   ├── i18n/                   # Mehrsprachige READMEs (en / de / ja)
+│   ├── assets/readme/          # Gemeinsames Hero-Banner, Architekturdiagramm & Live-Screenshots
+│   ├── DEPLOY-CLOUDFLARE.md    # Cloudflare-Deployment, DB-Migration & Mail-MX-Anleitung
+│   ├── ROADMAP.md              # Phase 0–3 Entscheidungen, Benennungen & Zukunftsplanung
+│   └── CHANGELOG.md            # Versionshistorie
+├── archive/ecs-docker/         # Archivierte Aliyun-ECS- & Docker-Compose-Konfigurationen
+├── .github/                    # Workflows (ci.yml / deploy.yml), SECURITY.md & Issue-Vorlagen
+└── AGENTS.md                   # Leitplanken für KI-Agenten & README-Synchronisationsregeln
+```
+
+</details>
+
+---
+
+## Dokumentation & Richtlinien
+
+| Dokument | Beschreibung |
+| :--- | :--- |
+| **[docs/DEPLOY-CLOUDFLARE.md](../DEPLOY-CLOUDFLARE.md)** | Vollständige Anleitung für Pages + Workers + D1 + R2, Free-Tier-Grenzen &amp; Enterprise-Mail-MX |
+| **[docs/ROADMAP.md](../ROADMAP.md)** | Phasenplan (`Phase 0–3` &amp; künftige Website-Internationalisierung) und Markenkonventionen |
+| **[AGENTS.md](../../AGENTS.md)** | Verbindliche Entwicklungs-, Design-, Sicherheits- und Mehrsprachigkeits-Regeln |
+| **[.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md)** | Branch-Naming, Commit-Stil, visuelle Leitlinien &amp; PR-Abnahmeliste |
+| **[.github/SECURITY.md](../../.github/SECURITY.md)** | Sicherheitskonzept (Zero Trust, WAF-Grenzen, Defense in Depth) &amp; Schwachstellenmeldung |
+| **[docs/CHANGELOG.md](../CHANGELOG.md)** | Änderungsprotokoll für `v2.0.0` und `v1.0.0` |
+| **[archive/ecs-docker/](../../archive/ecs-docker/README.md)** | Historisches Archiv der früheren Aliyun-ECS- (`systemd` + Nginx + `node:sqlite`) &amp; Docker-Konfiguration |
+
+---
+
+## Lizenz
+
+Der Quellcode dieses Repositories steht unter der **[MIT-Lizenz](../../LICENSE)**.
+
+> **Hinweis zu Drittinhalten & Medien**: Die MIT-Lizenz gilt **ausschließlich für den in diesem Repository selbst verfassten Quellcode**. Charakter-bezogene Illustrationen, KI-generierte Hintergrundgrafiken, eingebettete lokale Schriftarten (`Noto Sans SC`, `Noto Serif SC`, `Plus Jakarta Sans`, `JetBrains Mono`) sowie sonstige visuelle Assets Dritter unterliegen den Rechten und Lizenzbedingungen der jeweiligen Urheber bzw. Rechteinhaber und sind von der MIT-Weitergabebefugnis ausgenommen.
+
+---
+
+<p align="center">
+  <strong>Designed &amp; built by Viikly.</strong><br />
+  <sub>Clear skies, mirror water, and quiet builds at the edge.</sub><br /><br />
+  <a href="https://viikly.com">viikly.com</a> &nbsp;·&nbsp;
+  <a href="https://me.viikly.com">me.viikly.com</a><br />
+  <sub>Copyright © 2026 Viikly</sub>
+</p>

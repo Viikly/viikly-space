@@ -94,3 +94,18 @@
      - 由站长在 `/manage-portal` 后台全权手动增删改排序管理（零未审核外部提交）。
   3. **完整后台业务仪表盘**：
      - 在 `/manage-portal` 顶部聚合展示：公开手记总阅读与点赞 Top 排行、留言墙待审核数量提醒、GitHub 快照同步状态、当日 Yui AI 全局配额用量及近 7 日趋势概览。
+
+---
+
+## Future：远期独立规划（Phase 3 之后，不改变 Phase 1–3 顺序）
+
+1. **全站四语言国际化（`简体中文 / English / Deutsch / 日本語`）**
+   - **定位**：独立于 Phase 1–3 的远期功能（当前阶段已完成仓库 README 的四语言国际化，站点本体 i18n 暂不实施）。
+   - **规划范围**：
+     - 为 `Viikly Space`（`viikly.com`）与 `Viikly // Me`（`me.viikly.com`）接入轻量客户端/边缘国际化方案，保持双站白昼机能风导航与胶囊设计不臃肿；
+     - 提供四语言切换器与本地/URL 偏好持久化（如 `?lang=` 或语言前缀路由）；
+     - 规划 `观测手记 // FIELD NOTES`、`此刻状态 // NOW` 与 `晴空向导 // YUI GUIDE` 的多语言内容存储或回退机制，以及面向搜索引擎的 `hreflang` / Open Graph 多语言元标签；
+     - 保持零境外字体阻塞与免费套餐边缘渲染预算。
+2. **子域名矩阵扩展（Milestone #3）**
+   - 在 Phase 1–3 全部稳定验收后，继续在 Cloudflare Pages / Workers 免费额度下推进 `aster.viikly.com`（轻量 AI 智能体工作流实验场）与 `kit.viikly.com`（白昼二次元 FUI 组件库与动效文档站）。
+

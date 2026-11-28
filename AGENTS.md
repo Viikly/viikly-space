@@ -49,3 +49,15 @@
 5. 检查 `apps/me/dist/assets/` 中 `ManagePortal-*.js` 为独立 chunk，主 `index-*.js` 不含 `STEALTH CONSOLE`，且双站 `dist/` 均含 `_redirects` / `_headers` 且无 `*.pages.dev`/`*.workers.dev`/`*.r2.dev`。
 6. `corepack pnpm --filter @viikly/server run test:security`
 7. `corepack pnpm --filter @viikly/server run test:e2e`（真实 Wrangler 本地 D1 + R2 + Pages SPA 集成测试）
+
+## 5. README 四语言同步维护约定
+
+- **多语言文件组织**：
+  - `README.md`（简体中文，默认首页）
+  - `docs/i18n/README.en.md`（English）
+  - `docs/i18n/README.de.md`（Deutsch）
+  - `docs/i18n/README.ja.md`（日本語）
+- **共用视觉资产**：Hero Banner（`hero-banner.svg`）、架构图（`architecture.svg`）与实景截图统一存放在 `docs/assets/readme/`，四个版本通过相对路径共用，禁止复制多份图片或将私密截图/管理页面截图入库。
+- **顶部语言切换规范**：所有 README 顶部必须保留居中的四语言蓝色链接（`简体中文 | English | Deutsch | 日本語`），且保证任意两份语言文件间可互相正确跳转。
+- **同步与真实性红线**：每当项目架构、上线功能、Phase 状态或定稿品牌命名发生变化时，必须同步更新上述 4 份 README；内容必须严格区分 **当前已上线功能（如 `v2.0.0`）** 与 **Phase 1–3 / Future 规划功能**，不得把尚未实现的功能写成已上线状态。
+

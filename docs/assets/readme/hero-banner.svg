@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="100%" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">Viikly Space — Clear-Sky Observatory &amp; Daylight FUI Personal Matrix</title>
+  <desc id="banner-desc">Makoto Shinkai inspired clear-sky water-mirror banner with Schale/Endfield daylight FUI framing for viikly.com and me.viikly.com.</desc>
+
+  <defs>
+    <clipPath id="cardClip">
+      <rect x="8" y="8" width="1264" height="424" rx="22" />
+    </clipPath>
+
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="38%" stop-color="#38BDF8" />
+      <stop offset="76%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#F0F9FF" />
+    </linearGradient>
+
+    <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E0F2FE" />
+      <stop offset="35%" stop-color="#7DD3FC" />
+      <stop offset="100%" stop-color="#0EA5E9" />
+    </linearGradient>
+
+    <radialGradient id="sunGlow" cx="0.82" cy="0.16" r="0.52">
+      <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.96" />
+      <stop offset="18%" stop-color="#FEF3C7" stop-opacity="0.65" />
+      <stop offset="48%" stop-color="#BAE6FD" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="cloudGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96" />
+      <stop offset="72%" stop-color="#F0F9FF" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0.72" />
+    </linearGradient>
+
+    <linearGradient id="panelGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#F8FBFF" stop-opacity="0.82" />
+    </linearGradient>
+
+    <linearGradient id="horizonShimmer" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.15" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0.4" />
+    </linearGradient>
+
+    <pattern id="fuiDots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#0F172A" fill-opacity="0.06" />
+    </pattern>
+  </defs>
+
+  <!-- Outer Crisp Daylight Frame (high contrast on both Light & Dark GitHub themes) -->
+  <rect x="4" y="4" width="1272" height="432" rx="26" fill="#E0F2FE" fill-opacity="0.25" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.5" />
+
+  <g clip-path="url(#cardClip)">
+    <!-- Clear Sky Upper Hemisphere -->
+    <rect x="8" y="8" width="1264" height="272" fill="url(#skyGrad)" />
+    <rect x="8" y="8" width="1264" height="272" fill="url(#sunGlow)" />
+
+    <!-- Tyndall Diagonal Sunlight Beams -->
+    <polygon points="990,8 1272,8 820,280 540,280" fill="#FFFFFF" fill-opacity="0.1" />
+    <polygon points="1130,8 1272,8 1060,280 890,280" fill="#FEF3C7" fill-opacity="0.12" />
+
+    <!-- Stylized Shinkai Cumulus Clouds -->
+    <g fill="url(#cloudGrad)">
+      <ellipse cx="145" cy="245" rx="140" ry="52" />
+      <ellipse cx="250" cy="232" rx="115" ry="62" />
+      <ellipse cx="350" cy="252" rx="100" ry="44" />
+      <ellipse cx="940" cy="248" rx="125" ry="48" />
+      <ellipse cx="1065" cy="228" rx="135" ry="66" />
+      <ellipse cx="1185" cy="246" rx="120" ry="50" />
+      <circle cx="235" cy="188" r="46" />
+      <circle cx="290" cy="202" r="36" />
+      <circle cx="1075" cy="176" r="52" />
+      <circle cx="1015" cy="198" r="38" />
+    </g>
+
+    <!-- Water-Mirror Lower Hemisphere -->
+    <rect x="8" y="280" width="1264" height="152" fill="url(#waterGrad)" />
+
+    <!-- Mirrored Cloud Reflections (soft translucent silhouettes) -->
+    <g fill="#FFFFFF" fill-opacity="0.28">
+      <ellipse cx="245" cy="316" rx="170" ry="26" />
+      <ellipse cx="1065" cy="322" rx="190" ry="30" />
+      <ellipse cx="640" cy="348" rx="280" ry="18" />
+    </g>
+
+    <!-- Water Ripples & Wake Highlights -->
+    <g stroke="#FFFFFF" stroke-linecap="round" fill="none">
+      <line x1="8" y1="280" x2="1272" y2="280" stroke="url(#horizonShimmer)" stroke-width="2" />
+      <line x1="90" y1="296" x2="360" y2="296" stroke-opacity="0.45" stroke-width="1.5" />
+      <line x1="480" y1="308" x2="830" y2="308" stroke-opacity="0.4" stroke-width="1.5" />
+      <line x1="920" y1="298" x2="1190" y2="298" stroke-opacity="0.5" stroke-width="1.5" />
+      <line x1="210" y1="334" x2="540" y2="334" stroke-opacity="0.32" stroke-width="1.5" />
+      <line x1="740" y1="342" x2="1080" y2="342" stroke-opacity="0.35" stroke-width="1.5" />
+      <line x1="340" y1="372" x2="940" y2="372" stroke-opacity="0.26" stroke-width="1.5" />
+      <line x1="160" y1="402" x2="520" y2="402" stroke-opacity="0.22" stroke-width="1.5" />
+      <line x1="780" y1="406" x2="1140" y2="406" stroke-opacity="0.22" stroke-width="1.5" />
+    </g>
+
+    <!-- Sun Specular Column on Lake -->
+    <ellipse cx="1055" cy="345" rx="95" ry="60" fill="#FEF3C7" fill-opacity="0.22" />
+
+    <!-- Subtle Sky Sparkles (4-point stars) -->
+    <g fill="#FFFFFF" fill-opacity="0.9">
+      <path d="M 1058 58 L 1061 70 L 1073 73 L 1061 76 L 1058 88 L 1055 76 L 1043 73 L 1055 70 Z" />
+      <path d="M 185 74 L 187 82 L 195 84 L 187 86 L 185 94 L 183 86 L 175 84 L 183 82 Z" fill-opacity="0.7" />
+      <path d="M 915 44 L 916.5 49.5 L 922 51 L 916.5 52.5 L 915 58 L 913.5 52.5 L 908 51 L 913.5 49.5 Z" fill-opacity="0.75" />
+    </g>
+
+    <!-- Subtle Daylight FUI Dot Texture -->
+    <rect x="8" y="8" width="1264" height="424" fill="url(#fuiDots)" />
+
+    <!-- Vertical FUI Side Telemetry -->
+    <text x="36" y="220" transform="rotate(-90 36 220)" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="3" fill="#0F172A" fill-opacity="0.5">CLEAR HORIZON // VIIKLY</text>
+    <text x="1244" y="220" transform="rotate(90 1244 220)" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="3" fill="#0F172A" fill-opacity="0.5">CLOUDFLARE EDGE · V2.0.0</text>
+
+    <!-- Central 45-Degree Chamfered Frosted Glass HUD Card -->
+    <polygon points="154,68 1102,68 1126,92 1126,348 1102,372 154,372 130,348 130,92" fill="url(#panelGlass)" stroke="#FFFFFF" stroke-width="2" />
+    <polygon points="158,72 1098,72 1122,96 1122,344 1098,368 158,368 134,344 134,96" fill="none" stroke="#38BDF8" stroke-opacity="0.42" stroke-width="1" />
+
+    <!-- FUI Corner Accents -->
+    <path d="M 134 118 L 134 96 L 158 72 L 194 72" fill="none" stroke="#0EA5E9" stroke-width="2.5" stroke-linecap="round" />
+    <path d="M 1122 322 L 1122 344 L 1098 368 L 1062 368" fill="none" stroke="#0EA5E9" stroke-width="2.5" stroke-linecap="round" />
+
+    <!-- Top Telemetry Bar Inside Panel -->
+    <g>
+      <rect x="172" y="96" width="278" height="28" rx="14" fill="#0EA5E9" fill-opacity="0.12" stroke="#0EA5E9" stroke-opacity="0.35" stroke-width="1" />
+      <text x="311" y="114" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#0369A1">OP-VIIKLY // 01 · OBSERVATORY</text>
+
+      <rect x="852" y="96" width="234" height="28" rx="14" fill="#10B981" fill-opacity="0.12" stroke="#10B981" stroke-opacity="0.4" stroke-width="1" />
+      <circle cx="872" cy="110" r="4" fill="#10B981" />
+      <text x="976" y="114" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" letter-spacing="1" fill="#065F46">LIVE · CLOUDFLARE EDGE</text>
+    </g>
+
+    <!-- Main Hero Wordmark & Tagline -->
+    <text x="628" y="196" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="58" font-weight="800" letter-spacing="10" fill="#0F172A">VIIKLY SPACE</text>
+    <text x="628" y="232" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="500" letter-spacing="1.2" fill="#334155">Clear-Sky Water Mirror Portal  ×  Daylight FUI Personal Space</text>
+    <text x="628" y="260" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" letter-spacing="1.8" fill="#0284C7">viikly.com   //   me.viikly.com   //   assets.viikly.com</text>
+
+    <!-- Bottom Dual-Site Gateway Pills -->
+    <g>
+      <rect x="172" y="286" width="440" height="54" rx="12" fill="#FFFFFF" fill-opacity="0.92" stroke="#BAE6FD" stroke-width="1.2" />
+      <rect x="184" y="299" width="6" height="28" rx="3" fill="#0EA5E9" />
+      <text x="204" y="311" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#0284C7">01 · PORTAL · viikly.com</text>
+      <text x="204" y="329" font-family="'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">WebGL Sky &amp; Lake Shader · 3 Sky Presets · Web Audio</text>
+
+      <rect x="644" y="286" width="442" height="54" rx="12" fill="#FFFFFF" fill-opacity="0.92" stroke="#BAE6FD" stroke-width="1.2" />
+      <rect x="656" y="299" width="6" height="28" rx="3" fill="#6366F1" />
+      <text x="676" y="311" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#4F46E5">02 · VIIKLY // ME · me.viikly.com</text>
+      <text x="676" y="329" font-family="'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Daylight FUI · Field Notes · Lazy Viikly // Control</text>
+    </g>
+  </g>
+</svg>

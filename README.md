@@ -1,98 +1,267 @@
-# Viikly Space (`viikly-space`) — `viikly.com` & `me.viikly.com` Cloudflare 全栈矩阵
+<p align="center">
+  <a href="./README.md"><strong>简体中文</strong></a> &nbsp;|&nbsp;
+  <a href="./docs/i18n/README.en.md">English</a> &nbsp;|&nbsp;
+  <a href="./docs/i18n/README.de.md">Deutsch</a> &nbsp;|&nbsp;
+  <a href="./docs/i18n/README.ja.md">日本語</a>
+</p>
 
-[![CI Quality Gate](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg)](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml)
-![License: MIT](https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square)
-![Cloudflare Stack](https://img.shields.io/badge/Cloudflare-Pages%20%7C%20Workers%20%7C%20D1%20%7C%20R2-F38020?style=flat-square&logo=cloudflare&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19-0EA5E9?style=flat-square&logo=react&logoColor=white)
-![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Hono](https://img.shields.io/badge/Hono-Edge%20API-6366F1?style=flat-square)
+<p align="center">
+  <img src="./docs/assets/readme/hero-banner.svg" alt="Viikly Space — Clear-Sky Observatory & Daylight FUI Personal Matrix" width="100%" />
+</p>
 
-> **架构设计**：双 **Cloudflare Pages** 前端（`viikly.com` + `me.viikly.com`）+ 单 **Cloudflare Worker (`Hono`)** 边缘后端 + **D1** 关系数据库 + **R2** 图床（`https://assets.viikly.com`），全球直连且全面适配免费额度。
+<h1 align="center">Viikly Space</h1>
 
-- **AI 代理接手规范**：[AGENTS.md](./AGENTS.md)
-- **协作与 PR 规范手册**：[.github/CONTRIBUTING.md](./.github/CONTRIBUTING.md)
-- **Cloudflare 部署与迁移手册**：[docs/DEPLOY-CLOUDFLARE.md](./docs/DEPLOY-CLOUDFLARE.md)
-- **分期演进路线图（Phase 0–3）**：[docs/ROADMAP.md](./docs/ROADMAP.md)
-- **安全政策与纵深防御**：[.github/SECURITY.md](./.github/SECURITY.md)
-- **版本变更记录**：[docs/CHANGELOG.md](./docs/CHANGELOG.md) · 开源协议：[MIT LICENSE](./LICENSE)
-- **历史方案归档**：[archive/ecs-docker/](./archive/ecs-docker/README.md)
+<p align="center">
+  <strong>晴空水镜之下，把代码、日常与灵感收进一座白昼观测站。</strong><br />
+  双 <strong>Cloudflare Pages</strong> 前端（<a href="https://viikly.com"><code>viikly.com</code></a> &amp; <a href="https://me.viikly.com"><code>me.viikly.com</code></a>）× 单 <strong>Hono Edge Worker</strong> × <strong>D1</strong> × <strong>R2</strong> 全球边缘全栈个人空间。
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml"><img src="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg" alt="CI Quality & Security Gate" /></a>
+  <a href="https://github.com/Viikly/viikly-space/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/Release-v2.0.0-0EA5E9?style=flat-square&logo=github" alt="Release v2.0.0" /></a>
+  <img src="https://img.shields.io/badge/Cloudflare-Edge%20Stack-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Edge Stack" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
+</p>
 
-## 核心特性
-
-### 1. Viikly Space 主站门户 `viikly.com`（`@viikly/portal` → Cloudflare Pages）
-- **WebGL 晴空水镜着色器**：地平线分层微锐化、透视湖面波纹、Kelvin 船行尾波 SDF + 3-octave FBM 泡沫与晴空 / 黄昏 / 清晨三时段天光切换。
-- **治愈系视听体验**：纯 Web Audio 合成湖畔微风与三首钢琴环境音胶囊、实时双时区悬浮时钟、3D 磨砂玻璃棱镜卡片折射交互。
-- **SPA 边缘缓存**：`_redirects` 回退与分级 `_headers`（仅带哈希 `/assets/*` 启用 `immutable`，未带哈希 `/images/*` 使用 7 天 + SWR）。
-
-### 2. Viikly // Me 个人主页 `me.viikly.com`（`@viikly/me` → Cloudflare Pages）
-- **洁净白昼 FUI 美学**：`#F2F5F9` 精密点阵底图 × 45° 切角面板 × 三边出血式立绘 Hero 构图 × 可交互 Yui 看板娘 Galgame 对话气泡。
-- **观测手记（Field Notes）& R2 传图体验**：Markdown 阅读抽屉支持代码高亮与 `#note-<slug>` 直达；后台 `NotesEditor` 支持 **粘贴 / 拖拽 / 工具栏上传图片至 R2** 并自动插入 `https://assets.viikly.com/uploads/...`。
-- **同源隐身管理台 `Viikly // Control`（`/manage-portal`）**：`React.lazy()` 独立分包，同源请求 `/api/admin/*` 与 Host-only 会话 Cookie，支持 JSON 一键备份导出、原子事务恢复及 R2 一致性对账。
-
-### 3. 边缘统一后端（`@viikly/server` → Cloudflare Workers + D1 + R2）
-- **原生 D1 数据层**：全异步参数化读写与 `db.batch()` 原子恢复；附带 `schema.sql`、严格幂等 `seed.sql` 及旧 SQLite 数据导出工具 `scripts/export-sqlite-to-d1.mts`。
-- **R2 图床与补偿一致性**：统一上传入口 `POST /api/upload` 校验二进制魔数与 5MB 上限，写入 R2 后落库 D1（D1 异常自动删除 R2 对象防孤儿）。
-- **纵深防御与免费层成本控制**：主域名 `viikly.com/api/admin/*` 与 `viikly.com/api/upload` 返回 `404`；生产环境禁用 `workers.dev` 与预览 URL（`workers_dev: false`、`preview_urls: false`）；Web Crypto HMAC-SHA256 + Host-only Cookie + 严格同源 CSRF；配合 **Cloudflare Zero Trust Access** 锁定生产后台及全部 `*.pages.dev` 默认/预览域、Zone WAF + 10s 限流、忽略 Query String 的 R2 边缘缓存规则及月度预算告警。
+<p align="center">
+  <a href="https://viikly.com">viikly.com</a> &nbsp;·&nbsp;
+  <a href="https://me.viikly.com">me.viikly.com</a> &nbsp;·&nbsp;
+  <a href="#%E5%AE%9E%E6%99%AF%E5%B1%95%E7%A4%BA">实景预览</a> &nbsp;·&nbsp;
+  <a href="#%E8%BE%B9%E7%BC%98%E5%85%A8%E6%A0%88%E6%9E%B6%E6%9E%84">技术架构</a> &nbsp;·&nbsp;
+  <a href="./docs/ROADMAP.md">演进路线</a>
+</p>
 
 ---
 
-## 目录结构
+## 实景展示
 
-```text
-viikly-space/
-├── .github/
-│   ├── ISSUE_TEMPLATE/             # 功能需求与缺陷报告表单模板
-│   ├── workflows/                  # CI 质量门禁 (ci.yml) 与 Cloudflare 手动发布 (deploy.yml)
-│   ├── CONTRIBUTING.md             # 分支、Commit、设计红线与 PR 验收手册
-│   ├── pull_request_template.md    # PR 变更摘要与红线自检模板
-│   ├── SECURITY.md                 # 安全响应策略与纵深防御说明
-│   └── dependabot.yml              # 依赖自动检查与分组策略
-├── apps/
-│   ├── portal/                     # viikly.com Pages 前端（含 _redirects / _headers）
-│   ├── me/                         # me.viikly.com Pages 前端 + 懒加载管理台
-│   └── server/                     # Hono Workers API + schema.sql / seed.sql / E2E 测试
-├── packages/
-│   └── shared/                     # 共享 TypeScript 类型与 Zod 校验契约
-├── docs/
-│   ├── CHANGELOG.md                # 版本变更记录
-│   ├── DEPLOY-CLOUDFLARE.md        # Cloudflare 全家桶部署、迁库与邮箱 MX 保留指引
-│   └── ROADMAP.md                  # Phase 0–3 演进路线图与技术边界决策
-├── archive/ecs-docker/             # 原阿里云 ECS / Docker 部署方案归档
-└── AGENTS.md                       # AI 编程代理护栏与工程避坑指南
-```
+`Viikly Space` 以「晴空、光影与秩序」作为统一的视觉起点：主门户是一片随天光流动的晴空水镜，个人主页则采用洁净明快的白昼机能风工作台布局。以下截图全部来自 **`v2.0.0` 正式线上环境实拍**：
+
+### 双站桌面端总览（Desktop `1440×900`）
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://viikly.com"><img src="./docs/assets/readme/portal-clear.png" alt="Viikly Space 晴空模式主页实景" width="100%" /></a><br />
+      <strong><code>viikly.com</code> — Viikly Space 晴空水镜门户</strong><br />
+      <sub>自定义 WebGL 片元着色器渲染晴空、云影倒映、Kelvin 船行尾波与实时子域名探针</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://me.viikly.com"><img src="./docs/assets/readme/me-hero.png" alt="Viikly // Me 白昼机能风主页实景" width="100%" /></a><br />
+      <strong><code>me.viikly.com</code> — Viikly // Me 白昼机能风主页</strong><br />
+      <sub><code>#F2F5F9</code> 精密点阵底图 × 45° 切角 Bento 面板 × Yui 三边出血式立绘与状态气泡</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/assets/readme/portal-sunset-shutter.png" alt="Viikly Space 黄昏天光与双层平推开窗卡片交互" width="100%" /><br />
+      <strong>黄昏天光 × 双层静止平推开窗交互</strong><br />
+      <sub>切换暮霞天光后，卡片概览表层向左滑出，原地展开延迟监测、摘要与技术标签</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/assets/readme/me-notes-reader.png" alt="观测手记 Field Notes 右侧滑出 Markdown 阅读抽屉" width="100%" /><br />
+      <strong>观测手记 — 滑出式 Markdown 阅读器</strong><br />
+      <sub>支持代码高亮、表格排版、阅读时长估算、上一篇/下一篇切换及 <code>#note-&lt;slug&gt;</code> 直达</sub>
+    </td>
+  </tr>
+</table>
+
+### 移动端自适应体验（Mobile `390×844`）
+
+<p align="center">
+  <a href="https://viikly.com"><img src="./docs/assets/readme/portal-mobile.png" alt="viikly.com 移动端晴空门户" width="240" /></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://me.viikly.com"><img src="./docs/assets/readme/me-mobile.png" alt="me.viikly.com 移动端个人档案" width="240" /></a>
+  <br /><br />
+  <sub><strong><code>viikly.com</code> Mobile</strong>（紧凑天光胶囊与航线卡片） &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobile</strong>（响应式 Hero 与此刻状态卡）</sub>
+</p>
+
+---
+
+## 视觉语言与品牌矩阵
+
+| 模块 / 域 | 定稿品牌命名 | 阶段状态 | 定位与视觉规范 |
+| :--- | :--- | :---: | :--- |
+| **主站门户** | **Viikly Space** (`viikly.com`) | `v2.0.0 已上线` | 新海诚式晴空水镜与光学棱镜观测站，坚持高明度白昼视觉 |
+| **个人主页** | **Viikly // Me** (`me.viikly.com`) | `v2.0.0 已上线` | 白昼机能风 FUI（`#F2F5F9` 底图 × `#FFFFFF` 切角面板 × `#0EA5E9` 晴空青） |
+| **管理后台** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 已上线` | `React.lazy()` 独立分包并受 Zero Trust Access 保护，公开包零暴露 |
+| **技术与生活手记** | **观测手记 // FIELD NOTES** | `v2.0.0 已上线` · `Phase 1 升级` | 现已支持专栏阅读与 R2 传图；Phase 1 补全独立路由、边缘 SEO 与阅读点赞 |
+| **实时切片 & 热力图** | **此刻状态 // NOW** | `v2.0.0 状态卡` · `Phase 1 完整版` | Phase 1 接入定时 GitHub GraphQL + D1 快照蓝点阵热力图 |
+| **AI 站点向导** | **晴空向导 // YUI GUIDE** | `Phase 2 规划中` | 保留 Yui 人设与立绘，结合公开数据与 Workers AI（D1 全局日配额控制） |
+| **访客互动与友链** | **晴空留言 // GUESTBOOK** & **星轨友链 // ORBITAL LINKS** | `Phase 3 规划中` | 先审后发 + Turnstile 人机校验 + 后台手动管理友链与业务统计仪表盘 |
+
+---
+
+## 核心特性（v2.0.0）
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>晴空水镜门户 · <code>apps/portal</code></h4>
+      <ul>
+        <li><strong>自研 WebGL 片元着色器</strong>：地平线分层锐化、透视水波倒影、Kelvin 船行尾波 SDF + FBM 泡沫与 4-point 星芒。</li>
+        <li><strong>三时段天光与双时区时钟</strong>：晴空 / 黄昏 / 清晨即时切换（<code>DPR ≤ 1.5</code>，切后台自动暂停渲染）。</li>
+        <li><strong>纯 Web Audio 合成音景</strong>：实时程序合成湖畔微风与三首钢琴环境音，零外部音频资源请求。</li>
+        <li><strong>静止双层开窗棱镜卡片</strong>：原地平滑推开详情与子域名实时探针结果，配合 <code>Ctrl/Cmd+K</code> Spotlight 全局直达。</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4>机能风个人空间 · <code>apps/me</code></h4>
+      <ul>
+        <li><strong>Bento 信息矩阵</strong>：作品企划画廊、技术栈能力图鉴、年度演进时间轴、此刻状态卡片与社交联络条。</li>
+        <li><strong>Yui 看板娘与对话系统</strong>：三边出血构图搭配点击对话气泡与音符粒子交互。</li>
+        <li><strong>Markdown 传图与阅读</strong>：支持从剪贴板粘贴或拖拽图片直接上传至 Cloudflare R2（可选浏览端轻量化 WebP 预处理）。</li>
+        <li><strong>自托管排印字体</strong>：内置 <code>Noto Sans SC</code>、<code>Noto Serif SC</code>、<code>Plus Jakarta Sans</code> 与 <code>JetBrains Mono</code>，无境外字体 CDN 阻塞。</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <h4>Cloudflare 边缘 API 与纵深防御 · <code>apps/server</code> + <code>packages/shared</code></h4>
+      <ul>
+        <li><strong>统一 Hono 边缘内核</strong>：单 Worker 同时服务 <code>viikly.com/api/*</code> 与 <code>me.viikly.com/api/*</code>，生产环境关闭默认 <code>workers.dev</code> 与预览 URL。</li>
+        <li><strong>D1 事务与 R2 一致性</strong>：具备幂等初始化、<code>db.batch()</code> 原子 JSON 备份/恢复、R2 二进制魔数校验与 D1 写入失败自动回滚删 R2 的一致性对账。</li>
+        <li><strong>分层管理隔离与防刷</strong>：生产环境下 Zone WAF 在边缘拦截主域名管理路径探测（返回 <code>403</code>），Worker 应用层对主域名管理与上传接口兜底返回 <code>404</code>；结合 Zero Trust Access、Host-only HMAC 会话、严格同源 CSRF 与只读白名单探针实现纵深防御（细则见 <a href="./.github/SECURITY.md">安全策略</a>）。</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 边缘全栈架构
+
+> 从单机 ECS + SQLite 完整演进至 **Cloudflare 免费套餐边缘全栈**（React 19 + WebGL + Hono + D1 + R2）：全球边缘低延迟直连、零宿主机运维开销，并与阿里云企业邮箱 DNS 记录（`MX / SPF / DKIM / DMARC` 灰云直连）零中断共存。
+
+<p align="center">
+  <img src="./docs/assets/readme/architecture.svg" alt="Viikly Space v2.0.0 Cloudflare 边缘全栈架构图" width="100%" />
+</p>
+
+- **严格域名收口**：生产前端与后端代码均不硬编码默认平台域名（`*.pages.dev` / `*.workers.dev` / `*.r2.dev`），静态图床统一收口至自定义域名 `assets.viikly.com`（具体缓存规则、免费额度与预算护栏见 [docs/DEPLOY-CLOUDFLARE.md](./docs/DEPLOY-CLOUDFLARE.md)）。
+- **可追溯容灾路径**：支持后台 `Viikly // Control` 一键导出 JSON 快照与原子恢复、命令行 `wrangler d1 export`、D1 原生 7 天 Time Travel，以及 `rclone` 双向同步 R2 图片资产。
+
+---
+
+## 演进路线（已上线 vs 规划中）
+
+> 本仓库严格区分 **当前 `v2.0.0` 已投产能力** 与 **Phase 1–3 及远期规划**，按阶段独立分支推进与验收，完整技术边界见 [docs/ROADMAP.md](./docs/ROADMAP.md)。
+
+<table>
+  <thead>
+    <tr>
+      <th align="left" width="160">阶段</th>
+      <th align="center" width="110">状态</th>
+      <th align="left" width="742">核心范围与边界</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Phase 0 (<code>v2.0.0</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/LIVE-10B981?style=flat-square" alt="LIVE" /></td>
+      <td>Cloudflare 全家桶迁移上线、双站视觉/交互固化、零默认域名与 Zero Trust 隔离、D1/R2 备份基线与 Release 发布</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 1 (<code>v2.1</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
+      <td><code>观测手记 // FIELD NOTES</code>（<code>/notes/:slug</code>、边缘 <code>HTMLRewriter</code> SEO、TOC、RSS/Sitemap、轻量化阅读点赞）、<code>此刻状态 // NOW</code>、GitHub 定时蓝点阵热力图、Cloudflare Web Analytics 与自动化部署凭据</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 2 (<code>v2.2</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
+      <td>通用 Cloudflare Turnstile 防刷基座；<code>晴空向导 // YUI GUIDE</code>（基于公开数据的站内导览推荐，实测 Workers AI 模型功耗并受 D1 全局每日原子配额保护）</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3 (<code>v2.3</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
+      <td><code>晴空留言 // GUESTBOOK</code>（先审后发 + 复用 Turnstile + 站长回复）、<code>星轨友链 // ORBITAL LINKS</code>（后台手动维护）与 <code>Viikly // Control</code> 业务统计仪表盘</td>
+    </tr>
+    <tr>
+      <td><strong>Future（远期）</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/BACKLOG-64748B?style=flat-square" alt="BACKLOG" /></td>
+      <td><strong>全站四语言国际化（简体中文 / English / Deutsch / 日本語）</strong>（不改变 Phase 1–3 顺序）与子域名矩阵扩展（<code>aster.viikly.com</code>、<code>kit.viikly.com</code>）</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
 ## 本地开发与验证
 
-> 环境要求：Node.js `>= 22.13.0`（推荐 `24 LTS`），`pnpm 10+`（Windows 无全局 `pnpm` 时可先 `$env:COREPACK_ENABLE_DOWNLOAD_PROMPT="0"` 后使用 `corepack pnpm`）。
+> 环境要求：**Node.js `>= 22.13.0`**（推荐 `24 LTS`）与 **`pnpm 10+`**（Windows 环境可先设 `$env:COREPACK_ENABLE_DOWNLOAD_PROMPT="0"` 后使用 `corepack pnpm`）。
 
 ```bash
-# 1. 复制本地密钥与环境变量
+# 1. 准备本地密钥（勿提交至 Git）
 cp apps/server/.dev.vars.example apps/server/.dev.vars
 
-# 2. 安装依赖并生成 Worker 绑定类型
+# 2. 安装依赖、编译共享契约并生成 Wrangler 绑定类型
 pnpm install
 pnpm --filter @viikly/shared build
 pnpm --filter @viikly/server run types
 
-# 3. 初始化本地 Wrangler D1 数据库（可安全重复执行）
+# 3. 初始化本地 Wrangler D1 数据库（幂等脚本，不覆盖已有数据）
 pnpm --filter @viikly/server run db:init:local
 
-# 4. 启动本地 Wrangler Worker (8787) 与双 Vite 前端 (5173 / 5174)
+# 4. 启动本地 Worker API (8787) 与双站 Vite 开发服务 (5173 / 5174)
 pnpm dev
 
-# 5. 运行全仓类型检查、构建、安全回归与真实 Wrangler E2E 集成测试
-pnpm -r typecheck
-pnpm build
+# 5. 提交前全套检查：类型检查 + 三端构建 + 安全回归 + 真实 Wrangler 本地 E2E
+pnpm -r typecheck && pnpm build
 pnpm --filter @viikly/server run test:security
 pnpm --filter @viikly/server run test:e2e
 ```
 
+<details>
+<summary><strong>展开 Monorepo 目录结构总览</strong></summary>
+
+```text
+viikly-space/
+├── apps/
+│   ├── portal/                 # viikly.com (Cloudflare Pages：晴空水镜门户)
+│   ├── me/                     # me.viikly.com (Cloudflare Pages：个人主页 & 懒加载管理台)
+│   └── server/                 # Hono Cloudflare Worker API + schema.sql / seed.sql / E2E
+├── packages/
+│   └── shared/                 # 前后端共享 TypeScript 类型与 Zod 校验契约
+├── docs/
+│   ├── i18n/                   # README 多语言版本 (en / de / ja)
+│   ├── assets/readme/          # README 共用视觉资产（Banner、架构图与实景截图）
+│   ├── DEPLOY-CLOUDFLARE.md    # Cloudflare 部署、迁库与企业邮箱保留指南
+│   ├── ROADMAP.md              # Phase 0–3 与远期规划定稿路线图
+│   └── CHANGELOG.md            # 版本变更日志
+├── archive/ecs-docker/         # 原阿里云 2C2G ECS 与 Docker Compose 方案历史归档
+├── .github/                    # CI/CD 工作流 (ci.yml / deploy.yml)、安全策略与协作模板
+└── AGENTS.md                   # AI 编程代理接手规范与工程红线
+```
+
+</details>
+
 ---
 
-## 上线部署
+## 工程文档与治理
 
-完整 Cloudflare Pages + Workers + D1 + R2 部署流程、免费额度边界、旧 ECS 数据迁移与阿里云企业邮箱 DNS（MX / SPF / DKIM / DMARC）零中断迁移指南，请参见 **[docs/DEPLOY-CLOUDFLARE.md](./docs/DEPLOY-CLOUDFLARE.md)**。
+| 文档 | 说明 |
+| :--- | :--- |
+| **[docs/DEPLOY-CLOUDFLARE.md](./docs/DEPLOY-CLOUDFLARE.md)** | Cloudflare Pages + Workers + D1 + R2 部署、免费额度、迁库与阿里云企业邮箱留存手册 |
+| **[docs/ROADMAP.md](./docs/ROADMAP.md)** | Phase 0–3 分期技术决策、定稿命名表与远期四语言规划 |
+| **[AGENTS.md](./AGENTS.md)** | AI 编程代理护栏、视觉/安全红线、D1/R2 细节与交付前必检命令 |
+| **[.github/CONTRIBUTING.md](./.github/CONTRIBUTING.md)** | 分支、Commit 规范、设计红线与 PR 验收检查清单 |
+| **[.github/SECURITY.md](./.github/SECURITY.md)** | 漏洞披露通道、Zero Trust 隔离、WAF 边界与纵深防御摘要 |
+| **[docs/CHANGELOG.md](./docs/CHANGELOG.md)** | `v2.0.0` 与 `v1.0.0` 完整变更记录 |
+| **[archive/ecs-docker/](./archive/ecs-docker/README.md)** | 原单机 ECS (`systemd` + Nginx + `node:sqlite`) 与 Docker 历史配置归档 |
+
+---
+
+## 开源协议
+
+本项目源代码依据 **[MIT License](./LICENSE)** 开源发布。
+
+> **素材与第三方权利边界说明**：MIT 协议**仅适用于本仓库的原创源代码**。仓库及关联站点中包含的二次元角色相关立绘、AI 生成背景插画、内置本地字体文件（`Noto Sans SC` / `Noto Serif SC` / `Plus Jakarta Sans` / `JetBrains Mono`）及其他第三方视觉/品牌素材均归其各自权利人所有并受原许可约束，不包含在本项目的 MIT 再分发授权范围内。
+
+---
+
+<p align="center">
+  <strong>Designed &amp; built by Viikly.</strong><br />
+  <sub>Clear skies, mirror water, and quiet builds at the edge.</sub><br /><br />
+  <a href="https://viikly.com">viikly.com</a> &nbsp;·&nbsp;
+  <a href="https://me.viikly.com">me.viikly.com</a><br />
+  <sub>Copyright © 2026 Viikly</sub>
+</p>

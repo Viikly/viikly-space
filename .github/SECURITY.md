@@ -23,7 +23,7 @@
 
 ## 纵深防御架构摘要 (Security Design)
 
-- **Host 级管理面隔离与边界锁死**：访问主域名 `viikly.com/api/admin/*` 与 `viikly.com/api/upload` 由 Worker 直接返回 `404`；生产环境禁用 `workers.dev` 与预览 URL（`workers_dev: false`、`preview_urls: false`），并通过 **Cloudflare Zero Trust Access** 锁定 `me.viikly.com/manage-portal*`、`me.viikly.com/api/admin/*`、`me.viikly.com/api/upload` 以及所有 `*.pages.dev` 默认/预览域名，叠加 Zone WAF 规则与 10 秒窗口限流。
+- **Host 级管理面隔离与边界锁死**：生产环境下，Zone WAF 会在边缘直接拦截主域名 `viikly.com` 对 `/manage-portal`、`/api/admin/*` 与 `/api/upload` 的探测并返回 **`403`**；同时 Worker 应用层保持兜底隔离，对 `viikly.com/api/admin/*` 与 `/api/upload` 直接返回 **`404`**。生产 Worker 禁用 `workers.dev` 与预览 URL（`workers_dev: false`、`preview_urls: false`），并通过 **Cloudflare Zero Trust Access** 锁定 `me.viikly.com/manage-portal*`、`me.viikly.com/api/admin/*`、`me.viikly.com/api/upload` 以及所有 `*.pages.dev` 默认/预览域名，叠加 Zone 限流规则。
 - **Host-only 会话与同源 CSRF**：管理后台登录仅下发 **Host-only Cookie**（不设 `Domain=`，不跨子域共享），`HttpOnly; SameSite=Strict; Secure`；所有变更请求强制通过 Web Crypto HMAC-SHA256 验签与严格 `Origin` / `Referer` 同源校验。
 - **代码分包隔离**：`ManagePortal` 仅通过路由级 `React.lazy()` 独立打包，公开首页主包不引入任何后台文案与逻辑。
 - **SSRF 与防递归探针**：`services/probe.ts` 仅允许 `*.viikly.com` 非 `/api/*` 目标，携带 `X-Viikly-Probe: 1` 防环头，禁用自动重定向并校验最多 1 跳合法目标。
