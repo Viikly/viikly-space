@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml"><img src="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg" alt="CI Quality & Security Gate" /></a>
-  <a href="https://github.com/Viikly/viikly-space/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/Release-v2.0.0-0EA5E9?style=flat-square&logo=github" alt="Release v2.0.0" /></a>
+  <a href="https://github.com/Viikly/viikly-space/releases/tag/v2.0.1"><img src="https://img.shields.io/badge/Release-v2.0.1-0EA5E9?style=flat-square&logo=github" alt="Release v2.0.1" /></a>
   <img src="https://img.shields.io/badge/Cloudflare-Edge%20Stack-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Edge Stack" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
 </p>
