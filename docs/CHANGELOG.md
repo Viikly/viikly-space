@@ -5,6 +5,21 @@ All notable changes to `viikly-space` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-11-28 — Open Source Edition
+
+### Changed & Added
+- **Code & Personal Asset Separation (`ASSETS-LICENSE.md`)**:
+  - Removed third-party character derivative artwork (`hero-character.webp`) from the repository and replaced legacy screenshots with clean captures of the default open-source UI.
+  - Added [`ASSETS-LICENSE.md`](../ASSETS-LICENSE.md) clearly separating MIT-licensed source code and original project SVGs (`hero-banner.svg`, `architecture.svg`, `favicon.svg`, and the inline Observatory Companion SVG), Google Gemini sample scenery (`sky-mirror-bg.webp`, `work-{aster,kit,notes}.webp`) with self-hosting reuse/replacement guidance, excluded third-party character IP, and self-hosted `@fontsource/*` (`SIL OFL 1.1`) notices.
+- **Customizable Mascot & Guide Module (`@viikly/shared`, `apps/server`, `apps/me`)**:
+  - Extended `ProfileConfigSchema` with `mascotEnabled`, `mascotName`, `mascotImageUrl`, and neutral `DEFAULT_MASCOT_DIALOGUES`, cleanly decoupled from `avatarUrl`.
+  - Upgraded `HeroIdentityCard` with the original Daylight-FUI **Observatory Companion** default guide SVG, adaptive full-width layout when disabled, and automatic `onError` fallback.
+  - Added R2 upload/replace/delete, live preview, dialogue editing, and module toggle controls in `ManagePortal` (`/manage-portal`).
+- **Gated Open-Source Repository Entry Points (`apps/portal`, `apps/me`)**:
+  - Extended `SiteComplianceConfigSchema` with `openSourceUrl` and `showOpenSourceLinks` (defaults to `false`), rendering a frosted GitHub header/footer link on `viikly.com` and a dedicated `SOURCE CODE · MIT` card on `me.viikly.com` once enabled.
+- **Clean Open-Source History**:
+  - Published the sanitized repository under `Viikly/viikly-space` (with original private pre-sanitization history archived read-only in `Viikly/viikly-space-archive`). Note: sanitized historical tags (`v1.0.0`, `v2.0.0`) do not contain earlier personal/third-party character assets.
+
 ## [2.0.0] - 2026-11-28
 
 ### Changed & Added
