@@ -2,18 +2,18 @@ import type { PortalPublicPayload } from '@viikly/shared';
 
 export const DEFAULT_PORTAL_PAYLOAD: PortalPublicPayload = {
   compliance: {
-    siteName: 'Viikly的学习笔记',
-    icpNumber: '闽ICP备2026046989号-1',
-    icpUrl: 'https://beian.miit.gov.cn/',
+    siteName: 'Viikly Space',
+    icpNumber: '',
+    icpUrl: '',
     psbNumber: '',
     psbCode: '',
     showPsb: false,
     copyrightOwner: 'Viikly',
-    siteLaunchDate: '2026-11-24',
+    siteLaunchDate: '2026-11-26',
   },
   portal: {
     eyebrow: 'VIIKLY // CLEAR SKY GATEWAY',
-    headline: 'Viikly的学习笔记',
+    headline: 'Viikly Space',
     subheadline: '晴空与水波之下，收容关于设计、全栈工程与独立实验的子域名航线。',
     ambientNote: '每一枚子域名，都是一座在白昼光影里独立运转的小型观测站。',
     coordLabel: 'DOMAIN INDEX · VIIKLY.COM',

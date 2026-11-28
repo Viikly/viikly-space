@@ -7,60 +7,45 @@
 ## 1. 项目概览
 
 - **仓库地址**：`https://github.com/Viikly/viikly-space.git`
-- **架构**：`pnpm` Monorepo（`packages/shared` + `apps/portal` + `apps/me` + `apps/server` + `deploy`）
-- **核心模块**：
-  - `apps/portal`：主站 `viikly.com`（`SkyWaterCanvas.tsx` WebGL 晴空水镜、三时段天光切换、Web Audio 湖畔音景、`PortalCard.tsx` 3D 折射棱镜、`SpotlightModal.tsx`）。
-  - `apps/me`：个人主页 `me.viikly.com`（`AmbientSkyBackdrop.tsx`、`HeroIdentityCard.tsx` + Yui 对话气泡、`StudyNotesSection.tsx` Markdown 专栏、`SpotlightModal.tsx` 与懒加载 `ManagePortal.tsx` + `NotesEditor.tsx`）。
-  - `apps/server`：`Hono` 统一 API、`node:sqlite` (WAL) 持久化、`services/probe.ts` 缓存式子域名探针、`sharp` WebP 转码与 `scripts/security-regression.mts` 安全回归套件。
-  - `deploy` & `docs`：Nginx 站点配置、`systemd` 守护单元、`docs/DEPLOY.md` 与 `deploy/scripts/backup-ecs.sh` 热备份脚本。
-- **运行目标**：阿里云 2核2G / 40GB ECS（Ubuntu/Debian + Nginx 泛域名反代 + `systemd` 单进程 Node 24 + `node:sqlite` WAL）。
+- **架构**：`pnpm` Monorepo（`packages/shared` + `apps/portal` + `apps/me` + `apps/server` + `docs` + `archive/ecs-docker`）
+- **运行目标**：**Cloudflare 边缘全栈（双 Pages + Hono Worker + D1 + R2）**：
+  - `apps/portal`（Cloudflare Pages → `viikly.com`）：新海诚式晴空水镜 WebGL 着色器、三时段天光切换、Web Audio 湖畔音景、`PortalCard.tsx` 3D 折射棱镜与 `SpotlightModal.tsx`。
+  - `apps/me`（Cloudflare Pages → `me.viikly.com`）：白昼机能风 FUI（`AmbientSkyBackdrop.tsx`、`HeroIdentityCard.tsx` + Yui 对话气泡、`StudyNotesSection.tsx`）与懒加载 `ManagePortal.tsx` + `NotesEditor.tsx`（含 R2 粘贴/拖拽传图）。
+  - `apps/server`（Cloudflare Workers → 挂载 `viikly.com/api/*` 与 `me.viikly.com/api/*`）：`Hono` 统一 API、Cloudflare **D1 (`env.DB`)** 持久化、**R2 (`env.BUCKET`)** 图床（自定义域名 `https://assets.viikly.com`）、边缘探针 `services/probe.ts`、安全回归与真实 Wrangler 本地 E2E 套件。
+  - `archive/ecs-docker`：原阿里云 2C2G ECS (`systemd` + Nginx + `node:sqlite`) 与 Docker Compose 归档配置。
 
 ## 2. 不可违背的核心护栏（Guardrails）
 
 1. **视觉与主题红线**：
    - `apps/portal`（`viikly.com`）：新海诚式晴空水镜 + 磨砂玻璃棱镜。**禁止暗黑背景、紫粉霓虹、星空、Three.js**。
    - `apps/me`（`me.viikly.com`）：《蔚蓝档案》/《终末地》风格白昼机能风 FUI（`#F2F5F9` 点阵底图、`#FFFFFF` 切角面板、`#0EA5E9` 晴空青强调色）。**禁止暗黑/故障风**。
-2. **中国大陆个人 ICP / 公安备案与隐私合规红线**：
-   - `apps/portal` 和 `apps/me` 的公开页面（`HomePage.tsx`）**严禁**出现登录按钮、后台入口、评论区、留言板或任何交互式提交表单；公开文案避免使用「留言」「评论」等易引发审核误判的字样（状态气泡固定使用「此刻状态」）。
+2. **管理面隔离、域名收口与隐私安全**：
+   - `apps/portal` 和 `apps/me` 的公开页面（`HomePage.tsx`）**严禁**出现管理员登录按钮或后台入口链接（若新增访客留言/评论等互动功能，必须同时在后端启用速率限制、Turnstile 人机校验与严格 XSS 防护）。
    - `apps/me/src/pages/ManagePortal.tsx` 必须通过 `React.lazy()` 在 `App.tsx` 中延迟加载，不得打入公开主 JS 包。
-   - 双站底部必须完整保留 `ComplianceFooter`（ICP 备案号 + 公安联网备案号占位开关）。
+   - **零默认域名硬编码**：前后端代码中严禁出现 `*.pages.dev`、`*.workers.dev`、`*.r2.dev` 硬编码；图床统一走 `R2_PUBLIC_BASE_URL`（默认 `https://assets.viikly.com`），接口走同源 `/api/*`。
    - V1.0 未部署的子域名（如 `aster` / `kit` / `notes`）保持占位卡片状态并禁止点击跳出，避免死链。
-3. **无境外阻塞依赖**：
-   - 禁止引入 `fonts.googleapis.com` 等境外 CDN 资源，字体统一使用自托管本地字体包。
-4. **安全与隐私红线**：
-   - 严禁在源码、文档、Commit、Issue 或 PR 中出现真实姓名、证件信息、服务器公网 IP、任何密钥/Token/AccessKey；
-   - `apps/server/src/services/probe.ts` 必须保持 SSRF 防护（禁用重定向、封锁内网/回环/云元数据 IP、白名单校验）；
-   - `apps/*/public/robots.txt` 禁止暴露 `/manage-portal` 等管理路径，仅保留 `Allow: /` 与 `Disallow: /api/`。
+3. **无境外字体 CDN 阻塞**：
+   - 禁止引入 `fonts.googleapis.com` 等境外 CDN 字体，字体统一使用自托管本地字体包。
+4. **认证、SSRF 与上传安全红线**：
+   - 管理 Cookie 必须保持 **Host-only（不设置 `Domain=`）** + `HttpOnly` + `SameSite=Strict` + `Secure`（HTTPS），并仅允许 `me.viikly.com`（与本地开发 `localhost`/`127.0.0.1`）访问 `/api/admin/*` 与 `POST /api/upload`，主域名 `viikly.com` 访问管理路径统一返回 `404`。
+   - `services/probe.ts` 必须保持 `*.viikly.com` 白名单、拒绝 `/api/*` 自递归、`X-Viikly-Probe` 防环、禁用自动重定向跟随。
+   - 文件上传（`POST /api/upload` / `/api/admin/uploads`）必须在服务端校验 `1B–5MB` 与二进制魔数（PNG/JPEG/WebP/GIF），先写 R2 后写 D1 并带 D1 失败回滚删除 R2 的补偿机制；客户端 WebP 压缩仅作体验优化。
+   - 严禁在源码、文档、Commit、Issue 或 PR 中出现真实姓名、证件信息、任何密钥/Token/`ADMIN_SECRET` 或私有环境配置。
 
-## 3. 已知工程细节与避坑指南
+## 3. Workers 与 D1/R2 工程细节
 
-- **`node:sqlite` 与 `tsup` 打包陷阱**：
-  - 本项目服务端使用 Node.js 内置 `node:sqlite`（避免 `better-sqlite3` 的跨平台 C++ 编译开销）。
-  - `esbuild`/`tsup` 默认会剥离 `node:` 前缀，而 Node 仅允许通过 `node:sqlite` 导入该模块。因此 `apps/server/src/db/database.ts` **必须保留** `createRequire(import.meta.url)('node:sqlite')` 的写法，切勿改回顶层静态 `import ... from 'node:sqlite'`。
-- **Windows 本地 `corepack pnpm`**：
-  - 若宿主机未全局安装 `pnpm`，在 PowerShell 中请使用 `$env:COREPACK_ENABLE_DOWNLOAD_PROMPT="0"; corepack pnpm ...`。
-  - 根 `package.json` 的 `build`/`typecheck` 脚本在无全局 `pnpm` 时直接分包运行更稳妥：
-    ```powershell
-    corepack pnpm --filter @viikly/shared build
-    corepack pnpm -r typecheck
-    corepack pnpm --filter @viikly/server build
-    corepack pnpm --filter @viikly/portal build
-    corepack pnpm --filter @viikly/me build
-    ```
-- **WebGL 与 Canvas 性能**：
-  - `SkyWaterCanvas.tsx` 必须保持 `DPR <= 1.5`、监听 `document.hidden` 暂停帧循环、尊重 `prefers-reduced-motion`；`AmbientSkyBackdrop.tsx` 与纯 CSS 动效同样需遵循降低动态偏好。
-- **数据模型修改流程**：
-  - 修改任何接口字段前，先更新 `packages/shared/src/index.ts` 中的 Zod Schema 与 TypeScript 类型，再同步调整 `apps/server`、`apps/portal` 和 `apps/me`。
-- **生产 ECS 运维避坑**：
-  - Nginx 主站点需显式绑定宿主机主网卡 IP（避免与 `tailscale0` 占用 `443` 冲突），`ufw` 仅放行 `22` / `80` / `443`，严禁对公网暴露 `3100`。
-  - 对 `/var/lib/viikly/viikly.db` 执行任何命令行维护前，必须先跑一次全量备份脚本，并以 `www-data` 用户身份执行写入，确保 `viikly.db` / `-wal` / `-shm` 属主一致。
+- **Wrangler 类型生成与部署细节**：修改 `apps/server/wrangler.jsonc` 中的绑定或环境变量后，务必执行 `corepack pnpm --filter @viikly/server run types` 重新生成 `worker-configuration.d.ts`；生产环境保持 `"workers_dev": false` 与 `"preview_urls": false`，仅开放 `viikly.com/api/*` 与 `me.viikly.com/api/*`；Wrangler 4.x 新建 Pages 项目若需经典模式需附带 `--force`。
+- **D1 事务、查询限制与幂等性**：批量写入/全量恢复必须使用 `db.batch([...])`；Cloudflare D1 存在严格的 `SQLITE_MAX_COMPOUND_SELECT` 限制，因此 `apps/server/seed.sql` 必须采用 `_viikly_seed_lock` + 单行 `INSERT ... SELECT`（禁止多行 `UNION ALL`）并保持严格幂等，重复执行不得覆盖已有用户数据。
+- **Pages 缓存策略**：`_headers` 中**仅对带内容哈希的 `/assets/*`** 使用 `public, max-age=31536000, immutable`；未带哈希的 `/images/*` 使用 `public, max-age=604800, stale-while-revalidate=86400`，HTML 路由保持 `no-cache`。
+- **数据模型修改流程**：先更新 `packages/shared/src/index.ts` 中的 Zod Schema 与 TypeScript 类型并编译，再同步调整 `apps/server`、`apps/portal` 和 `apps/me`。
 
 ## 4. 交付前必检命令
 
 在提交或回复用户前，务必确认以下命令全部通过（退出码 `0`）：
 1. `corepack pnpm --filter @viikly/shared build`
-2. `corepack pnpm -r typecheck`
-3. `corepack pnpm --filter @viikly/server build`、`@viikly/portal build`、`@viikly/me build`
-4. 检查 `apps/me/dist/assets/` 中 `ManagePortal-*.js` 为独立 chunk，且主 `index-*.js` 不含 `STEALTH CONSOLE` 与 `近况留言` 字样。
-5. `corepack pnpm --filter @viikly/server run test:security`（验证 SSRF 单测、`/api/health`、公开接口、401 鉴权拦截、非破坏性迁移、`robots.txt` 与 `/api/admin/backup`）。
-6. 依赖改动时运行 `corepack pnpm audit --audit-level=high` 确认无高危/严重漏洞。
+2. `corepack pnpm --filter @viikly/server run types`
+3. `corepack pnpm -r typecheck`
+4. `corepack pnpm --filter @viikly/server build`（`wrangler deploy --dry-run`）、`@viikly/portal build`、`@viikly/me build`
+5. 检查 `apps/me/dist/assets/` 中 `ManagePortal-*.js` 为独立 chunk，主 `index-*.js` 不含 `STEALTH CONSOLE`，且双站 `dist/` 均含 `_redirects` / `_headers` 且无 `*.pages.dev`/`*.workers.dev`/`*.r2.dev`。
+6. `corepack pnpm --filter @viikly/server run test:security`
+7. `corepack pnpm --filter @viikly/server run test:e2e`（真实 Wrangler 本地 D1 + R2 + Pages SPA 集成测试）

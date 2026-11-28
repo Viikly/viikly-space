@@ -10,66 +10,96 @@ import {
   listSocials,
   listTimeline,
 } from '../db/database.js';
-import { getSubdomainProbes } from '../services/probe.js';
+import type { AppEnv } from '../env.js';
+import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
-export const publicRoutes = new Hono();
+export const publicRoutes = new Hono<AppEnv>();
 
 publicRoutes.get('/health', (c) => {
   return c.json({
     ok: true,
     service: 'viikly-api',
+    runtime: 'cloudflare-workers',
     timestamp: new Date().toISOString(),
   });
 });
 
-publicRoutes.get('/public/portal', (c) => {
+publicRoutes.get('/public/portal', async (c) => {
+  const [compliance, portal, projects] = await Promise.all([
+    getComplianceConfig(c.env.DB),
+    getPortalConfig(c.env.DB),
+    listProjects(c.env.DB, { portalOnly: true }),
+  ]);
   const payload: PortalPublicPayload = {
-    compliance: getComplianceConfig(),
-    portal: getPortalConfig(),
-    projects: listProjects({ portalOnly: true }),
+    compliance,
+    portal,
+    projects,
   };
   c.header('Cache-Control', 'no-store');
   return c.json(payload);
 });
 
-publicRoutes.get('/public/me', (c) => {
+publicRoutes.get('/public/me', async (c) => {
+  const [compliance, profile, projects, notes, skills, timeline, socials] = await Promise.all([
+    getComplianceConfig(c.env.DB),
+    getProfileConfig(c.env.DB),
+    listProjects(c.env.DB, { meOnly: true }),
+    listNotes(c.env.DB, { publishedOnly: true }),
+    listSkills(c.env.DB),
+    listTimeline(c.env.DB),
+    listSocials(c.env.DB),
+  ]);
   const payload: MePublicPayload = {
-    compliance: getComplianceConfig(),
-    profile: getProfileConfig(),
-    projects: listProjects({ meOnly: true }),
-    notes: listNotes({ publishedOnly: true }),
-    skills: listSkills(),
-    timeline: listTimeline(),
-    socials: listSocials(),
+    compliance,
+    profile,
+    projects,
+    notes,
+    skills,
+    timeline,
+    socials,
   };
   c.header('Cache-Control', 'no-store');
   return c.json(payload);
 });
 
-publicRoutes.get('/public/notes', (c) => {
-  const notes = listNotes({ publishedOnly: true });
+publicRoutes.get('/public/notes', async (c) => {
+  const notes = await listNotes(c.env.DB, { publishedOnly: true });
   c.header('Cache-Control', 'no-store');
   return c.json({ items: notes });
 });
 
-publicRoutes.get('/public/notes/:slug', (c) => {
+publicRoutes.get('/public/notes/:slug', async (c) => {
   const slug = c.req.param('slug').trim();
-  const note = listNotes({ publishedOnly: true }).find((n) => n.slug === slug);
+  const notes = await listNotes(c.env.DB, { publishedOnly: true });
+  const note = notes.find((n) => n.slug === slug);
   if (!note) return c.json({ error: 'Note not found' }, 404);
   c.header('Cache-Control', 'no-store');
   return c.json(note);
 });
 
 publicRoutes.get('/public/probe', async (c) => {
-  const payload = await getSubdomainProbes();
+  if (c.req.header(PROBE_HEADER) === '1') {
+    return c.json({ error: 'Recursive probe rejected' }, 400);
+  }
+  let ctx: ProbeExecutionContext | undefined;
+  try {
+    ctx = c.executionCtx;
+  } catch {
+    ctx = undefined;
+  }
+  const payload = await getSubdomainProbes(c.env.DB, c.req.url, ctx);
   c.header('Cache-Control', 'no-store');
   return c.json(payload);
 });
 
-publicRoutes.get('/public/spotlight', (c) => {
-  const publishedNotes = listNotes({ publishedOnly: true });
+publicRoutes.get('/public/spotlight', async (c) => {
+  const [projects, publishedNotes, socials] = await Promise.all([
+    listProjects(c.env.DB),
+    listNotes(c.env.DB, { publishedOnly: true }),
+    listSocials(c.env.DB),
+  ]);
   const payload: SpotlightPublicPayload = {
-    projects: listProjects(),
+    projects,
     notes: publishedNotes.map((n) => ({
       id: n.id,
       slug: n.slug,
@@ -80,7 +110,7 @@ publicRoutes.get('/public/spotlight', (c) => {
       readingMinutes: n.readingMinutes,
       publishedAt: n.updatedAt || n.createdAt,
     })),
-    socials: listSocials(),
+    socials,
   };
   c.header('Cache-Control', 'no-store');
   return c.json(payload);

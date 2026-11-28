@@ -1,18 +1,23 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { config } from './config.js';
-import { ensureSeeded } from './db/seed.js';
-import { adminRoutes } from './routes/admin.js';
+import {
+  type AppBindings,
+  type AppEnv,
+  getCorsOrigins,
+  getRequestHostname,
+  isLocalRequestHost,
+} from './env.js';
+import {
+  enforceAdminHostPolicy,
+  requireAdmin,
+  requireTrustedAdminOrigin,
+} from './middleware/auth.js';
+import { adminRoutes, handleR2Upload } from './routes/admin.js';
 import { publicRoutes } from './routes/public.js';
 
-ensureSeeded();
+const app = new Hono<AppEnv>();
 
-const app = new Hono();
-
-// Basic security headers
+// Security headers on all API responses
 app.use('*', async (c, next) => {
   await next();
   c.header('X-Content-Type-Options', 'nosniff');
@@ -20,13 +25,23 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
 });
 
-// Restrictive CORS for local Vite dev or explicit cross-origin requests
+// Explicit CORS allowlist for viikly.com / me.viikly.com (plus localhost Vite dev origins only locally)
 app.use(
   '/api/*',
   cors({
-    origin: (origin) => {
+    origin: (origin, c) => {
       if (!origin) return '';
-      return config.corsOrigins.includes(origin) ? origin : '';
+      const allowed = getCorsOrigins(c.env);
+      if (allowed.includes(origin)) return origin;
+
+      const reqHost = getRequestHostname(c);
+      if (
+        isLocalRequestHost(reqHost) &&
+        /^http:\/\/(localhost|127\.0\.0\.1):(5173|5174|8787|8788|8789)$/.test(origin)
+      ) {
+        return origin;
+      }
+      return '';
     },
     credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -34,49 +49,37 @@ app.use(
   })
 );
 
-// Public & Admin APIs
+// Public read endpoints
 app.route('/api', publicRoutes);
+
+// Unified R2 upload endpoint + admin routes (strictly 404 on viikly.com; guarded on me.viikly.com)
+app.post(
+  '/api/upload',
+  enforceAdminHostPolicy,
+  requireTrustedAdminOrigin,
+  requireAdmin,
+  handleR2Upload
+);
+app.use('/api/admin/*', enforceAdminHostPolicy);
 app.route('/api/admin', adminRoutes);
-
-// Static upload serving fallback for local dev (Nginx serves /uploads directly in production)
-const MIME_BY_EXT: Record<string, string> = {
-  '.webp': 'image/webp',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-};
-
-app.get('/uploads/:filename', async (c) => {
-  const filename = c.req.param('filename');
-  if (!/^[a-zA-Z0-9_-]+\.(webp|png|jpg|jpeg|gif)$/.test(filename)) {
-    return c.notFound();
-  }
-  const resolved = path.resolve(config.uploadDir, filename);
-  const rootDir = path.resolve(config.uploadDir);
-  if (!resolved.startsWith(rootDir + path.sep)) {
-    return c.notFound();
-  }
-  try {
-    const fileBuf = await fs.promises.readFile(resolved);
-    const ext = path.extname(filename).toLowerCase();
-    c.header('Content-Type', MIME_BY_EXT[ext] || 'application/octet-stream');
-    c.header('Cache-Control', 'public, max-age=2592000, immutable');
-    return c.body(new Uint8Array(fileBuf));
-  } catch {
-    return c.notFound();
-  }
-});
 
 app.notFound((c) => c.json({ error: 'Not Found' }, 404));
 
-serve(
-  {
-    fetch: app.fetch,
-    hostname: config.host,
-    port: config.port,
-  },
-  (info) => {
-    console.log(`[viikly-api] listening on http://${info.address}:${info.port}`);
+app.onError((err, c) => {
+  let pathname = c.req.path;
+  try {
+    pathname = new URL(c.req.url).pathname;
+  } catch {
+    // keep path fallback
   }
-);
+  console.error(
+    JSON.stringify({
+      message: 'unhandled error',
+      error: err instanceof Error ? err.message : String(err),
+      path: pathname,
+    })
+  );
+  return c.json({ error: 'Internal Server Error' }, 500);
+});
+
+export default app satisfies ExportedHandler<AppBindings>;

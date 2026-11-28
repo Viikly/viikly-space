@@ -15,6 +15,7 @@ import { SkyWaterCanvas, type SkyTheme } from './components/SkyWaterCanvas';
 import { SoundscapeCapsule } from './components/SoundscapeCapsule';
 import { SpotlightModal } from './components/SpotlightModal';
 import { DEFAULT_PORTAL_PAYLOAD } from './defaults';
+import { apiUrl } from './lib/api';
 
 const REVEAL_SPRING = {
   type: 'spring' as const,
@@ -86,7 +87,7 @@ function PortalHome() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/public/portal')
+    fetch(apiUrl('/api/public/portal'))
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: PortalPublicPayload | null) => {
         if (active && payload) {
@@ -95,7 +96,7 @@ function PortalHome() {
       })
       .catch(() => undefined);
 
-    fetch('/api/public/spotlight')
+    fetch(apiUrl('/api/public/spotlight'))
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: SpotlightPublicPayload | null) => {
         if (active && payload) {
@@ -105,7 +106,7 @@ function PortalHome() {
       .catch(() => undefined);
 
     const loadProbes = () => {
-      fetch('/api/public/probe')
+      fetch(apiUrl('/api/public/probe'))
         .then((res) => (res.ok ? res.json() : null))
         .then((payload: ProbeResponsePayload | null) => {
           if (!active || !payload?.items) return;

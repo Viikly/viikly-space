@@ -1,10 +1,10 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import {
   type AdminSnapshotPayload,
+  BackupPayloadSchema,
+  type MediaAssetItem,
+  type MediaReconcilePayload,
   NoteInputSchema,
   PortalConfigSchema,
   ProfileConfigSchema,
@@ -14,12 +14,10 @@ import {
   SocialLinkInputSchema,
   TimelineInputSchema,
 } from '@viikly/shared';
-import { config } from '../config.js';
 import {
   createNote,
   createProject,
   createSkill,
-  createSnapshotBuffer,
   createSocial,
   createTimeline,
   deleteMediaAssetByFilename,
@@ -28,6 +26,7 @@ import {
   deleteSkill,
   deleteSocial,
   deleteTimeline,
+  exportFullBackup,
   getComplianceConfig,
   getPortalConfig,
   getProfileConfig,
@@ -38,6 +37,7 @@ import {
   listSocials,
   listTimeline,
   recordMediaAsset,
+  restoreFullBackup,
   setConfigValue,
   updateNote,
   updateProject,
@@ -45,6 +45,7 @@ import {
   updateSocial,
   updateTimeline,
 } from '../db/database.js';
+import { type AppEnv, getAdminSecret, getR2PublicBaseUrl } from '../env.js';
 import {
   clearAdminSessionCookie,
   clearLoginFailures,
@@ -59,8 +60,9 @@ import {
 } from '../middleware/auth.js';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const SAFE_MEDIA_KEY_RE = /^(uploads\/\d{4}\/\d{2}\/)?[a-zA-Z0-9_-]+\.(webp|png|jpg|jpeg|gif)$/;
 
-function detectImageType(buf: Buffer): { ext: string; mime: string } | null {
+export function detectImageType(buf: Uint8Array): { ext: string; mime: string } | null {
   if (buf.length < 12) return null;
   // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
@@ -79,7 +81,7 @@ function detectImageType(buf: Buffer): { ext: string; mime: string } | null {
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
     return { ext: 'jpg', mime: 'image/jpeg' };
   }
-  // GIF: GIF87a / GIF89a
+  // GIF: GIF8
   if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
     return { ext: 'gif', mime: 'image/gif' };
   }
@@ -97,6 +99,74 @@ function detectImageType(buf: Buffer): { ext: string; mime: string } | null {
     return { ext: 'webp', mime: 'image/webp' };
   }
   return null;
+}
+
+function generateUploadKey(ext: string): string {
+  const now = new Date();
+  const year = String(now.getUTCFullYear());
+  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const randomBytes = new Uint8Array(6);
+  crypto.getRandomValues(randomBytes);
+  const hex = Array.from(randomBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `uploads/${year}/${month}/${Date.now()}-${hex}.${ext}`;
+}
+
+/**
+ * Stores validated image bytes in R2, then records metadata in D1.
+ * Compensates partial failures by deleting the R2 object if D1 insert fails.
+ */
+export async function uploadToR2WithRollback(
+  bucket: R2Bucket,
+  db: D1Database,
+  publicBaseUrl: string,
+  key: string,
+  bytes: Uint8Array,
+  mimeType: string
+): Promise<MediaAssetItem> {
+  await bucket.put(key, bytes, {
+    httpMetadata: {
+      contentType: mimeType,
+      cacheControl: 'public, max-age=31536000, immutable',
+    },
+  });
+
+  try {
+    const publicUrl = `${publicBaseUrl.replace(/\/+$/, '')}/${key}`;
+    return await recordMediaAsset(db, key, publicUrl, mimeType, bytes.byteLength);
+  } catch (err) {
+    await bucket.delete(key).catch(() => undefined);
+    throw err;
+  }
+}
+
+export async function handleR2Upload(c: Context<AppEnv>): Promise<Response> {
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) return c.json({ error: '无效的表单上传请求' }, 400);
+
+  const file = formData.get('file');
+  if (!(file instanceof File)) {
+    return c.json({ error: '未检测到上传文件字段 file' }, 400);
+  }
+  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
+    return c.json({ error: '图片大小需在 1B 至 5MB 之间' }, 400);
+  }
+
+  const rawBytes = new Uint8Array(await file.arrayBuffer());
+  const detected = detectImageType(rawBytes);
+  if (!detected) {
+    return c.json({ error: '仅支持 PNG、JPEG、WebP 或 GIF 图片格式' }, 400);
+  }
+
+  const key = generateUploadKey(detected.ext);
+  const asset = await uploadToR2WithRollback(
+    c.env.BUCKET,
+    c.env.DB,
+    getR2PublicBaseUrl(c.env),
+    key,
+    rawBytes,
+    detected.mime
+  );
+  return c.json(asset, 201);
 }
 
 function parseIdParam(raw: string): number | null {
@@ -124,13 +194,18 @@ async function parseJson<T extends z.ZodType>(
   }
 }
 
-export const adminRoutes = new Hono();
+export const adminRoutes = new Hono<AppEnv>();
 
-// Strict CSRF Origin enforcement on all state-changing admin routes (including login/logout)
+// Strict same-origin / trusted Origin CSRF protection on all state-changing admin routes
 adminRoutes.use('*', requireTrustedAdminOrigin);
 
 // --- Auth Endpoints ---
 adminRoutes.post('/auth/login', async (c) => {
+  const secret = getAdminSecret(c.env);
+  if (!secret) {
+    return c.json({ error: 'Server configuration error: ADMIN_SECRET not set' }, 503);
+  }
+
   const rate = isRateLimited(c);
   if (rate.limited) {
     c.header('Retry-After', String(rate.retryAfterSec));
@@ -145,13 +220,13 @@ adminRoutes.post('/auth/login', async (c) => {
     return c.json({ error: parsed.error }, 400);
   }
 
-  if (!verifySecret(parsed.data.secret)) {
+  if (!(await verifySecret(parsed.data.secret, secret))) {
     recordLoginFailure(c);
     return c.json({ error: '访问密钥不正确' }, 401);
   }
 
   clearLoginFailures(c);
-  const token = createSessionToken();
+  const token = await createSessionToken(secret);
   setAdminSessionCookie(c, token);
   return c.json({ authenticated: true });
 });
@@ -161,8 +236,8 @@ adminRoutes.post('/auth/logout', (c) => {
   return c.json({ authenticated: false });
 });
 
-adminRoutes.get('/auth/me', (c) => {
-  return c.json({ authenticated: isAuthenticated(c) });
+adminRoutes.get('/auth/me', async (c) => {
+  return c.json({ authenticated: await isAuthenticated(c) });
 });
 
 // Protect everything below
@@ -179,17 +254,30 @@ adminRoutes.use('*', async (c, next) => {
 });
 
 // --- Snapshot ---
-adminRoutes.get('/snapshot', (c) => {
+adminRoutes.get('/snapshot', async (c) => {
+  const [compliance, portal, profile, projects, notes, skills, timeline, socials, media] =
+    await Promise.all([
+      getComplianceConfig(c.env.DB),
+      getPortalConfig(c.env.DB),
+      getProfileConfig(c.env.DB),
+      listProjects(c.env.DB),
+      listNotes(c.env.DB),
+      listSkills(c.env.DB),
+      listTimeline(c.env.DB),
+      listSocials(c.env.DB),
+      listMediaAssets(c.env.DB),
+    ]);
+
   const payload: AdminSnapshotPayload = {
-    compliance: getComplianceConfig(),
-    portal: getPortalConfig(),
-    profile: getProfileConfig(),
-    projects: listProjects(),
-    notes: listNotes(),
-    skills: listSkills(),
-    timeline: listTimeline(),
-    socials: listSocials(),
-    media: listMediaAssets(),
+    compliance,
+    portal,
+    profile,
+    projects,
+    notes,
+    skills,
+    timeline,
+    socials,
+    media,
   };
   return c.json(payload);
 });
@@ -198,19 +286,19 @@ adminRoutes.get('/snapshot', (c) => {
 adminRoutes.put('/config/compliance', async (c) => {
   const parsed = await parseJson(c.req.raw, SiteComplianceConfigSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  return c.json(setConfigValue('compliance', parsed.data));
+  return c.json(await setConfigValue(c.env.DB, 'compliance', parsed.data));
 });
 
 adminRoutes.put('/config/portal', async (c) => {
   const parsed = await parseJson(c.req.raw, PortalConfigSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  return c.json(setConfigValue('portal', parsed.data));
+  return c.json(await setConfigValue(c.env.DB, 'portal', parsed.data));
 });
 
 adminRoutes.put('/config/profile', async (c) => {
   const parsed = await parseJson(c.req.raw, ProfileConfigSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  return c.json(setConfigValue('profile', parsed.data));
+  return c.json(await setConfigValue(c.env.DB, 'profile', parsed.data));
 });
 
 // --- Projects CRUD ---
@@ -218,11 +306,12 @@ adminRoutes.post('/projects', async (c) => {
   const parsed = await parseJson(c.req.raw, ProjectInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
   try {
-    return c.json(createProject(parsed.data), 201);
+    return c.json(await createProject(c.env.DB, parsed.data), 201);
   } catch (err) {
-    const message = err instanceof Error && err.message.includes('UNIQUE')
-      ? '项目 Slug 已存在，请更换唯一标识'
-      : '创建项目失败';
+    const message =
+      err instanceof Error && err.message.includes('UNIQUE')
+        ? '项目 Slug 已存在，请更换唯一标识'
+        : '创建项目失败';
     return c.json({ error: message }, 409);
   }
 });
@@ -233,21 +322,22 @@ adminRoutes.put('/projects/:id', async (c) => {
   const parsed = await parseJson(c.req.raw, ProjectInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
   try {
-    const updated = updateProject(id, parsed.data);
+    const updated = await updateProject(c.env.DB, id, parsed.data);
     if (!updated) return c.json({ error: 'Project not found' }, 404);
     return c.json(updated);
   } catch (err) {
-    const message = err instanceof Error && err.message.includes('UNIQUE')
-      ? '项目 Slug 与其他项目冲突'
-      : '更新项目失败';
+    const message =
+      err instanceof Error && err.message.includes('UNIQUE')
+        ? '项目 Slug 与其他项目冲突'
+        : '更新项目失败';
     return c.json({ error: message }, 409);
   }
 });
 
-adminRoutes.delete('/projects/:id', (c) => {
+adminRoutes.delete('/projects/:id', async (c) => {
   const id = parseIdParam(c.req.param('id'));
   if (!id) return c.json({ error: 'Invalid project id' }, 400);
-  if (!deleteProject(id)) return c.json({ error: 'Project not found' }, 404);
+  if (!(await deleteProject(c.env.DB, id))) return c.json({ error: 'Project not found' }, 404);
   return c.json({ ok: true });
 });
 
@@ -256,7 +346,7 @@ adminRoutes.post('/notes', async (c) => {
   const parsed = await parseJson(c.req.raw, NoteInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
   try {
-    return c.json(createNote(parsed.data), 201);
+    return c.json(await createNote(c.env.DB, parsed.data), 201);
   } catch (err) {
     const message =
       err instanceof Error && err.message.includes('UNIQUE')
@@ -272,7 +362,7 @@ adminRoutes.put('/notes/:id', async (c) => {
   const parsed = await parseJson(c.req.raw, NoteInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
   try {
-    const updated = updateNote(id, parsed.data);
+    const updated = await updateNote(c.env.DB, id, parsed.data);
     if (!updated) return c.json({ error: 'Note not found' }, 404);
     return c.json(updated);
   } catch (err) {
@@ -284,10 +374,10 @@ adminRoutes.put('/notes/:id', async (c) => {
   }
 });
 
-adminRoutes.delete('/notes/:id', (c) => {
+adminRoutes.delete('/notes/:id', async (c) => {
   const id = parseIdParam(c.req.param('id'));
   if (!id) return c.json({ error: 'Invalid note id' }, 400);
-  if (!deleteNote(id)) return c.json({ error: 'Note not found' }, 404);
+  if (!(await deleteNote(c.env.DB, id))) return c.json({ error: 'Note not found' }, 404);
   return c.json({ ok: true });
 });
 
@@ -295,7 +385,7 @@ adminRoutes.delete('/notes/:id', (c) => {
 adminRoutes.post('/skills', async (c) => {
   const parsed = await parseJson(c.req.raw, SkillInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  return c.json(createSkill(parsed.data), 201);
+  return c.json(await createSkill(c.env.DB, parsed.data), 201);
 });
 
 adminRoutes.put('/skills/:id', async (c) => {
@@ -303,15 +393,15 @@ adminRoutes.put('/skills/:id', async (c) => {
   if (!id) return c.json({ error: 'Invalid skill id' }, 400);
   const parsed = await parseJson(c.req.raw, SkillInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const updated = updateSkill(id, parsed.data);
+  const updated = await updateSkill(c.env.DB, id, parsed.data);
   if (!updated) return c.json({ error: 'Skill not found' }, 404);
   return c.json(updated);
 });
 
-adminRoutes.delete('/skills/:id', (c) => {
+adminRoutes.delete('/skills/:id', async (c) => {
   const id = parseIdParam(c.req.param('id'));
   if (!id) return c.json({ error: 'Invalid skill id' }, 400);
-  if (!deleteSkill(id)) return c.json({ error: 'Skill not found' }, 404);
+  if (!(await deleteSkill(c.env.DB, id))) return c.json({ error: 'Skill not found' }, 404);
   return c.json({ ok: true });
 });
 
@@ -319,7 +409,7 @@ adminRoutes.delete('/skills/:id', (c) => {
 adminRoutes.post('/timeline', async (c) => {
   const parsed = await parseJson(c.req.raw, TimelineInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  return c.json(createTimeline(parsed.data), 201);
+  return c.json(await createTimeline(c.env.DB, parsed.data), 201);
 });
 
 adminRoutes.put('/timeline/:id', async (c) => {
@@ -327,15 +417,15 @@ adminRoutes.put('/timeline/:id', async (c) => {
   if (!id) return c.json({ error: 'Invalid timeline id' }, 400);
   const parsed = await parseJson(c.req.raw, TimelineInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const updated = updateTimeline(id, parsed.data);
+  const updated = await updateTimeline(c.env.DB, id, parsed.data);
   if (!updated) return c.json({ error: 'Timeline item not found' }, 404);
   return c.json(updated);
 });
 
-adminRoutes.delete('/timeline/:id', (c) => {
+adminRoutes.delete('/timeline/:id', async (c) => {
   const id = parseIdParam(c.req.param('id'));
   if (!id) return c.json({ error: 'Invalid timeline id' }, 400);
-  if (!deleteTimeline(id)) return c.json({ error: 'Timeline item not found' }, 404);
+  if (!(await deleteTimeline(c.env.DB, id))) return c.json({ error: 'Timeline item not found' }, 404);
   return c.json({ ok: true });
 });
 
@@ -343,7 +433,7 @@ adminRoutes.delete('/timeline/:id', (c) => {
 adminRoutes.post('/socials', async (c) => {
   const parsed = await parseJson(c.req.raw, SocialLinkInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  return c.json(createSocial(parsed.data), 201);
+  return c.json(await createSocial(c.env.DB, parsed.data), 201);
 });
 
 adminRoutes.put('/socials/:id', async (c) => {
@@ -351,93 +441,107 @@ adminRoutes.put('/socials/:id', async (c) => {
   if (!id) return c.json({ error: 'Invalid social id' }, 400);
   const parsed = await parseJson(c.req.raw, SocialLinkInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const updated = updateSocial(id, parsed.data);
+  const updated = await updateSocial(c.env.DB, id, parsed.data);
   if (!updated) return c.json({ error: 'Social link not found' }, 404);
   return c.json(updated);
 });
 
-adminRoutes.delete('/socials/:id', (c) => {
+adminRoutes.delete('/socials/:id', async (c) => {
   const id = parseIdParam(c.req.param('id'));
   if (!id) return c.json({ error: 'Invalid social id' }, 400);
-  if (!deleteSocial(id)) return c.json({ error: 'Social link not found' }, 404);
+  if (!(await deleteSocial(c.env.DB, id))) return c.json({ error: 'Social link not found' }, 404);
   return c.json({ ok: true });
 });
 
-// --- Image Uploads (WebP conversion via sharp with safe fallback) ---
-adminRoutes.get('/uploads', (c) => {
-  return c.json(listMediaAssets());
+// --- R2 Media Assets ---
+adminRoutes.get('/uploads', async (c) => {
+  return c.json(await listMediaAssets(c.env.DB));
 });
 
-adminRoutes.post('/uploads', async (c) => {
-  const formData = await c.req.formData().catch(() => null);
-  if (!formData) return c.json({ error: '无效的表单上传请求' }, 400);
+adminRoutes.post('/uploads', handleR2Upload);
 
-  const file = formData.get('file');
-  if (!(file instanceof File)) {
-    return c.json({ error: '未检测到上传文件字段 file' }, 400);
-  }
-  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
-    return c.json({ error: '图片大小需在 1B 至 5MB 之间' }, 400);
-  }
+adminRoutes.get('/uploads/reconcile', async (c) => {
+  const dbMedia = await listMediaAssets(c.env.DB);
+  const dbKeys = new Set(dbMedia.map((m) => m.filename));
 
-  const rawBuffer = Buffer.from(await file.arrayBuffer());
-  const detected = detectImageType(rawBuffer);
-  if (!detected) {
-    return c.json({ error: '仅支持 PNG、JPEG、WebP 或 GIF 图片格式' }, 400);
-  }
-
-  let outputBuffer: Buffer<ArrayBufferLike> = rawBuffer;
-  let outputExt = detected.ext;
-  let outputMime = detected.mime;
-
-  // Preserve animated GIFs directly, convert static images to compact WebP when sharp is available
-  if (detected.ext !== 'gif') {
-    try {
-      const sharpMod = await import('sharp');
-      const sharpFn = sharpMod.default;
-      outputBuffer = await sharpFn(rawBuffer, { failOn: 'error' })
-        .rotate()
-        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 84, effort: 4 })
-        .toBuffer();
-      outputExt = 'webp';
-      outputMime = 'image/webp';
-    } catch {
-      // Fallback to validated original buffer if sharp binary is unavailable
+  const r2Keys = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const listed = await c.env.BUCKET.list({ prefix: 'uploads/', cursor });
+    for (const obj of listed.objects) {
+      r2Keys.add(obj.key);
     }
-  }
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
 
-  const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${outputExt}`;
-  const destPath = path.join(config.uploadDir, filename);
-  await fs.promises.writeFile(destPath, outputBuffer);
+  const orphanedInR2 = Array.from(r2Keys).filter((k) => !dbKeys.has(k));
+  const missingInR2 = Array.from(dbKeys).filter((k) => !r2Keys.has(k));
 
-  const asset = recordMediaAsset(filename, `/uploads/${filename}`, outputMime, outputBuffer.length);
-  return c.json(asset, 201);
+  const payload: MediaReconcilePayload = {
+    totalInDb: dbKeys.size,
+    totalInR2: r2Keys.size,
+    orphanedInR2,
+    missingInR2,
+  };
+  return c.json(payload);
 });
 
-adminRoutes.delete('/uploads/:filename', async (c) => {
-  const filename = c.req.param('filename');
-  if (!/^[a-zA-Z0-9_-]+\.(webp|png|jpg|jpeg|gif)$/.test(filename)) {
-    return c.json({ error: 'Invalid filename' }, 400);
+async function deleteMediaByKey(c: Context<AppEnv>, rawKey: string): Promise<Response> {
+  const key = decodeURIComponent(rawKey).trim();
+  if (!SAFE_MEDIA_KEY_RE.test(key) || key.includes('..')) {
+    return c.json({ error: 'Invalid media key' }, 400);
   }
 
-  const resolved = path.resolve(config.uploadDir, filename);
-  const rootDir = path.resolve(config.uploadDir);
-  if (!resolved.startsWith(rootDir + path.sep)) {
-    return c.json({ error: 'Forbidden path' }, 403);
+  try {
+    await c.env.BUCKET.delete(key);
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        message: 'r2 delete failed',
+        key,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+    return c.json({ error: '删除 R2 对象失败，已保留数据库记录以便重试' }, 502);
   }
 
-  await fs.promises.unlink(resolved).catch(() => undefined);
-  deleteMediaAssetByFilename(filename);
+  await deleteMediaAssetByFilename(c.env.DB, key);
   return c.json({ ok: true });
+}
+
+adminRoutes.delete('/uploads', (c) => {
+  const key = c.req.query('key') || '';
+  return deleteMediaByKey(c, key);
 });
 
-// --- SQLite Single-File Backup Download ---
+adminRoutes.delete('/uploads/:filename', (c) => {
+  return deleteMediaByKey(c, c.req.param('filename'));
+});
+
+// --- JSON Backup & Atomic D1 Batch Restore ---
 adminRoutes.get('/backup', async (c) => {
-  const buf = await createSnapshotBuffer();
+  const payload = await exportFullBackup(c.env.DB);
   const stamp = new Date().toISOString().slice(0, 10);
-  c.header('Content-Type', 'application/x-sqlite3');
-  c.header('Content-Disposition', `attachment; filename="viikly-backup-${stamp}.db"`);
+  c.header('Content-Type', 'application/json; charset=utf-8');
+  c.header('Content-Disposition', `attachment; filename="viikly-backup-${stamp}.json"`);
   c.header('Cache-Control', 'no-store');
-  return c.body(new Uint8Array(buf));
+  return c.body(JSON.stringify(payload, null, 2));
+});
+
+adminRoutes.post('/restore', async (c) => {
+  const parsed = await parseJson(c.req.raw, BackupPayloadSchema);
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+
+  await restoreFullBackup(c.env.DB, parsed.data);
+  return c.json({
+    ok: true,
+    restored: {
+      projects: parsed.data.projects.length,
+      notes: parsed.data.notes.length,
+      skills: parsed.data.skills.length,
+      timeline: parsed.data.timeline.length,
+      socials: parsed.data.socials.length,
+      media: parsed.data.media.length,
+    },
+  });
 });

@@ -16,7 +16,8 @@ import type {
   ProfileConfig,
   SiteComplianceConfig,
 } from '@viikly/shared';
-import { apiRequest, uploadImageAsset } from './admin/adminApi';
+import { apiUrl } from '../lib/api';
+import { apiRequest, reconcileR2Media, uploadImageAsset } from './admin/adminApi';
 import { NotesEditor } from './admin/NotesEditor';
 import {
   ProjectsEditor,
@@ -112,7 +113,7 @@ export default function ManagePortal() {
         method: 'PUT',
         body: JSON.stringify(portal),
       });
-      notify('主站视觉与备案配置已保存，viikly.com 与 me.viikly.com 已同步生效');
+      notify('主站视觉与站点配置已保存，viikly.com 与 me.viikly.com 已同步生效');
       await loadSnapshot();
     } catch (err) {
       notify(err instanceof Error ? err.message : '保存失败', true);
@@ -150,7 +151,7 @@ export default function ManagePortal() {
     try {
       const asset = await uploadImageAsset(file);
       setProfile({ ...profile, avatarUrl: asset.url });
-      notify('头像已上传并转为 WebP，请点击保存个人档案');
+      notify('头像已上传至 R2，请点击保存个人档案');
       await loadSnapshot();
     } catch (err) {
       notify(err instanceof Error ? err.message : '头像上传失败', true);
@@ -159,13 +160,48 @@ export default function ManagePortal() {
 
   const handleDeleteMedia = async (filename: string) => {
     try {
-      await apiRequest(`/api/admin/uploads/${encodeURIComponent(filename)}`, {
+      await apiRequest(`/api/admin/uploads?key=${encodeURIComponent(filename)}`, {
         method: 'DELETE',
       });
-      notify(`已清理图片 ${filename}`);
+      notify(`已清理 R2 图片 ${filename}`);
       await loadSnapshot();
     } catch (err) {
       notify(err instanceof Error ? err.message : '删除图片失败', true);
+    }
+  };
+
+  const handleRestoreBackup = async (file: File | undefined) => {
+    if (!file) return;
+    if (!window.confirm('确认使用该 JSON 备份全量覆盖当前 D1 数据？（此操作不可撤销）')) {
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      await apiRequest('/api/admin/restore', {
+        method: 'POST',
+        body: JSON.stringify(parsed),
+      });
+      notify('JSON 备份已原子恢复至 D1');
+      await loadSnapshot();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : '备份恢复失败', true);
+    }
+  };
+
+  const handleReconcileR2 = async () => {
+    try {
+      const res = await reconcileR2Media();
+      if (res.orphanedInR2.length === 0 && res.missingInR2.length === 0) {
+        notify(`R2 一致性检查通过：D1 与 R2 共 ${res.totalInDb} 项资源完全对齐`);
+      } else {
+        notify(
+          `发现差异：R2 孤儿对象 ${res.orphanedInR2.length} 项，D1 缺失对象 ${res.missingInR2.length} 项`,
+          true
+        );
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : '一致性检查失败', true);
     }
   };
 
@@ -246,7 +282,7 @@ export default function ManagePortal() {
               <p className="font-mono-tech text-xs font-bold text-slate-900">
                 VIIKLY // MANAGE PORTAL
               </p>
-              <p className="text-[11px] text-slate-500">双站联动实时控制台 (SQLite WAL)</p>
+              <p className="text-[11px] text-slate-500">双站联动实时控制台 (Cloudflare D1 + R2)</p>
             </div>
           </div>
 
@@ -261,12 +297,26 @@ export default function ManagePortal() {
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
             <a
-              href="/api/admin/backup"
+              href={apiUrl('/api/admin/backup')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-100"
             >
               <DatabaseBackup className="h-3.5 w-3.5" />
-              <span>导出 SQLite 备份</span>
+              <span>导出 JSON 备份</span>
             </a>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-sky-300 hover:text-sky-700">
+              <Upload className="h-3.5 w-3.5" />
+              <span>导入 JSON 恢复</span>
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  void handleRestoreBackup(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
             <button
               type="button"
               onClick={handleLogout}
@@ -299,11 +349,11 @@ export default function ManagePortal() {
             [
               ['projects', '项目矩阵 & 传送门同步'],
               ['notes', '学习手记 (Markdown)'],
-              ['compliance', '备案合规 & 主站文案'],
+              ['compliance', '站点信息 & 主站文案'],
               ['profile', '个人档案 & 实时状态'],
               ['skills', '技能栈'],
               ['timeline', '时间线履历'],
-              ['socials', '社交渠道 & 图片库'],
+              ['socials', '社交渠道 & R2 图库'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -336,10 +386,10 @@ export default function ManagePortal() {
           >
             <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
               <h2 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900">
-                ICP 备案与公安联网备案（双站底部同步）
+                站点基础信息（双站底部同步）
               </h2>
               <div>
-                <label className={LABEL_CLASS}>备案网站名称（务必与工信部备案核验名称一致）</label>
+                <label className={LABEL_CLASS}>站点显示名称</label>
                 <input
                   required
                   className={INPUT_CLASS}
@@ -348,15 +398,6 @@ export default function ManagePortal() {
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={LABEL_CLASS}>ICP 备案号</label>
-                  <input
-                    required
-                    className={INPUT_CLASS}
-                    value={compliance.icpNumber}
-                    onChange={(e) => setCompliance({ ...compliance, icpNumber: e.target.value })}
-                  />
-                </div>
                 <div>
                   <label className={LABEL_CLASS}>版权归属人</label>
                   <input
@@ -368,26 +409,6 @@ export default function ManagePortal() {
                     }
                   />
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={LABEL_CLASS}>公安联网备案号</label>
-                  <input
-                    className={INPUT_CLASS}
-                    value={compliance.psbNumber}
-                    onChange={(e) => setCompliance({ ...compliance, psbNumber: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>公安备案纯数字代码 (URL 参数)</label>
-                  <input
-                    className={INPUT_CLASS}
-                    value={compliance.psbCode}
-                    onChange={(e) => setCompliance({ ...compliance, psbCode: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className={LABEL_CLASS}>建站上线日期 (YYYY-MM-DD)</label>
                   <input
@@ -398,16 +419,6 @@ export default function ManagePortal() {
                       setCompliance({ ...compliance, siteLaunchDate: e.target.value })
                     }
                   />
-                </div>
-                <div className="flex items-end pb-2">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={compliance.showPsb}
-                      onChange={(e) => setCompliance({ ...compliance, showPsb: e.target.checked })}
-                    />
-                    <span>显示公安联网备案号</span>
-                  </label>
                 </div>
               </div>
             </div>
@@ -466,7 +477,7 @@ export default function ManagePortal() {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 py-2.5 text-sm font-semibold text-white hover:bg-sky-700"
               >
                 <Save className="h-4 w-4" />
-                <span>保存备案与主站配置</span>
+                <span>保存基础与主站配置</span>
               </button>
             </div>
           </form>
@@ -578,7 +589,7 @@ export default function ManagePortal() {
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>头像图片 URL (支持本地上传转 WebP)</label>
+              <label className={LABEL_CLASS}>头像图片 URL (支持直接上传至 R2)</label>
               <div className="flex gap-2">
                 <input
                   className={INPUT_CLASS}
@@ -634,11 +645,20 @@ export default function ManagePortal() {
             <SocialsEditor items={snapshot.socials} onNotify={notify} onRefresh={loadSnapshot} />
 
             <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <h3 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900">
-                本地图片资源库 ({snapshot.media.length})
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  R2 图床资源库 ({snapshot.media.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={handleReconcileR2}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-sky-300 hover:text-sky-700"
+                >
+                  R2 一致性检查
+                </button>
+              </div>
               {snapshot.media.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400">暂无已上传的图片资源</p>
+                <p className="py-6 text-center text-xs text-slate-400">暂无已上传的 R2 图片资源</p>
               ) : (
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
                   {snapshot.media.map((m) => (
@@ -647,15 +667,27 @@ export default function ManagePortal() {
                       className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
                     >
                       <img src={m.url} alt={m.filename} className="h-24 w-full object-cover" />
-                      <div className="flex items-center justify-between px-2 py-1.5 text-[10px] text-slate-500">
+                      <div className="flex items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-500">
                         <span className="truncate">{Math.round(m.sizeBytes / 1024)}KB</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteMedia(m.filename)}
-                          className="text-rose-500 hover:text-rose-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(m.url);
+                              notify(`已复制链接：${m.url}`);
+                            }}
+                            className="text-sky-600 hover:text-sky-800"
+                          >
+                            复制
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMedia(m.filename)}
+                            className="text-rose-500 hover:text-rose-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}

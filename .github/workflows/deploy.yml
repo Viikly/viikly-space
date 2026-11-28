@@ -1,14 +1,19 @@
-name: Build and Deploy viikly.com
+name: Build and Deploy to Cloudflare
 
+# Manual deployment workflow for Cloudflare Pages (viikly-portal, viikly-me) + Worker (viikly-api).
+# Required GitHub Repository Secrets:
+#   - CLOUDFLARE_API_TOKEN (Workers Scripts Edit, D1 Edit, Pages Edit, Workers Routes Edit)
+#   - CLOUDFLARE_ACCOUNT_ID
+# Note: Production ADMIN_SECRET is managed separately via `npx wrangler secret put ADMIN_SECRET`.
 on:
   workflow_dispatch:
-  # Uncomment automatic deploy on main after configuring ECS_HOST / ECS_USER / ECS_SSH_KEY Secrets:
-  # push:
-  #   branches:
-  #     - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  deploy-cloudflare:
     runs-on: ubuntu-latest
 
     steps:
@@ -17,8 +22,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 10.11.0
 
       - name: Setup Node.js 24
         uses: actions/setup-node@v7
@@ -27,51 +30,33 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile || pnpm install
+        run: pnpm install --frozen-lockfile
 
-      - name: Typecheck & Build all workspaces
+      - name: Build shared package & generate Wrangler types
+        run: |
+          pnpm --filter @viikly/shared build
+          pnpm --filter @viikly/server run types
+
+      - name: Typecheck & build all apps
+        run: |
+          pnpm -r typecheck
+          pnpm --filter @viikly/server build
+          pnpm --filter @viikly/portal build
+          pnpm --filter @viikly/me build
+
+      - name: Run server security regression tests
+        run: pnpm --filter @viikly/server run test:security
+
+      - name: Deploy Cloudflare Worker (viikly-api)
         env:
-          VITE_ADMIN_PATH: ${{ vars.VITE_ADMIN_PATH || '/manage-portal' }}
-        run: |
-          pnpm run typecheck
-          pnpm run build
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @viikly/server run deploy
 
-      - name: Prepare server production bundle
-        run: |
-          mkdir -p /tmp/viikly-deploy/server /tmp/viikly-deploy/portal /tmp/viikly-deploy/me
-          cp -r apps/portal/dist/* /tmp/viikly-deploy/portal/
-          cp -r apps/me/dist/* /tmp/viikly-deploy/me/
-          cp -r apps/server/dist /tmp/viikly-deploy/server/dist
-          node -e '
-            const fs = require("fs");
-            const pkg = JSON.parse(fs.readFileSync("apps/server/package.json", "utf8"));
-            delete pkg.dependencies["@viikly/shared"];
-            delete pkg.devDependencies;
-            pkg.scripts = { start: "node dist/index.js" };
-            fs.writeFileSync("/tmp/viikly-deploy/server/package.json", JSON.stringify(pkg, null, 2));
-          '
-          cd /tmp/viikly-deploy/server && npm install --omit=dev
-
-      - name: Deploy & restart on Aliyun ECS
+      - name: Deploy Cloudflare Pages (viikly-portal & viikly-me)
         env:
-          ECS_HOST: ${{ secrets.ECS_HOST }}
-          ECS_USER: ${{ secrets.ECS_USER }}
-          ECS_PORT: ${{ secrets.ECS_PORT || '22' }}
-          ECS_SSH_KEY: ${{ secrets.ECS_SSH_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          mkdir -p ~/.ssh
-          echo "$ECS_SSH_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          SSH_OPTS="-i ~/.ssh/id_deploy -p ${ECS_PORT:-22} -o StrictHostKeyChecking=no"
-
-          ssh $SSH_OPTS "${ECS_USER}@${ECS_HOST}" "sudo mkdir -p /var/www/viikly/portal /var/www/viikly/me /opt/viikly/server /var/lib/viikly/uploads && sudo chown -R ${ECS_USER}:${ECS_USER} /var/www/viikly /opt/viikly/server"
-          rsync -az --delete -e "ssh $SSH_OPTS" /tmp/viikly-deploy/portal/ "${ECS_USER}@${ECS_HOST}:/var/www/viikly/portal/"
-          rsync -az --delete -e "ssh $SSH_OPTS" /tmp/viikly-deploy/me/ "${ECS_USER}@${ECS_HOST}:/var/www/viikly/me/"
-          rsync -az --delete -e "ssh $SSH_OPTS" /tmp/viikly-deploy/server/ "${ECS_USER}@${ECS_HOST}:/opt/viikly/server/"
-
-          ssh $SSH_OPTS "${ECS_USER}@${ECS_HOST}" "
-            sudo chown -R www-data:www-data /var/www/viikly /opt/viikly /var/lib/viikly &&
-            sudo systemctl restart viikly-api &&
-            sleep 2 &&
-            curl -fsS http://127.0.0.1:3100/api/health
-          "
+          npx wrangler pages deploy apps/portal/dist --project-name=viikly-portal --branch=main
+          npx wrangler pages deploy apps/me/dist --project-name=viikly-me --branch=main

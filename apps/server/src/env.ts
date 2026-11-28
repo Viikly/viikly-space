@@ -1,0 +1,68 @@
+import type { Context } from 'hono';
+
+export interface AppBindings extends Cloudflare.Env {
+  ADMIN_SECRET?: string;
+}
+
+export type AppEnv = {
+  Bindings: AppBindings;
+};
+
+export function getAdminSecret(env: AppBindings): string | null {
+  const secret = env.ADMIN_SECRET?.trim();
+  return secret && secret.length > 0 ? secret : null;
+}
+
+export function getR2PublicBaseUrl(env: AppBindings): string {
+  const raw = String(env.R2_PUBLIC_BASE_URL || 'https://assets.viikly.com').trim();
+  return raw.replace(/\/+$/, '');
+}
+
+export function getCorsOrigins(env: AppBindings): string[] {
+  const raw = String(env.CORS_ORIGINS || 'https://viikly.com,https://me.viikly.com');
+  return raw
+    .split(',')
+    .map((o: string) => o.trim())
+    .filter(Boolean);
+}
+
+export function getRequestHostname(c: Context<AppEnv>): string {
+  const hostHeader = c.req.header('host')?.trim();
+  if (hostHeader) {
+    try {
+      return new URL(`https://${hostHeader}`).hostname.toLowerCase();
+    } catch {
+      // fall through to request URL
+    }
+  }
+  try {
+    return new URL(c.req.url).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+export function isLocalRequestHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
+export function isAdminHostAllowed(c: Context<AppEnv>): boolean {
+  const hostname = getRequestHostname(c);
+  if (!hostname) return false;
+  // Main portal domain strictly isolates admin and upload endpoints (404)
+  if (hostname === 'viikly.com' || hostname === 'www.viikly.com') {
+    return false;
+  }
+
+  const allowed = String(envListOrDefault(c.env.ADMIN_ALLOWED_HOSTS))
+    .split(',')
+    .map((h: string) => h.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (allowed.includes('*')) return true;
+  return allowed.includes(hostname);
+}
+
+function envListOrDefault(raw: string | undefined): string {
+  return raw || 'me.viikly.com,localhost,127.0.0.1';
+}

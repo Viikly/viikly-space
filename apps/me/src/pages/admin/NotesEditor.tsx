@@ -1,10 +1,10 @@
-import { BookOpen, Edit3, Eye, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { BookOpen, Edit3, Eye, ImagePlus, Plus, Trash2, UploadCloud } from 'lucide-react';
+import { useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
 import type { NoteInput, NoteItem } from '@viikly/shared';
-import { apiRequest } from './adminApi';
+import { apiRequest, uploadImageAsset } from './adminApi';
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-sky-400 focus:ring-2 focus:ring-sky-100';
@@ -28,12 +28,27 @@ interface NotesEditorProps {
   onRefresh: () => Promise<void>;
 }
 
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif)$/i;
+
+function isSupportedImageFile(file: File): boolean {
+  return (
+    file.type === 'image/png' ||
+    file.type === 'image/jpeg' ||
+    file.type === 'image/webp' ||
+    file.type === 'image/gif' ||
+    IMAGE_EXT_RE.test(file.name)
+  );
+}
+
 export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<NoteInput>(EMPTY_NOTE);
   const [tagsRaw, setTagsRaw] = useState('');
   const [previewMode, setPreviewMode] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const [dragActive, setDragActive] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const startEdit = (item: NoteItem) => {
     setEditingId(item.id);
@@ -55,6 +70,79 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
     setForm(EMPTY_NOTE);
     setTagsRaw('');
     setPreviewMode(false);
+  };
+
+  const uploadAndInsertImages = async (files: File[]) => {
+    const imageFiles = files.filter(isSupportedImageFile);
+    if (imageFiles.length === 0) {
+      onNotify('仅支持上传 PNG、JPEG、WebP 或 GIF 图片', true);
+      return;
+    }
+
+    setPreviewMode(false);
+
+    for (const file of imageFiles) {
+      const tokenId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const safeAlt = (file.name.replace(/\.[^.]+$/, '') || 'image').replace(/[\[\]()\r\n]/g, '');
+      const placeholder = `![上传中 ${safeAlt}...](uploading-${tokenId})`;
+
+      const textarea = textareaRef.current;
+      const start = textarea ? textarea.selectionStart : form.contentMd.length;
+      const end = textarea ? textarea.selectionEnd : form.contentMd.length;
+
+      setForm((prev) => {
+        const current = prev.contentMd;
+        const posStart = Math.min(start, current.length);
+        const posEnd = Math.min(end, current.length);
+        const prefix = posStart > 0 && current[posStart - 1] !== '\n' ? '\n' : '';
+        const suffix = posEnd < current.length && current[posEnd] !== '\n' ? '\n' : '';
+        return {
+          ...prev,
+          contentMd: `${current.slice(0, posStart)}${prefix}${placeholder}${suffix}${current.slice(posEnd)}`,
+        };
+      });
+
+      setUploadingCount((c) => c + 1);
+      try {
+        const asset = await uploadImageAsset(file);
+        const finalMd = `![${safeAlt}](${asset.url})`;
+        setForm((prev) => ({
+          ...prev,
+          contentMd: prev.contentMd.includes(placeholder)
+            ? prev.contentMd.replace(placeholder, finalMd)
+            : `${prev.contentMd}\n${finalMd}\n`,
+        }));
+        onNotify(`图片已上传至 R2：${asset.url}`);
+        await onRefresh();
+      } catch (err) {
+        setForm((prev) => ({
+          ...prev,
+          contentMd: prev.contentMd.replace(placeholder, ''),
+        }));
+        onNotify(err instanceof Error ? err.message : '图片上传失败', true);
+      } finally {
+        setUploadingCount((c) => Math.max(0, c - 1));
+      }
+    }
+  };
+
+  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const pastedFiles = Array.from(e.clipboardData?.files || []).filter(isSupportedImageFile);
+    if (pastedFiles.length === 0) return;
+    e.preventDefault();
+    await uploadAndInsertImages(pastedFiles);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    const droppedFiles = Array.from(e.dataTransfer?.files || []).filter(isSupportedImageFile);
+    if (droppedFiles.length > 0) {
+      await uploadAndInsertImages(droppedFiles);
+    } else if (e.dataTransfer?.files?.length) {
+      onNotify('仅支持拖入 PNG、JPEG、WebP 或 GIF 图片', true);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -116,6 +204,21 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
             {editingId ? `编辑手记 #${editingId}` : '撰写学习手记 (Markdown)'}
           </h3>
           <div className="flex items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 transition-colors hover:bg-sky-100">
+              <ImagePlus className="h-3.5 w-3.5" />
+              <span>{uploadingCount > 0 ? `上传中 (${uploadingCount})` : '插入图片'}</span>
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  if (files.length) void uploadAndInsertImages(files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
             <button
               type="button"
               onClick={() => setPreviewMode((prev) => !prev)}
@@ -148,7 +251,7 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
               className={INPUT_CLASS}
               value={form.slug}
               onChange={(e) => setForm({ ...form, slug: e.target.value })}
-              placeholder="sqlite-wal-notes"
+              placeholder="cloudflare-d1-notes"
             />
           </div>
           <div>
@@ -170,7 +273,7 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
             className={INPUT_CLASS}
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
-            placeholder="深入理解 SQLite WAL 模式..."
+            placeholder="深入理解 Cloudflare D1 与 R2 图床..."
           />
         </div>
 
@@ -192,7 +295,7 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
               className={INPUT_CLASS}
               value={tagsRaw}
               onChange={(e) => setTagsRaw(e.target.value)}
-              placeholder="Node 24, SQLite, Nginx"
+              placeholder="Cloudflare, Workers, D1, R2"
             />
           </div>
           <div>
@@ -207,7 +310,11 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
         </div>
 
         <div>
-          <label className={LABEL_CLASS}>Markdown 正文</label>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="text-xs font-medium text-slate-600">
+              Markdown 正文（支持直接粘贴或拖拽图片上传至 R2）
+            </label>
+          </div>
           {previewMode ? (
             <div className="study-prose max-h-80 overflow-y-auto rounded-xl border border-sky-100 bg-sky-50/35 p-4">
               <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
@@ -215,13 +322,35 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
               </ReactMarkdown>
             </div>
           ) : (
-            <textarea
-              rows={10}
-              required
-              className={`${INPUT_CLASS} font-mono-tech text-xs`}
-              value={form.contentMd}
-              onChange={(e) => setForm({ ...form, contentMd: e.target.value })}
-            />
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleDrop}
+              className={`relative rounded-lg transition-colors ${
+                dragActive ? 'ring-2 ring-sky-400 bg-sky-50/40' : ''
+              }`}
+            >
+              <textarea
+                ref={textareaRef}
+                rows={10}
+                required
+                onPaste={handlePaste}
+                className={`${INPUT_CLASS} font-mono-tech text-xs`}
+                value={form.contentMd}
+                onChange={(e) => setForm({ ...form, contentMd: e.target.value })}
+              />
+              {dragActive ? (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg border-2 border-dashed border-sky-400 bg-sky-50/85 text-xs font-semibold text-sky-700">
+                  <span className="inline-flex items-center gap-1.5">
+                    <UploadCloud className="h-4 w-4" />
+                    松开鼠标立即上传图片至 R2 并插入 Markdown 链接
+                  </span>
+                </div>
+              ) : null}
+            </div>
           )}
         </div>
 
@@ -236,7 +365,7 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
         </label>
 
         <button
-          disabled={busy}
+          disabled={busy || uploadingCount > 0}
           type="submit"
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-700 disabled:opacity-60"
         >

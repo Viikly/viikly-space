@@ -6,9 +6,6 @@ interface ComplianceFooterProps {
 
 export function ComplianceFooter({ compliance }: ComplianceFooterProps) {
   const year = new Date().getFullYear();
-  const psbHref = compliance.psbCode
-    ? `https://beian.mps.gov.cn/#/query/webSearch?code=${encodeURIComponent(compliance.psbCode)}`
-    : 'https://beian.mps.gov.cn/';
 
   return (
     <footer className="relative z-10 mt-10 flex w-full flex-col items-center gap-1.5 px-4 pb-6">
@@ -22,40 +19,11 @@ export function ComplianceFooter({ compliance }: ComplianceFooterProps) {
         </span>
 
         <a
-          href={compliance.icpUrl || 'https://beian.miit.gov.cn/'}
-          target="_blank"
-          rel="noopener noreferrer"
+          href="https://me.viikly.com"
           className="transition-colors hover:text-sky-700"
         >
-          {compliance.icpNumber}
+          me.viikly.com
         </a>
-
-        {compliance.showPsb && compliance.psbNumber ? (
-          <>
-            <span aria-hidden="true" className="hidden text-slate-300 sm:inline">
-              |
-            </span>
-            <a
-              href={psbHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 transition-colors hover:text-sky-700"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="h-3.5 w-3.5 text-sky-600"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M12 2L4 5.5v6c0 5 3.4 9.6 8 10.8 4.6-1.2 8-5.8 8-10.8v-6L12 2z" />
-                <circle cx="12" cy="11" r="2.2" />
-              </svg>
-              <span>{compliance.psbNumber}</span>
-            </a>
-          </>
-        ) : null}
       </div>
 
       <p className="text-center text-[11px] text-slate-600/85 drop-shadow-[0_1px_4px_rgba(255,255,255,0.8)]">

@@ -1,158 +1,89 @@
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import path from 'node:path';
-import type * as NodeSqlite from 'node:sqlite';
-
-const require = createRequire(import.meta.url);
-// Use createRequire so tsup/esbuild preserves the mandatory `node:` prefix for `node:sqlite`
-const { DatabaseSync, backup } = require('node:sqlite') as typeof NodeSqlite;
-import type {
-  MediaAssetItem,
-  NoteInput,
-  NoteItem,
-  PortalConfig,
-  ProfileConfig,
-  ProjectInput,
-  ProjectItem,
-  SiteComplianceConfig,
-  SkillInput,
-  SkillItem,
-  SocialLinkInput,
-  SocialLinkItem,
-  TimelineInput,
-  TimelineItem,
+import {
+  DEFAULT_YUI_DIALOGUES,
+  type BackupPayload,
+  type MediaAssetItem,
+  type NoteInput,
+  type NoteItem,
+  type PortalConfig,
+  type ProfileConfig,
+  type ProjectInput,
+  type ProjectItem,
+  type SiteComplianceConfig,
+  type SkillInput,
+  type SkillItem,
+  type SocialLinkInput,
+  type SocialLinkItem,
+  type TimelineInput,
+  type TimelineItem,
 } from '@viikly/shared';
-import { config } from '../config.js';
-
-fs.mkdirSync(config.dataDir, { recursive: true });
-fs.mkdirSync(config.uploadDir, { recursive: true });
-
-export const dbPath = path.join(config.dataDir, 'viikly.db');
-export const db = new DatabaseSync(dbPath);
-
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA synchronous = NORMAL;
-  PRAGMA foreign_keys = ON;
-  PRAGMA busy_timeout = 5000;
-
-  CREATE TABLE IF NOT EXISTS site_config (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS projects (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slug TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL,
-    subdomain_url TEXT NOT NULL,
-    subdomain_label TEXT NOT NULL,
-    summary TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    cover_url TEXT NOT NULL DEFAULT '',
-    accent_color TEXT NOT NULL DEFAULT '#0EA5E9',
-    category TEXT NOT NULL,
-    tech_tags TEXT NOT NULL DEFAULT '[]',
-    status TEXT NOT NULL DEFAULT 'LIVE',
-    show_on_portal INTEGER NOT NULL DEFAULT 0,
-    show_on_me INTEGER NOT NULL DEFAULT 1,
-    sort_order INTEGER NOT NULL DEFAULT 100,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS skills (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    category TEXT NOT NULL,
-    name TEXT NOT NULL,
-    level INTEGER NOT NULL DEFAULT 3,
-    badge_text TEXT NOT NULL DEFAULT '',
-    sort_order INTEGER NOT NULL DEFAULT 100
-  );
-
-  CREATE TABLE IF NOT EXISTS timeline (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    period TEXT NOT NULL,
-    title TEXT NOT NULL,
-    subtitle TEXT NOT NULL DEFAULT '',
-    content TEXT NOT NULL DEFAULT '',
-    tag TEXT NOT NULL DEFAULT 'MILESTONE',
-    sort_order INTEGER NOT NULL DEFAULT 100
-  );
-
-  CREATE TABLE IF NOT EXISTS social_links (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    platform TEXT NOT NULL,
-    handle TEXT NOT NULL,
-    url_or_value TEXT NOT NULL,
-    action_type TEXT NOT NULL DEFAULT 'LINK',
-    icon_key TEXT NOT NULL DEFAULT 'globe',
-    sort_order INTEGER NOT NULL DEFAULT 100
-  );
-
-  CREATE TABLE IF NOT EXISTS media_assets (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    filename TEXT NOT NULL UNIQUE,
-    url TEXT NOT NULL,
-    mime_type TEXT NOT NULL,
-    size_bytes INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS notes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slug TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL,
-    summary TEXT NOT NULL,
-    content_md TEXT NOT NULL,
-    category TEXT NOT NULL DEFAULT 'Engineering',
-    tags TEXT NOT NULL DEFAULT '[]',
-    published INTEGER NOT NULL DEFAULT 1,
-    sort_order INTEGER NOT NULL DEFAULT 100,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-`);
 
 export type ConfigKey = 'compliance' | 'portal' | 'profile';
 
-export function getConfigValue<T>(key: ConfigKey): T | null {
-  const row = db.prepare('SELECT value FROM site_config WHERE key = ?').get(key) as
-    | { value: string }
-    | undefined;
+const FALLBACK_COMPLIANCE: SiteComplianceConfig = {
+  siteName: 'Viikly Space',
+  icpNumber: '',
+  icpUrl: '',
+  psbNumber: '',
+  psbCode: '',
+  showPsb: false,
+  copyrightOwner: 'Viikly',
+  siteLaunchDate: '2026-11-26',
+};
+
+const FALLBACK_PORTAL: PortalConfig = {
+  eyebrow: 'VIIKLY // CLEAR SKY GATEWAY',
+  headline: 'Viikly Space',
+  subheadline: '晴空与水波之下，收容关于设计、全栈工程与独立实验的子域名航线。',
+  ambientNote: '每一枚子域名，都是一座在白昼光影里独立运转的小型观测站。',
+  coordLabel: 'DOMAIN INDEX · VIIKLY.COM',
+};
+
+const FALLBACK_PROFILE: ProfileConfig = {
+  name: 'Viikly',
+  handle: '@viikly',
+  codeId: 'OP-VIIKLY // 01',
+  roles: ['SE Student', 'Web & AI Tinkerer', 'Anime Lover'],
+  bio: '软件工程在读，喜欢写代码、看番，也爱折腾各种奇怪又好玩的小项目。平时在 Web 全栈、AI 应用和环境排坑之间反复横跳，偶尔把灵光一现的想法做成能直接点开的独立站点。',
+  avatarUrl: '',
+  statusText: '刚刚迁移至 Cloudflare 边缘架构，继续折腾有趣的小项目',
+  statusState: 'ONLINE',
+  location: 'Solar System · UTC+1 / UTC+8',
+  motto: 'Coding, anime, and building random little things.',
+  dialogues: DEFAULT_YUI_DIALOGUES,
+};
+
+export async function getConfigValue<T>(db: D1Database, key: ConfigKey): Promise<T | null> {
+  const row = await db
+    .prepare('SELECT value FROM site_config WHERE key = ?')
+    .bind(key)
+    .first<{ value: string }>();
   if (!row) return null;
   return JSON.parse(row.value) as T;
 }
 
-export function setConfigValue<T>(key: ConfigKey, value: T): T {
+export async function setConfigValue<T>(db: D1Database, key: ConfigKey, value: T): Promise<T> {
   const serialized = JSON.stringify(value);
-  db.prepare(
-    `INSERT INTO site_config (key, value, updated_at)
-     VALUES (?, ?, datetime('now'))
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
-  ).run(key, serialized);
+  await db
+    .prepare(
+      `INSERT INTO site_config (key, value, updated_at)
+       VALUES (?, ?, datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+    )
+    .bind(key, serialized)
+    .run();
   return value;
 }
 
-export function hasAnyConfig(): boolean {
-  const row = db.prepare('SELECT COUNT(*) AS count FROM site_config').get() as { count: number };
-  return row.count > 0;
+export async function getComplianceConfig(db: D1Database): Promise<SiteComplianceConfig> {
+  return (await getConfigValue<SiteComplianceConfig>(db, 'compliance')) ?? FALLBACK_COMPLIANCE;
 }
 
-export function hasMetaFlag(key: string): boolean {
-  const row = db.prepare('SELECT 1 AS found FROM site_config WHERE key = ?').get(key) as
-    | { found: number }
-    | undefined;
-  return Boolean(row?.found);
+export async function getPortalConfig(db: D1Database): Promise<PortalConfig> {
+  return (await getConfigValue<PortalConfig>(db, 'portal')) ?? FALLBACK_PORTAL;
 }
 
-export function setMetaFlag(key: string, value = 'true'): void {
-  db.prepare(
-    `INSERT INTO site_config (key, value, updated_at)
-     VALUES (?, ?, datetime('now'))
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
-  ).run(key, value);
+export async function getProfileConfig(db: D1Database): Promise<ProfileConfig> {
+  return (await getConfigValue<ProfileConfig>(db, 'profile')) ?? FALLBACK_PROFILE;
 }
 
 interface RawProjectRow {
@@ -204,26 +135,27 @@ function mapProjectRow(row: RawProjectRow): ProjectItem {
   };
 }
 
-export function listProjects(filter?: { portalOnly?: boolean; meOnly?: boolean }): ProjectItem[] {
+export async function listProjects(
+  db: D1Database,
+  filter?: { portalOnly?: boolean; meOnly?: boolean }
+): Promise<ProjectItem[]> {
   const conditions: string[] = [];
   if (filter?.portalOnly) conditions.push('show_on_portal = 1');
   if (filter?.meOnly) conditions.push('show_on_me = 1');
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  const rows = db
+  const result = await db
     .prepare(`SELECT * FROM projects ${where} ORDER BY sort_order ASC, id ASC`)
-    .all() as unknown as RawProjectRow[];
-  return rows.map(mapProjectRow);
+    .all<RawProjectRow>();
+  return (result.results ?? []).map(mapProjectRow);
 }
 
-export function getProjectById(id: number): ProjectItem | null {
-  const row = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as
-    | RawProjectRow
-    | undefined;
+export async function getProjectById(db: D1Database, id: number): Promise<ProjectItem | null> {
+  const row = await db.prepare('SELECT * FROM projects WHERE id = ?').bind(id).first<RawProjectRow>();
   return row ? mapProjectRow(row) : null;
 }
 
-export function createProject(input: ProjectInput): ProjectItem {
-  const result = db
+export async function createProject(db: D1Database, input: ProjectInput): Promise<ProjectItem> {
+  const result = await db
     .prepare(
       `INSERT INTO projects (
         slug, title, subdomain_url, subdomain_label, summary, description,
@@ -231,7 +163,7 @@ export function createProject(input: ProjectInput): ProjectItem {
         show_on_portal, show_on_me, sort_order
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(
+    .bind(
       input.slug,
       input.title,
       input.subdomainUrl,
@@ -246,14 +178,19 @@ export function createProject(input: ProjectInput): ProjectItem {
       input.showOnPortal ? 1 : 0,
       input.showOnMe ? 1 : 0,
       input.sortOrder
-    );
-  const created = getProjectById(Number(result.lastInsertRowid));
+    )
+    .run();
+  const created = await getProjectById(db, Number(result.meta.last_row_id));
   if (!created) throw new Error('Failed to load newly created project');
   return created;
 }
 
-export function updateProject(id: number, input: ProjectInput): ProjectItem | null {
-  const result = db
+export async function updateProject(
+  db: D1Database,
+  id: number,
+  input: ProjectInput
+): Promise<ProjectItem | null> {
+  const result = await db
     .prepare(
       `UPDATE projects SET
         slug = ?, title = ?, subdomain_url = ?, subdomain_label = ?,
@@ -262,7 +199,7 @@ export function updateProject(id: number, input: ProjectInput): ProjectItem | nu
         show_on_me = ?, sort_order = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
-    .run(
+    .bind(
       input.slug,
       input.title,
       input.subdomainUrl,
@@ -278,14 +215,15 @@ export function updateProject(id: number, input: ProjectInput): ProjectItem | nu
       input.showOnMe ? 1 : 0,
       input.sortOrder,
       id
-    );
-  if (result.changes === 0) return null;
-  return getProjectById(id);
+    )
+    .run();
+  if ((result.meta.changes ?? 0) === 0) return null;
+  return getProjectById(db, id);
 }
 
-export function deleteProject(id: number): boolean {
-  const result = db.prepare('DELETE FROM projects WHERE id = ?').run(id);
-  return Number(result.changes) > 0;
+export async function deleteProject(db: D1Database, id: number): Promise<boolean> {
+  const result = await db.prepare('DELETE FROM projects WHERE id = ?').bind(id).run();
+  return (result.meta.changes ?? 0) > 0;
 }
 
 interface RawSkillRow {
@@ -308,38 +246,43 @@ function mapSkillRow(row: RawSkillRow): SkillItem {
   };
 }
 
-export function listSkills(): SkillItem[] {
-  const rows = db
+export async function listSkills(db: D1Database): Promise<SkillItem[]> {
+  const result = await db
     .prepare('SELECT * FROM skills ORDER BY sort_order ASC, id ASC')
-    .all() as unknown as RawSkillRow[];
-  return rows.map(mapSkillRow);
+    .all<RawSkillRow>();
+  return (result.results ?? []).map(mapSkillRow);
 }
 
-export function createSkill(input: SkillInput): SkillItem {
-  const result = db
-    .prepare(
-      'INSERT INTO skills (category, name, level, badge_text, sort_order) VALUES (?, ?, ?, ?, ?)'
-    )
-    .run(input.category, input.name, input.level, input.badgeText, input.sortOrder);
-  const row = db
+export async function createSkill(db: D1Database, input: SkillInput): Promise<SkillItem> {
+  const result = await db
+    .prepare('INSERT INTO skills (category, name, level, badge_text, sort_order) VALUES (?, ?, ?, ?, ?)')
+    .bind(input.category, input.name, input.level, input.badgeText, input.sortOrder)
+    .run();
+  const row = await db
     .prepare('SELECT * FROM skills WHERE id = ?')
-    .get(Number(result.lastInsertRowid)) as unknown as RawSkillRow;
+    .bind(Number(result.meta.last_row_id))
+    .first<RawSkillRow>();
+  if (!row) throw new Error('Failed to load newly created skill');
   return mapSkillRow(row);
 }
 
-export function updateSkill(id: number, input: SkillInput): SkillItem | null {
-  const result = db
-    .prepare(
-      'UPDATE skills SET category = ?, name = ?, level = ?, badge_text = ?, sort_order = ? WHERE id = ?'
-    )
-    .run(input.category, input.name, input.level, input.badgeText, input.sortOrder, id);
-  if (result.changes === 0) return null;
-  const row = db.prepare('SELECT * FROM skills WHERE id = ?').get(id) as unknown as RawSkillRow;
-  return mapSkillRow(row);
+export async function updateSkill(
+  db: D1Database,
+  id: number,
+  input: SkillInput
+): Promise<SkillItem | null> {
+  const result = await db
+    .prepare('UPDATE skills SET category = ?, name = ?, level = ?, badge_text = ?, sort_order = ? WHERE id = ?')
+    .bind(input.category, input.name, input.level, input.badgeText, input.sortOrder, id)
+    .run();
+  if ((result.meta.changes ?? 0) === 0) return null;
+  const row = await db.prepare('SELECT * FROM skills WHERE id = ?').bind(id).first<RawSkillRow>();
+  return row ? mapSkillRow(row) : null;
 }
 
-export function deleteSkill(id: number): boolean {
-  return Number(db.prepare('DELETE FROM skills WHERE id = ?').run(id).changes) > 0;
+export async function deleteSkill(db: D1Database, id: number): Promise<boolean> {
+  const result = await db.prepare('DELETE FROM skills WHERE id = ?').bind(id).run();
+  return (result.meta.changes ?? 0) > 0;
 }
 
 interface RawTimelineRow {
@@ -364,38 +307,45 @@ function mapTimelineRow(row: RawTimelineRow): TimelineItem {
   };
 }
 
-export function listTimeline(): TimelineItem[] {
-  const rows = db
+export async function listTimeline(db: D1Database): Promise<TimelineItem[]> {
+  const result = await db
     .prepare('SELECT * FROM timeline ORDER BY sort_order ASC, id ASC')
-    .all() as unknown as RawTimelineRow[];
-  return rows.map(mapTimelineRow);
+    .all<RawTimelineRow>();
+  return (result.results ?? []).map(mapTimelineRow);
 }
 
-export function createTimeline(input: TimelineInput): TimelineItem {
-  const result = db
-    .prepare(
-      'INSERT INTO timeline (period, title, subtitle, content, tag, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
-    )
-    .run(input.period, input.title, input.subtitle, input.content, input.tag, input.sortOrder);
-  const row = db
+export async function createTimeline(db: D1Database, input: TimelineInput): Promise<TimelineItem> {
+  const result = await db
+    .prepare('INSERT INTO timeline (period, title, subtitle, content, tag, sort_order) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(input.period, input.title, input.subtitle, input.content, input.tag, input.sortOrder)
+    .run();
+  const row = await db
     .prepare('SELECT * FROM timeline WHERE id = ?')
-    .get(Number(result.lastInsertRowid)) as unknown as RawTimelineRow;
+    .bind(Number(result.meta.last_row_id))
+    .first<RawTimelineRow>();
+  if (!row) throw new Error('Failed to load newly created timeline item');
   return mapTimelineRow(row);
 }
 
-export function updateTimeline(id: number, input: TimelineInput): TimelineItem | null {
-  const result = db
+export async function updateTimeline(
+  db: D1Database,
+  id: number,
+  input: TimelineInput
+): Promise<TimelineItem | null> {
+  const result = await db
     .prepare(
       'UPDATE timeline SET period = ?, title = ?, subtitle = ?, content = ?, tag = ?, sort_order = ? WHERE id = ?'
     )
-    .run(input.period, input.title, input.subtitle, input.content, input.tag, input.sortOrder, id);
-  if (result.changes === 0) return null;
-  const row = db.prepare('SELECT * FROM timeline WHERE id = ?').get(id) as unknown as RawTimelineRow;
-  return mapTimelineRow(row);
+    .bind(input.period, input.title, input.subtitle, input.content, input.tag, input.sortOrder, id)
+    .run();
+  if ((result.meta.changes ?? 0) === 0) return null;
+  const row = await db.prepare('SELECT * FROM timeline WHERE id = ?').bind(id).first<RawTimelineRow>();
+  return row ? mapTimelineRow(row) : null;
 }
 
-export function deleteTimeline(id: number): boolean {
-  return Number(db.prepare('DELETE FROM timeline WHERE id = ?').run(id).changes) > 0;
+export async function deleteTimeline(db: D1Database, id: number): Promise<boolean> {
+  const result = await db.prepare('DELETE FROM timeline WHERE id = ?').bind(id).run();
+  return (result.meta.changes ?? 0) > 0;
 }
 
 interface RawSocialRow {
@@ -420,55 +370,47 @@ function mapSocialRow(row: RawSocialRow): SocialLinkItem {
   };
 }
 
-export function listSocials(): SocialLinkItem[] {
-  const rows = db
+export async function listSocials(db: D1Database): Promise<SocialLinkItem[]> {
+  const result = await db
     .prepare('SELECT * FROM social_links ORDER BY sort_order ASC, id ASC')
-    .all() as unknown as RawSocialRow[];
-  return rows.map(mapSocialRow);
+    .all<RawSocialRow>();
+  return (result.results ?? []).map(mapSocialRow);
 }
 
-export function createSocial(input: SocialLinkInput): SocialLinkItem {
-  const result = db
+export async function createSocial(db: D1Database, input: SocialLinkInput): Promise<SocialLinkItem> {
+  const result = await db
     .prepare(
       'INSERT INTO social_links (platform, handle, url_or_value, action_type, icon_key, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
     )
-    .run(
-      input.platform,
-      input.handle,
-      input.urlOrValue,
-      input.actionType,
-      input.iconKey,
-      input.sortOrder
-    );
-  const row = db
+    .bind(input.platform, input.handle, input.urlOrValue, input.actionType, input.iconKey, input.sortOrder)
+    .run();
+  const row = await db
     .prepare('SELECT * FROM social_links WHERE id = ?')
-    .get(Number(result.lastInsertRowid)) as unknown as RawSocialRow;
+    .bind(Number(result.meta.last_row_id))
+    .first<RawSocialRow>();
+  if (!row) throw new Error('Failed to load newly created social link');
   return mapSocialRow(row);
 }
 
-export function updateSocial(id: number, input: SocialLinkInput): SocialLinkItem | null {
-  const result = db
+export async function updateSocial(
+  db: D1Database,
+  id: number,
+  input: SocialLinkInput
+): Promise<SocialLinkItem | null> {
+  const result = await db
     .prepare(
       'UPDATE social_links SET platform = ?, handle = ?, url_or_value = ?, action_type = ?, icon_key = ?, sort_order = ? WHERE id = ?'
     )
-    .run(
-      input.platform,
-      input.handle,
-      input.urlOrValue,
-      input.actionType,
-      input.iconKey,
-      input.sortOrder,
-      id
-    );
-  if (result.changes === 0) return null;
-  const row = db
-    .prepare('SELECT * FROM social_links WHERE id = ?')
-    .get(id) as unknown as RawSocialRow;
-  return mapSocialRow(row);
+    .bind(input.platform, input.handle, input.urlOrValue, input.actionType, input.iconKey, input.sortOrder, id)
+    .run();
+  if ((result.meta.changes ?? 0) === 0) return null;
+  const row = await db.prepare('SELECT * FROM social_links WHERE id = ?').bind(id).first<RawSocialRow>();
+  return row ? mapSocialRow(row) : null;
 }
 
-export function deleteSocial(id: number): boolean {
-  return Number(db.prepare('DELETE FROM social_links WHERE id = ?').run(id).changes) > 0;
+export async function deleteSocial(db: D1Database, id: number): Promise<boolean> {
+  const result = await db.prepare('DELETE FROM social_links WHERE id = ?').bind(id).run();
+  return (result.meta.changes ?? 0) > 0;
 }
 
 interface RawMediaRow {
@@ -480,34 +422,7 @@ interface RawMediaRow {
   created_at: string;
 }
 
-export function listMediaAssets(): MediaAssetItem[] {
-  const rows = db
-    .prepare('SELECT * FROM media_assets ORDER BY id DESC')
-    .all() as unknown as RawMediaRow[];
-  return rows.map((row) => ({
-    id: row.id,
-    filename: row.filename,
-    url: row.url,
-    mimeType: row.mime_type,
-    sizeBytes: row.size_bytes,
-    createdAt: row.created_at,
-  }));
-}
-
-export function recordMediaAsset(
-  filename: string,
-  url: string,
-  mimeType: string,
-  sizeBytes: number
-): MediaAssetItem {
-  const result = db
-    .prepare(
-      'INSERT INTO media_assets (filename, url, mime_type, size_bytes) VALUES (?, ?, ?, ?)'
-    )
-    .run(filename, url, mimeType, sizeBytes);
-  const row = db
-    .prepare('SELECT * FROM media_assets WHERE id = ?')
-    .get(Number(result.lastInsertRowid)) as unknown as RawMediaRow;
+function mapMediaRow(row: RawMediaRow): MediaAssetItem {
   return {
     id: row.id,
     filename: row.filename,
@@ -518,8 +433,36 @@ export function recordMediaAsset(
   };
 }
 
-export function deleteMediaAssetByFilename(filename: string): boolean {
-  return Number(db.prepare('DELETE FROM media_assets WHERE filename = ?').run(filename).changes) > 0;
+export async function listMediaAssets(db: D1Database): Promise<MediaAssetItem[]> {
+  const result = await db.prepare('SELECT * FROM media_assets ORDER BY id DESC').all<RawMediaRow>();
+  return (result.results ?? []).map(mapMediaRow);
+}
+
+export async function recordMediaAsset(
+  db: D1Database,
+  filename: string,
+  url: string,
+  mimeType: string,
+  sizeBytes: number
+): Promise<MediaAssetItem> {
+  const result = await db
+    .prepare('INSERT INTO media_assets (filename, url, mime_type, size_bytes) VALUES (?, ?, ?, ?)')
+    .bind(filename, url, mimeType, sizeBytes)
+    .run();
+  const row = await db
+    .prepare('SELECT * FROM media_assets WHERE id = ?')
+    .bind(Number(result.meta.last_row_id))
+    .first<RawMediaRow>();
+  if (!row) throw new Error('Failed to load recorded media asset');
+  return mapMediaRow(row);
+}
+
+export async function deleteMediaAssetByFilename(db: D1Database, filename: string): Promise<boolean> {
+  const result = await db
+    .prepare('DELETE FROM media_assets WHERE filename = ?')
+    .bind(filename)
+    .run();
+  return (result.meta.changes ?? 0) > 0;
 }
 
 interface RawNoteRow {
@@ -564,40 +507,42 @@ function mapNoteRow(row: RawNoteRow): NoteItem {
   };
 }
 
-export function hasAnyNotes(): boolean {
-  const row = db.prepare('SELECT COUNT(*) AS count FROM notes').get() as { count: number };
-  return row.count > 0;
-}
-
-export function listNotes(filter?: { publishedOnly?: boolean }): NoteItem[] {
+export async function listNotes(
+  db: D1Database,
+  filter?: { publishedOnly?: boolean }
+): Promise<NoteItem[]> {
   const where = filter?.publishedOnly ? 'WHERE published = 1' : '';
-  const rows = db
+  const result = await db
     .prepare(`SELECT * FROM notes ${where} ORDER BY sort_order ASC, id DESC`)
-    .all() as unknown as RawNoteRow[];
-  return rows.map(mapNoteRow);
+    .all<RawNoteRow>();
+  return (result.results ?? []).map(mapNoteRow);
 }
 
-export function getNoteById(id: number): NoteItem | null {
-  const row = db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as RawNoteRow | undefined;
+export async function getNoteById(db: D1Database, id: number): Promise<NoteItem | null> {
+  const row = await db.prepare('SELECT * FROM notes WHERE id = ?').bind(id).first<RawNoteRow>();
   return row ? mapNoteRow(row) : null;
 }
 
-export function getNoteBySlug(slug: string, filter?: { publishedOnly?: boolean }): NoteItem | null {
+export async function getNoteBySlug(
+  db: D1Database,
+  slug: string,
+  filter?: { publishedOnly?: boolean }
+): Promise<NoteItem | null> {
   const query = filter?.publishedOnly
     ? 'SELECT * FROM notes WHERE slug = ? AND published = 1'
     : 'SELECT * FROM notes WHERE slug = ?';
-  const row = db.prepare(query).get(slug) as RawNoteRow | undefined;
+  const row = await db.prepare(query).bind(slug).first<RawNoteRow>();
   return row ? mapNoteRow(row) : null;
 }
 
-export function createNote(input: NoteInput): NoteItem {
-  const result = db
+export async function createNote(db: D1Database, input: NoteInput): Promise<NoteItem> {
+  const result = await db
     .prepare(
       `INSERT INTO notes (
         slug, title, summary, content_md, category, tags, published, sort_order
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(
+    .bind(
       input.slug,
       input.title,
       input.summary,
@@ -606,21 +551,26 @@ export function createNote(input: NoteInput): NoteItem {
       JSON.stringify(input.tags),
       input.published ? 1 : 0,
       input.sortOrder
-    );
-  const created = getNoteById(Number(result.lastInsertRowid));
+    )
+    .run();
+  const created = await getNoteById(db, Number(result.meta.last_row_id));
   if (!created) throw new Error('Failed to load newly created note');
   return created;
 }
 
-export function updateNote(id: number, input: NoteInput): NoteItem | null {
-  const result = db
+export async function updateNote(
+  db: D1Database,
+  id: number,
+  input: NoteInput
+): Promise<NoteItem | null> {
+  const result = await db
     .prepare(
       `UPDATE notes SET
         slug = ?, title = ?, summary = ?, content_md = ?, category = ?,
         tags = ?, published = ?, sort_order = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
-    .run(
+    .bind(
       input.slug,
       input.title,
       input.summary,
@@ -630,39 +580,177 @@ export function updateNote(id: number, input: NoteInput): NoteItem | null {
       input.published ? 1 : 0,
       input.sortOrder,
       id
+    )
+    .run();
+  if ((result.meta.changes ?? 0) === 0) return null;
+  return getNoteById(db, id);
+}
+
+export async function deleteNote(db: D1Database, id: number): Promise<boolean> {
+  const result = await db.prepare('DELETE FROM notes WHERE id = ?').bind(id).run();
+  return (result.meta.changes ?? 0) > 0;
+}
+
+export async function exportFullBackup(db: D1Database): Promise<BackupPayload> {
+  const [compliance, portal, profile, projects, notes, skills, timeline, socials, media] =
+    await Promise.all([
+      getComplianceConfig(db),
+      getPortalConfig(db),
+      getProfileConfig(db),
+      listProjects(db),
+      listNotes(db),
+      listSkills(db),
+      listTimeline(db),
+      listSocials(db),
+      listMediaAssets(db),
+    ]);
+
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    compliance,
+    portal,
+    profile,
+    projects: projects.map(({ id: _id, createdAt: _c, updatedAt: _u, ...rest }) => rest),
+    notes: notes.map(
+      ({ id: _id, readingMinutes: _rm, createdAt: _c, updatedAt: _u, ...rest }) => rest
+    ),
+    skills: skills.map(({ id: _id, ...rest }) => rest),
+    timeline: timeline.map(({ id: _id, ...rest }) => rest),
+    socials: socials.map(({ id: _id, ...rest }) => rest),
+    media: media.map(({ id: _id, ...rest }) => rest),
+  };
+}
+
+/**
+ * Atomically replaces all D1 tables from a validated JSON backup via D1 batch transaction.
+ */
+export async function restoreFullBackup(db: D1Database, payload: BackupPayload): Promise<void> {
+  const statements: D1PreparedStatement[] = [
+    db.prepare('DELETE FROM projects'),
+    db.prepare('DELETE FROM notes'),
+    db.prepare('DELETE FROM skills'),
+    db.prepare('DELETE FROM timeline'),
+    db.prepare('DELETE FROM social_links'),
+    db.prepare('DELETE FROM media_assets'),
+    db
+      .prepare(
+        `INSERT INTO site_config (key, value, updated_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+      )
+      .bind('compliance', JSON.stringify(payload.compliance)),
+    db
+      .prepare(
+        `INSERT INTO site_config (key, value, updated_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+      )
+      .bind('portal', JSON.stringify(payload.portal)),
+    db
+      .prepare(
+        `INSERT INTO site_config (key, value, updated_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+      )
+      .bind('profile', JSON.stringify(payload.profile)),
+  ];
+
+  for (const p of payload.projects) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO projects (
+            slug, title, subdomain_url, subdomain_label, summary, description,
+            cover_url, accent_color, category, tech_tags, status,
+            show_on_portal, show_on_me, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          p.slug,
+          p.title,
+          p.subdomainUrl,
+          p.subdomainLabel,
+          p.summary,
+          p.description,
+          p.coverUrl,
+          p.accentColor,
+          p.category,
+          JSON.stringify(p.techTags),
+          p.status,
+          p.showOnPortal ? 1 : 0,
+          p.showOnMe ? 1 : 0,
+          p.sortOrder
+        )
     );
-  if (result.changes === 0) return null;
-  return getNoteById(id);
-}
-
-export function deleteNote(id: number): boolean {
-  return Number(db.prepare('DELETE FROM notes WHERE id = ?').run(id).changes) > 0;
-}
-
-export function getComplianceConfig(): SiteComplianceConfig {
-  const value = getConfigValue<SiteComplianceConfig>('compliance');
-  if (!value) throw new Error('Missing compliance configuration');
-  return value;
-}
-
-export function getPortalConfig(): PortalConfig {
-  const value = getConfigValue<PortalConfig>('portal');
-  if (!value) throw new Error('Missing portal configuration');
-  return value;
-}
-
-export function getProfileConfig(): ProfileConfig {
-  const value = getConfigValue<ProfileConfig>('profile');
-  if (!value) throw new Error('Missing profile configuration');
-  return value;
-}
-
-export async function createSnapshotBuffer(): Promise<Buffer> {
-  const tmpBackupPath = path.join(config.dataDir, `backup-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
-  try {
-    await backup(db, tmpBackupPath);
-    return await fs.promises.readFile(tmpBackupPath);
-  } finally {
-    await fs.promises.unlink(tmpBackupPath).catch(() => undefined);
   }
+
+  for (const n of payload.notes) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO notes (
+            slug, title, summary, content_md, category, tags, published, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          n.slug,
+          n.title,
+          n.summary,
+          n.contentMd,
+          n.category,
+          JSON.stringify(n.tags),
+          n.published ? 1 : 0,
+          n.sortOrder
+        )
+    );
+  }
+
+  for (const s of payload.skills) {
+    statements.push(
+      db
+        .prepare('INSERT INTO skills (category, name, level, badge_text, sort_order) VALUES (?, ?, ?, ?, ?)')
+        .bind(s.category, s.name, s.level, s.badgeText, s.sortOrder)
+    );
+  }
+
+  for (const t of payload.timeline) {
+    statements.push(
+      db
+        .prepare(
+          'INSERT INTO timeline (period, title, subtitle, content, tag, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+        .bind(t.period, t.title, t.subtitle, t.content, t.tag, t.sortOrder)
+    );
+  }
+
+  for (const link of payload.socials) {
+    statements.push(
+      db
+        .prepare(
+          'INSERT INTO social_links (platform, handle, url_or_value, action_type, icon_key, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+        .bind(
+          link.platform,
+          link.handle,
+          link.urlOrValue,
+          link.actionType,
+          link.iconKey,
+          link.sortOrder
+        )
+    );
+  }
+
+  for (const m of payload.media) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO media_assets (filename, url, mime_type, size_bytes, created_at)
+           VALUES (?, ?, ?, ?, COALESCE(NULLIF(?, ''), datetime('now')))`
+        )
+        .bind(m.filename, m.url, m.mimeType, m.sizeBytes, m.createdAt)
+    );
+  }
+
+  await db.batch(statements);
 }

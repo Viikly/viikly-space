@@ -11,8 +11,8 @@ body:
       options:
         - "portal (viikly.com 晴空水镜)"
         - "me (me.viikly.com FUI 主页 / 手记 / 隐身后台)"
-        - "server & shared (Hono API / SQLite WAL / Zod 契约)"
-        - "infra & deploy (Nginx / systemd / Docker / CI)"
+        - "server & shared (Cloudflare Workers / Hono / D1 / R2 / Zod 契约)"
+        - "infra & deploy (Cloudflare Pages / DNS / Access / WAF / CI)"
     validations:
       required: true
   - type: textarea
@@ -32,9 +32,9 @@ body:
   - type: checkboxes
     id: guardrails
     attributes:
-      label: 红线与合规自检 (Guardrails)
+      label: 红线与安全自检 (Guardrails)
       options:
         - label: 该需求严格遵守白昼高明度美学（无暗黑霓虹 / 无 Three.js / 无境外字体 CDN）
           required: true
-        - label: 公开页面不引入登录、评论、留言或交互式提交表单
+        - label: 公开页面不暴露管理员后台入口；若涉及用户输入或互动表单，已考虑防刷与 XSS 防护
           required: true

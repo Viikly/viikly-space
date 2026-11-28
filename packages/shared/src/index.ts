@@ -32,8 +32,13 @@ export const optionalImageUrlSchema = z
 
 export const SiteComplianceConfigSchema = z.object({
   siteName: z.string().trim().min(1).max(80),
-  icpNumber: z.string().trim().min(1).max(60),
-  icpUrl: httpUrlSchema.default('https://beian.miit.gov.cn/'),
+  icpNumber: z.string().trim().max(60).default(''),
+  icpUrl: z
+    .string()
+    .trim()
+    .max(240)
+    .refine((val) => !val || isHttpOrHttpsUrl(val), 'URL must use http:// or https:// protocol')
+    .default(''),
   psbNumber: z.string().trim().max(80).default(''),
   psbCode: z.string().trim().max(40).default(''),
   showPsb: z.boolean().default(false),
@@ -263,6 +268,36 @@ export interface MediaAssetItem {
   sizeBytes: number;
   createdAt: string;
 }
+
+export interface MediaReconcilePayload {
+  totalInDb: number;
+  totalInR2: number;
+  orphanedInR2: string[];
+  missingInR2: string[];
+}
+
+export const BackupMediaEntrySchema = z.object({
+  filename: z.string().trim().min(1).max(240),
+  url: optionalImageUrlSchema.refine((val) => val.length > 0, 'Media URL must not be empty'),
+  mimeType: z.string().trim().min(1).max(80),
+  sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024),
+  createdAt: z.string().trim().max(64).default(''),
+});
+
+export const BackupPayloadSchema = z.object({
+  version: z.number().int().min(1).default(1),
+  exportedAt: z.string().trim().max(64).optional(),
+  compliance: SiteComplianceConfigSchema,
+  portal: PortalConfigSchema,
+  profile: ProfileConfigSchema,
+  projects: z.array(ProjectInputSchema).max(200),
+  notes: z.array(NoteInputSchema).max(500),
+  skills: z.array(SkillInputSchema).max(200),
+  timeline: z.array(TimelineInputSchema).max(200),
+  socials: z.array(SocialLinkInputSchema).max(100),
+  media: z.array(BackupMediaEntrySchema).max(2000).default([]),
+});
+export type BackupPayload = z.infer<typeof BackupPayloadSchema>;
 
 export interface PortalPublicPayload {
   compliance: SiteComplianceConfig;

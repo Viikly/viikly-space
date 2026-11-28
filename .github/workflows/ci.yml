@@ -1,4 +1,4 @@
-name: CI Quality & Compliance Gate
+name: CI Quality & Security Gate
 
 on:
   pull_request:
@@ -33,8 +33,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build shared package
-        run: pnpm --filter @viikly/shared build
+      - name: Build shared package & generate Wrangler types
+        run: |
+          pnpm --filter @viikly/shared build
+          pnpm --filter @viikly/server run types
 
       - name: Typecheck all workspaces
         run: pnpm -r typecheck
@@ -45,44 +47,54 @@ jobs:
           pnpm --filter @viikly/portal build
           pnpm --filter @viikly/me build
 
-      - name: Verify chunk isolation & compliance guardrails
+      - name: Verify Pages artifacts, chunk isolation & domain guardrails
         run: |
           node - <<'EOF'
           const fs = require('node:fs');
           const path = require('node:path');
 
-          const assetsDir = path.join('apps', 'me', 'dist', 'assets');
-          const files = fs.readdirSync(assetsDir);
-          const manageChunks = files.filter((f) => /^ManagePortal-.*\.js$/.test(f));
-          const indexChunks = files.filter((f) => /^index-.*\.js$/.test(f));
-
-          if (manageChunks.length !== 1) {
-            throw new Error(`Expected 1 lazy ManagePortal chunk, found: ${manageChunks.join(', ')}`);
-          }
-          if (indexChunks.length !== 1) {
-            throw new Error(`Expected 1 me index chunk, found: ${indexChunks.join(', ')}`);
-          }
-
-          const indexCode = fs.readFileSync(path.join(assetsDir, indexChunks[0]), 'utf8');
-          if (indexCode.includes('STEALTH CONSOLE')) {
-            throw new Error('Compliance violation: STEALTH CONSOLE leaked into public me index chunk');
-          }
-          if (indexCode.includes('近况留言')) {
-            throw new Error('Compliance violation: ambiguous wording "近况留言" found in public me index chunk');
-          }
-
           for (const app of ['portal', 'me']) {
+            for (const cfgFile of ['_redirects', '_headers', 'robots.txt']) {
+              const p = path.join('apps', app, 'dist', cfgFile);
+              if (!fs.existsSync(p)) {
+                throw new Error(`Missing required Cloudflare Pages file in dist: ${p}`);
+              }
+            }
             const robots = fs.readFileSync(path.join('apps', app, 'dist', 'robots.txt'), 'utf8');
             if (/manage-portal|\/api\/admin/i.test(robots)) {
               throw new Error(`Security violation: ${app}/dist/robots.txt exposes admin paths`);
             }
           }
 
-          console.log('CI Guardrails OK:', {
-            manageChunk: manageChunks[0],
-            indexChunk: indexChunks[0],
-          });
+          const assetsDir = path.join('apps', 'me', 'dist', 'assets');
+          const files = fs.readdirSync(assetsDir);
+          const manageChunks = files.filter((f) => /^ManagePortal-.*\.js$/.test(f));
+          const indexChunks = files.filter((f) => /^index-.*\.js$/.test(f));
+
+          if (manageChunks.length !== 1 || indexChunks.length !== 1) {
+            throw new Error(`Unexpected me chunks: manage=${manageChunks.join(',')}, index=${indexChunks.join(',')}`);
+          }
+
+          const indexCode = fs.readFileSync(path.join(assetsDir, indexChunks[0]), 'utf8');
+          if (indexCode.includes('STEALTH CONSOLE')) {
+            throw new Error('Guardrail violation in public me index chunk');
+          }
+
+          for (const app of ['portal', 'me']) {
+            const appAssets = path.join('apps', app, 'dist', 'assets');
+            for (const f of fs.readdirSync(appAssets).filter((x) => x.endsWith('.js'))) {
+              const content = fs.readFileSync(path.join(appAssets, f), 'utf8');
+              if (/\.(pages|workers|r2)\.dev/i.test(content)) {
+                throw new Error(`Forbidden default Cloudflare domain found in ${app}/dist/assets/${f}`);
+              }
+            }
+          }
+
+          console.log('CI Cloudflare Guardrails OK');
           EOF
 
       - name: Run server security regression tests
         run: pnpm --filter @viikly/server run test:security
+
+      - name: Run real Wrangler local E2E integration tests
+        run: pnpm --filter @viikly/server run test:e2e

@@ -287,13 +287,13 @@ export function ProjectsEditor({
         </div>
 
         <div>
-          <label className={LABEL_CLASS}>项目封面图 URL (可直接上传转 WebP)</label>
+          <label className={LABEL_CLASS}>项目封面图 URL (可直接上传至 R2)</label>
           <div className="flex gap-2">
             <input
               className={INPUT_CLASS}
               value={form.coverUrl}
               onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
-              placeholder="/uploads/xxx.webp 或留空使用默认 FUI 图样"
+              placeholder="https://assets.viikly.com/uploads/... 或留空使用默认 FUI 图样"
             />
             <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700 hover:bg-sky-100">
               <Upload className="h-3.5 w-3.5" />

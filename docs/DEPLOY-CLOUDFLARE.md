@@ -1,0 +1,144 @@
+# Cloudflare Pages + Workers + D1 + R2 全栈部署与迁移指南
+
+本手册指导你将 `viikly.com`、`me.viikly.com` 与 `assets.viikly.com` 完整部署到 **Cloudflare 免费/按量架构**，同时完整保留现有的 **阿里云企业邮箱** 解析记录（零中断收发邮件）。
+
+---
+
+## 1. 架构拓扑与域名规划
+
+| 组件 | 部署形态 | 自定义域名 | 说明 |
+| :--- | :--- | :--- | :--- |
+| 主站传送门 (`apps/portal`) | Cloudflare Pages (`viikly-portal`) | `viikly.com`（`www.viikly.com` 重定向） | 纯静态高并发白昼晴空门户 |
+| 个人档案与隐身后台 (`apps/me`) | Cloudflare Pages (`viikly-me`) | `me.viikly.com` | Bento 主页、学习手记与 `/manage-portal` |
+| 统一 API 后端 (`apps/server`) | Cloudflare Worker (`viikly-api`) | 路由 `viikly.com/api/*` + `me.viikly.com/api/*` | Worker 路由优先级高于 Pages 静态回退 |
+| 关系型数据库 | Cloudflare D1 (`viikly-db`) | Worker 绑定 `env.DB` | 异步 SQLite 存储配置、手记、项目等 |
+| 图片对象存储 | Cloudflare R2 (`viikly-assets`) | `assets.viikly.com` | 全站图床自定义域名，全球边缘缓存 |
+
+---
+
+## 2. 免费额度与潜在费用边界（2026-11 核实）
+
+- **Cloudflare Pages**：静态请求 & 带宽无限免费（Free 套餐单项目最多 20,000 文件、单文件 ≤ 25 MiB），无需信用卡。
+- **Cloudflare Workers Free**：每天 **100,000 次请求**、每次请求 **10 ms CPU 时间**（仅计 JS/Wasm 执行时间，不含 D1/R2 异步网络等待）、128 MB 内存（个人站轻量 API 实际单次仅 ~1–2 ms CPU）；超额按 `1027` 拦截不扣费。
+- **Cloudflare D1 Free**：**单库上限 500 MB**、账号总容量 **5 GB**（最多 10 库）、每天 **5,000,000 行读**、**100,000 行写**，Time Travel 点时间恢复保留 **7 天**；Free 方案触及上限会拒绝超额写入而**不会自动扣费**。
+- **Cloudflare R2**：每月免费 **10 GB** 存储、**100 万次 Class A（写入）**、**1,000 万次 Class B（读取）**、**公网出站流量 $0（永久免费）**。
+  - **注意（开通与无硬上限风险）**：R2 与 Cloudflare Zero Trust Access（50 席位内免费）属于按量/团队产品，开通 R2 需在控制台绑定支付方式并通过 Dashboard 点开启用开关；**R2 目前不支持原生硬性消费封顶（Hard Cap）**，超额会继续计费。因此务必在账号下开启 **`$1` 月度 Budget Alert 邮件告警**，保持 `r2.dev` 关闭，并为 `assets.viikly.com` 配置 **忽略 Query String 的 Cache Rule**，防止恶意随机参数绕过缓存消耗 Class B 次数。
+- **WAF 与限流免费额度**：每个 Free 域名区包含 **5 条 WAF Custom Rules**（仅支持 `contains`/`starts_with`/`ends_with`/`eq` 等操作符，不支持 `matches` 正则）与 **1 条 Rate Limiting Rule**（10 秒统计窗口，推荐配给 `me.viikly.com` 的 `/api/admin/auth/login` 与 `/api/upload`）。
+
+---
+
+## 3. 从本地到 Cloudflare 上线的完整操作步骤
+
+### Step 1：创建 D1 数据库并回填 `database_id`
+```bash
+cd apps/server
+npx wrangler login
+npx wrangler d1 create viikly-db
+```
+将终端输出的 `database_id` 填入 `apps/server/wrangler.jsonc` 的 `d1_databases[0].database_id`。
+
+### Step 2：创建 R2 存储桶并绑定自定义域名 `assets.viikly.com`
+```bash
+npx wrangler r2 bucket create viikly-assets
+```
+在 Cloudflare Dashboard → **R2 → `viikly-assets` → Settings → Custom Domains** 添加 **`assets.viikly.com`**（不要开启未绑定自定义域名的 `r2.dev` 公开测试链接）。
+
+### Step 3：初始化 D1 表结构与数据
+- **全新初始化（幂等，安全不覆盖已有数据）**：
+  ```bash
+  npx wrangler d1 execute viikly-db --remote --file=schema.sql
+  npx wrangler d1 execute viikly-db --remote --file=seed.sql
+  ```
+- **或从旧阿里云 ECS SQLite 数据全量迁移**：
+  1. 将旧服务器备份出的 `viikly.db` 下载到本地安全目录；
+  2. 执行导出脚本（`--strip-beian` 自动清理备案字段，并将 `/uploads/...` 重写为 `https://assets.viikly.com/uploads/...`）：
+     ```bash
+     pnpm --filter @viikly/server exec tsx scripts/export-sqlite-to-d1.mts /path/to/viikly.db --out-dir ./migration-out --strip-beian --r2-base https://assets.viikly.com
+     ```
+  3. 先用 `rclone` 或 `wrangler r2 object put` 把旧 `/var/lib/viikly/uploads/*` 上传到 R2 桶对应 `uploads/...` 键路径；
+  4. 导入 D1：
+     ```bash
+     npx wrangler d1 execute viikly-db --remote --file=schema.sql
+     npx wrangler d1 execute viikly-db --remote --file=./migration-out/d1-import.sql
+     ```
+
+### Step 4：配置密钥并部署 Workers API（`viikly-api`）
+1. 注入管理员强密钥（至少 32 位随机字符）：
+   ```bash
+   npx wrangler secret put ADMIN_SECRET
+   ```
+2. 启用生产路由并关闭默认 `workers.dev` 与预览 URL：
+   在 `apps/server/wrangler.jsonc` 中设置 `"workers_dev": false`、`"preview_urls": false`，并启用 `"routes"`：
+   ```jsonc
+   "routes": [
+     { "pattern": "viikly.com/api/*", "zone_name": "viikly.com" },
+     { "pattern": "me.viikly.com/api/*", "zone_name": "viikly.com" }
+   ]
+   ```
+3. 部署 Worker：
+   ```bash
+   pnpm --filter @viikly/server run build
+   pnpm --filter @viikly/server run deploy
+   ```
+
+### Step 5：部署双前端 Pages 并绑定自定义域名
+```bash
+# 构建双站产物（自动包含 dist/_redirects 与 dist/_headers）
+pnpm --filter @viikly/shared build
+pnpm --filter @viikly/portal build
+pnpm --filter @viikly/me build
+
+# Wrangler 4.x 创建经典 Pages 项目（加 --force 或通过 Dashboard/API 预建项目）并发布
+npx wrangler pages project create viikly-portal --production-branch=main --force
+npx wrangler pages deploy apps/portal/dist --project-name=viikly-portal --branch=main
+
+npx wrangler pages project create viikly-me --production-branch=main --force
+npx wrangler pages deploy apps/me/dist --project-name=viikly-me --branch=main
+```
+在 Cloudflare Dashboard 分别为两个 Pages 项目绑定自定义域名：
+- `viikly-portal` → `viikly.com` 与 `www.viikly.com`（另配 Dynamic Redirect Rule 将 `www.viikly.com/*` 301 重定向至 `https://viikly.com/*`）
+- `viikly-me` → `me.viikly.com`
+
+### Step 6：Zero Trust Access、WAF 与防刷规则加固（切流前必做）
+1. **Zero Trust Access 外层锁**：
+   - **生产管理路径**：保护 `me.viikly.com/manage-portal`、`me.viikly.com/manage-portal/*`、`me.viikly.com/api/admin/*` 与 `me.viikly.com/api/upload`（仅允许管理员邮箱 OTP 登录）。
+   - **默认域与预览域锁死**：分别保护 `viikly-portal.pages.dev` / `*.viikly-portal.pages.dev` 与 `viikly-me.pages.dev` / `*.viikly-me.pages.dev`，防止绕过正式域名策略或泄露预览站点。
+2. **Zone WAF / 限流 / 缓存规则**：
+   - 在 **Security → WAF → Custom rules** 拦截敏感扫描路径（`.env`、`.git`、`.php`、`wp-admin`）及主站 `viikly.com` 对 `/manage-portal`、`/api/admin/*`、`/api/upload` 的探测；
+   - 在 **Rate limiting rules** 为 `me.viikly.com` 的 `/api/admin/auth/login` 与 `/api/upload` 配置 10s 窗口限流；
+   - 在 **Caching → Cache Rules** 为 `assets.viikly.com` 配置强缓存 TTL 并勾选忽略 Query String，同时在账号 Notifications 设置 `$1` Monthly Budget Alert。
+
+---
+
+## 4. DNS 迁移与保留阿里云企业邮箱（MX / SPF / DKIM / DMARC）
+
+切换域名 NS 到 Cloudflare 前，**千万不要丢失企业邮箱记录**，按以下步骤零中断迁移：
+
+1. **在阿里云云解析 DNS 导出所有记录**（或完整截图备份），并逐条核对以下企业邮必备记录：
+
+| 类型 | 主机记录 | 记录值 / 指向 | 优先级 | Cloudflare 代理状态 |
+| :--- | :--- | :--- | :---: | :--- |
+| `MX` | `@` | `mx1.qiye.aliyun.com` / `mx2.qiye.aliyun.com` / `mx3.qiye.aliyun.com` | `5` / `10` / `15` | **灰云（DNS Only）** |
+| `TXT` | `@` | `v=spf1 include:spf.qiye.aliyun.com -all` | — | **灰云（DNS Only）** |
+| `TXT` | `default._domainkey` | 阿里云控制台完整的 `v=DKIM1; k=rsa; p=...` 公钥全文 | — | **灰云（DNS Only）** |
+| `TXT` | `_dmarc` | `v=DMARC1; p=none`（或你自定义的 DMARC 策略） | — | **灰云（DNS Only）** |
+| `CNAME` | `mail` / `smtp` / `imap` / `pop3` | `qiye.aliyun.com` / `smtp.qiye.aliyun.com` / `imap.qiye.aliyun.com` / `pop.qiye.aliyun.com` | — | **灰云（DNS Only）** |
+
+2. **在 Cloudflare 添加站点 `viikly.com`**：
+   - **关键点**：所有邮件相关记录（`MX`、`TXT` 与 `mail`/`smtp`/`imap`/`pop3`）**绝对不能开启橙色云朵代理（必须保持 DNS Only 灰云）**；Web 记录（`viikly.com`、`www`、`me`、`assets`）开启代理橙云并由 Pages/R2 托管。
+3. **去阿里云域名控制台把 DNS 服务器（NS）改为 Cloudflare 分配的两条 NS 地址**。
+4. **切换后 10 分钟内完成双向验证**：
+   - 使用外部邮箱给 `hello@viikly.com` 发信，并用 `hello@viikly.com` 回复一封测试邮件确认 SPF/DKIM 通过；
+   - 访问 `https://viikly.com`、`https://me.viikly.com`、`https://viikly.com/api/health` 与后台上传功能确认全链路通畅。
+
+---
+
+## 5. R2 图床数据备份与数据库一致性运维
+
+1. **结构化数据备份与恢复**：
+   - 登录 `https://me.viikly.com/manage-portal` 点击 **「导出 JSON 备份」** 下载完整快照，支持随时通过 **「导入 JSON 恢复」** 走 D1 原子事务恢复；
+   - 命令行全量 SQL 备份：`npx wrangler d1 export viikly-db --remote --output=./viikly-d1-backup.sql`。
+2. **R2 图片资产独立备份与恢复**：
+   - 使用 `rclone` 配置 Cloudflare R2（S3 兼容 API）每日/定期全量拉取同步：`rclone sync cf-r2:viikly-assets ./backups/r2-assets`；恢复时反向执行 `rclone copy ./backups/r2-assets cf-r2:viikly-assets`。
+3. **D1 ↔ R2 一致性校验**：
+   - 后台「社交渠道 & R2 图库」内置 **「R2 一致性检查」**（调用 `GET /api/admin/uploads/reconcile`），自动比对 `media_assets` 表与 R2 `BUCKET.list('uploads/')`，即时发现并定位孤儿对象（`orphanedInR2`）或失效记录（`missingInR2`）。

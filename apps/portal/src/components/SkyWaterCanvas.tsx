@@ -33,7 +33,7 @@ const FRAGMENT_SHADER = `
   uniform vec2 u_pointer;
   uniform float u_pointer_active;
   uniform vec3 u_ripples[6];
-  uniform vec3 u_wake[14];
+  uniform vec3 u_wake[16];
   uniform vec3 u_themeWeights;
 
   float hash21(vec2 p) {
@@ -115,14 +115,14 @@ const FRAGMENT_SHADER = `
         }
       }
 
-      // Continuous Polyline SDF for Anime Kelvin Boat Wake across u_wake[0..13]
+      // Continuous Polyline SDF for Anime Kelvin Boat Wake across u_wake[0..15]
       vec2 pPersp = vec2(uv.x * aspect, uv.y * yPersp);
       float minSd = 999.0;
       float bestAge = -1.0;
       float bestIdx = 0.0;
       vec2 bestClosest = vec2(0.0);
       vec3 wA = u_wake[0];
-      for (int i = 1; i < 14; i++) {
+      for (int i = 1; i < 16; i++) {
         vec3 wB = u_wake[i];
         if (wA.z > 0.0 && wB.z > 0.0) {
           float dtNode = abs(wB.z - wA.z);
@@ -456,7 +456,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
-    const glWake = new Float32Array(42);
+    const glWake = new Float32Array(48);
     const themeWeights: [number, number, number] = [...THEME_WEIGHT_TARGETS[skyThemeRef.current]];
 
     let width = 0;
@@ -487,6 +487,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let lastSprayX = -9999;
     let lastSprayY = -9999;
     let lastSprayTs = 0;
+    let wasInLake = false;
 
     // 42 summer-breeze bokeh orbs, diamond sparkles & drifting light petals (preserved untouched)
     const motes: Mote[] = Array.from({ length: 42 }, (_, i) => ({
@@ -525,12 +526,25 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const elapsed = (performance.now() - startTs) / 1000;
       const nx = px / Math.max(width, 1);
       const ny = 1.0 - py / Math.max(height, 1);
-      for (let i = 0; i < 39; i++) {
+      for (let i = 0; i < 45; i++) {
         glWake[i] = glWake[i + 3];
       }
-      glWake[39] = nx;
-      glWake[40] = ny;
-      glWake[41] = Math.max(0.01, elapsed);
+      glWake[45] = nx;
+      glWake[46] = ny;
+      glWake[47] = Math.max(0.01, elapsed);
+    };
+
+    const pushWakeBreak = () => {
+      if (!wasInLake) return;
+      wasInLake = false;
+      lastWakeX = -9999;
+      lastWakeY = -9999;
+      for (let i = 0; i < 45; i++) {
+        glWake[i] = glWake[i + 3];
+      }
+      glWake[45] = 0;
+      glWake[46] = 0;
+      glWake[47] = -1.0;
     };
 
     const registerClickRipple = (px: number, py: number) => {
@@ -692,15 +706,25 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       prevMoveY = e.clientY;
 
       const horizonY = getHorizonPxY();
+      const inLake = e.clientY >= horizonY - 4;
 
-      if (e.clientY >= horizonY - 4) {
+      if (inLake) {
         // Lake Zone: feed WebGL Anime Kelvin Boat Wake nodes & sparse ballistic blue water spray
-        const distFromWake = Math.hypot(e.clientX - lastWakeX, e.clientY - lastWakeY);
-        if (distFromWake >= 10 && now - lastWakeTs >= 12) {
+        if (!wasInLake) {
+          // Pointer just entered lake surface from sky or outside viewport: start a fresh wake stroke
           pushWakeNode(e.clientX, e.clientY);
           lastWakeX = e.clientX;
           lastWakeY = e.clientY;
           lastWakeTs = now;
+          wasInLake = true;
+        } else {
+          const distFromWake = Math.hypot(e.clientX - lastWakeX, e.clientY - lastWakeY);
+          if (distFromWake >= 10 && now - lastWakeTs >= 12) {
+            pushWakeNode(e.clientX, e.clientY);
+            lastWakeX = e.clientX;
+            lastWakeY = e.clientY;
+            lastWakeTs = now;
+          }
         }
         const distFromSpray = Math.hypot(e.clientX - lastSprayX, e.clientY - lastSprayY);
         if (distFromSpray >= 6 && now - lastSprayTs >= 10 && moveDist >= 3) {
@@ -710,6 +734,9 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
           lastSprayY = e.clientY;
           lastSprayTs = now;
         }
+      } else {
+        // Explicitly insert a break sentinel when pointer leaves lake into sky so quick circular arcs never bridge across the dry sky gap
+        pushWakeBreak();
       }
 
       if (e.clientY < horizonY) {
@@ -740,6 +767,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       const horizonY = getHorizonPxY();
 
       if (e.clientY >= horizonY - 4) {
+        wasInLake = true;
         registerClickRipple(e.clientX, e.clientY);
         pushWakeNode(e.clientX, e.clientY);
         spawnLakeWakeSpray(e.clientX, e.clientY, 0, 0, 14, true);
@@ -750,6 +778,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
         lastSprayY = e.clientY;
         lastSprayTs = now;
       } else {
+        pushWakeBreak();
         spawnSkyClickSparkles(e.clientX, e.clientY);
       }
     };
@@ -1000,11 +1029,16 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
     const onVisibility = () => {
       if (document.hidden || prefersReducedMotion) {
+        if (document.hidden) pushWakeBreak();
         cancelAnimationFrame(rafId);
       } else {
         prevNow = performance.now();
         rafId = requestAnimationFrame(renderFrame);
       }
+    };
+
+    const onPointerExit = () => {
+      pushWakeBreak();
     };
 
     resize();
@@ -1016,6 +1050,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('blur', onPointerExit);
+    document.documentElement.addEventListener('mouseleave', onPointerExit);
     document.addEventListener('visibilitychange', onVisibility);
     rafId = requestAnimationFrame(renderFrame);
 
@@ -1025,6 +1061,8 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('blur', onPointerExit);
+      document.documentElement.removeEventListener('mouseleave', onPointerExit);
       document.removeEventListener('visibilitychange', onVisibility);
       if (gl) {
         if (texture) gl.deleteTexture(texture);
@@ -1057,7 +1095,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       <canvas
         ref={fgCanvasRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-20 h-full w-full"
+        className="pointer-events-none fixed inset-0 z-[5] h-full w-full"
       />
     </>
   );

@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "viikly-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat"],
+  // Disabled in production once custom routes are live (no workers.dev bypass)
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "routes": [
+    { "pattern": "viikly.com/api/*", "zone_name": "viikly.com" },
+    { "pattern": "me.viikly.com/api/*", "zone_name": "viikly.com" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "viikly-db",
+      // Real Cloudflare D1 database_id for viikly-db
+      "database_id": "3449fb38-7966-44dd-b15d-1886863afe4c"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "viikly-assets"
+    }
+  ],
+  "vars": {
+    "R2_PUBLIC_BASE_URL": "https://assets.viikly.com",
+    "CORS_ORIGINS": "https://viikly.com,https://me.viikly.com",
+    "ADMIN_ALLOWED_HOSTS": "me.viikly.com,localhost,127.0.0.1"
+  }
+}

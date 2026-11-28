@@ -1,108 +1,21 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import http from 'node:http';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import type * as NodeSqlite from 'node:sqlite';
+import { createSessionToken, verifySecret, verifySessionToken } from '../src/middleware/auth.js';
+import { detectImageType, uploadToR2WithRollback } from '../src/routes/admin.js';
 import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/probe.js';
+import { exportSqliteFile } from './export-sqlite-to-d1.mts';
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as typeof NodeSqlite;
 
 const SERVER_DIR = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(SERVER_DIR, '..', '..');
-const SERVER_ENTRY = path.join(SERVER_DIR, 'dist', 'index.js');
 
-const TEST_PORT = 3199;
-const TEST_SECRET = 'test-v1-regression-secret-1234567890';
-
-interface RawHttpResponse {
-  status: number;
-  headers: http.IncomingHttpHeaders;
-  buf: Buffer;
-  text: string;
-}
-
-function rawReq(
-  method: string,
-  reqPath: string,
-  headers: Record<string, string> = {},
-  bodyStr: string | null = null
-): Promise<RawHttpResponse> {
-  return new Promise((resolve, reject) => {
-    const req = http.request(
-      { hostname: '127.0.0.1', port: TEST_PORT, path: reqPath, method, headers },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk: Buffer) => chunks.push(chunk));
-        res.on('end', () => {
-          const buf = Buffer.concat(chunks);
-          resolve({
-            status: res.statusCode ?? 0,
-            headers: res.headers,
-            buf,
-            text: buf.toString('utf8'),
-          });
-        });
-      }
-    );
-    req.on('error', reject);
-    if (bodyStr !== null) req.write(bodyStr);
-    req.end();
-  });
-}
-
-async function startServer(dataDir: string) {
-  assert.ok(fs.existsSync(SERVER_ENTRY), `Built server entry missing: ${SERVER_ENTRY}`);
-
-  const proc = spawn(process.execPath, [SERVER_ENTRY], {
-    env: {
-      ...process.env,
-      NODE_ENV: 'production',
-      PORT: String(TEST_PORT),
-      HOST: '127.0.0.1',
-      DATA_DIR: dataDir,
-      UPLOAD_DIR: path.join(dataDir, 'uploads'),
-      ADMIN_SECRET: TEST_SECRET,
-      CORS_ORIGINS: 'https://viikly.com,https://me.viikly.com',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-
-  let logs = '';
-  proc.stdout.on('data', (chunk: Buffer) => {
-    logs += chunk.toString('utf8');
-  });
-  proc.stderr.on('data', (chunk: Buffer) => {
-    logs += chunk.toString('utf8');
-  });
-
-  for (let i = 0; i < 40; i++) {
-    try {
-      const res = await rawReq('GET', '/api/health');
-      if (res.status === 200) {
-        return { proc, getLogs: () => logs };
-      }
-    } catch {
-      // Wait for server socket
-    }
-    await new Promise((r) => setTimeout(r, 150));
-  }
-
-  proc.kill();
-  throw new Error(`Server failed to boot on port ${TEST_PORT}: ${logs}`);
-}
-
-async function stopServer(proc: ReturnType<typeof spawn>): Promise<void> {
-  if (!proc.killed) {
-    proc.kill();
-  }
-  await new Promise((r) => setTimeout(r, 200));
-}
-
-function runSsrfUnitChecks(): void {
+function runSsrfChecks(): void {
   const blockedIps = [
     '127.0.0.1',
     '127.255.255.254',
@@ -137,290 +50,233 @@ function runSsrfUnitChecks(): void {
   assert.equal(isAllowedProbeTarget('https://me.viikly.com'), true);
   assert.equal(isAllowedProbeTarget('https://viikly.com/path'), true);
   assert.equal(isAllowedProbeTarget('https://127.0.0.1/'), false);
+  assert.equal(isAllowedProbeTarget('https://[::1]/'), false);
   assert.equal(isAllowedProbeTarget('https://evil.com/'), false);
+  assert.equal(isAllowedProbeTarget('https://user@viikly.com/'), false);
+  assert.equal(isAllowedProbeTarget('https://viikly.com/api/public/probe'), false);
+  assert.equal(isAllowedProbeTarget('https://me.viikly.com/api/health'), false);
   assert.equal(isAllowedProbeTarget('file:///etc/passwd'), false);
-  console.log('[1/4] SSRF_UNIT_TESTS_OK');
+  console.log('[1/5] SSRF_AND_ANTI_RECURSION_TESTS_OK');
 }
 
-async function runProductionServerChecks(tmpDir: string): Promise<void> {
-  const server = await startServer(tmpDir);
-  try {
-    const base = `http://127.0.0.1:${TEST_PORT}`;
+async function runWebCryptoAuthChecks(): Promise<void> {
+  const secret = 'test-cloudflare-worker-secret-123456';
+  assert.equal(await verifySecret(secret, secret), true);
+  assert.equal(await verifySecret('wrong-secret', secret), false);
+  assert.equal(await verifySecret(`${secret}x`, secret), false);
 
-    const portalRes = await rawReq('GET', '/api/public/portal');
-    assert.equal(portalRes.status, 200);
-    const portalData = JSON.parse(portalRes.text) as { compliance: { icpNumber: string } };
-    assert.equal(portalData.compliance.icpNumber, '闽ICP备2026046989号-1');
+  const validToken = await createSessionToken(secret, 60_000);
+  assert.equal(await verifySessionToken(validToken, secret), true);
+  assert.equal(await verifySessionToken(validToken, 'other-secret'), false);
+  assert.equal(await verifySessionToken(validToken, null), false);
 
-    const meRes = await rawReq('GET', '/api/public/me');
-    assert.equal(meRes.status, 200);
-    const meData = JSON.parse(meRes.text) as {
-      projects: Array<{ slug: string; status: string }>;
-      socials: Array<{ urlOrValue: string }>;
-    };
-    assert.equal(meData.projects.find((p) => p.slug === 'kit')?.status, 'DEV');
-    assert.equal(meData.socials.some((s) => s.urlOrValue === 'https://space.bilibili.com/'), false);
-    assert.equal(meData.socials.some((s) => s.urlOrValue === 'https://x.com/'), false);
+  const tamperedSig = `${validToken.split('.')[0]}.tampered`;
+  assert.equal(await verifySessionToken(tamperedSig, secret), false);
 
-    // Unauthenticated access rejected
-    const unauthSnap = await rawReq('GET', '/api/admin/snapshot');
-    assert.equal(unauthSnap.status, 401);
-
-    // Sibling-subdomain, cross-site & missing-Origin rejected
-    const siblingLogin = await rawReq(
-      'POST',
-      '/api/admin/auth/login',
-      {
-        'Content-Type': 'application/json',
-        Origin: 'https://aster.viikly.com',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({ secret: TEST_SECRET })
-    );
-    assert.equal(siblingLogin.status, 403);
-
-    const evilLogin = await rawReq(
-      'POST',
-      '/api/admin/auth/login',
-      {
-        'Content-Type': 'application/json',
-        Origin: 'https://evil.example',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({ secret: TEST_SECRET })
-    );
-    assert.equal(evilLogin.status, 403);
-
-    const missingOriginLogin = await rawReq(
-      'POST',
-      '/api/admin/auth/login',
-      {
-        'Content-Type': 'application/json',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({ secret: TEST_SECRET })
-    );
-    assert.equal(missingOriginLogin.status, 403);
-
-    // Trusted Nginx-forwarded HTTPS exact origin login
-    const goodLogin = await rawReq(
-      'POST',
-      '/api/admin/auth/login',
-      {
-        'Content-Type': 'application/json',
-        Origin: 'https://me.viikly.com',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({ secret: TEST_SECRET })
-    );
-    assert.equal(goodLogin.status, 200);
-    const setCookieHeader = goodLogin.headers['set-cookie'];
-    const setCookie = Array.isArray(setCookieHeader) ? setCookieHeader[0] : String(setCookieHeader ?? '');
-    assert.ok(setCookie.includes('HttpOnly'));
-    assert.ok(setCookie.includes('SameSite=Strict'));
-    assert.ok(setCookie.includes('Secure'));
-    const cookiePair = setCookie.split(';')[0];
-
-    // Authenticated sibling-origin write blocked (403)
-    const siblingWrite = await rawReq(
-      'POST',
-      '/api/admin/skills',
-      {
-        'Content-Type': 'application/json',
-        Cookie: cookiePair,
-        Origin: 'https://viikly.com',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({ category: 'Test', name: 'CSRF', level: 3 })
-    );
-    assert.equal(siblingWrite.status, 403);
-
-    // URL protocol XSS whitelist checks
-    const badSocial = await rawReq(
-      'POST',
-      '/api/admin/socials',
-      {
-        'Content-Type': 'application/json',
-        Cookie: cookiePair,
-        Origin: 'https://me.viikly.com',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({
-        platform: 'XSS',
-        handle: '@xss',
-        urlOrValue: 'javascript:alert(1)',
-        actionType: 'LINK',
-        iconKey: 'globe',
-      })
-    );
-    assert.equal(badSocial.status, 400);
-
-    const goodCopySocial = await rawReq(
-      'POST',
-      '/api/admin/socials',
-      {
-        'Content-Type': 'application/json',
-        Cookie: cookiePair,
-        Origin: 'https://me.viikly.com',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({
-        platform: 'Email2',
-        handle: 'alt@viikly.com',
-        urlOrValue: 'alt@viikly.com',
-        actionType: 'COPY',
-        iconKey: 'mail',
-      })
-    );
-    assert.equal(goodCopySocial.status, 201);
-
-    const badProject = await rawReq(
-      'POST',
-      '/api/admin/projects',
-      {
-        'Content-Type': 'application/json',
-        Cookie: cookiePair,
-        Origin: 'https://me.viikly.com',
-        'X-Forwarded-Proto': 'https',
-        Host: 'me.viikly.com',
-      },
-      JSON.stringify({
-        slug: 'bad-url-test',
-        title: 'Bad',
-        subdomainUrl: 'javascript:alert(1)',
-        subdomainLabel: 'bad.viikly.com',
-        summary: 'Test',
-        category: 'Tool',
-      })
-    );
-    assert.equal(badProject.status, 400);
-
-    // Fake SVG disguised as PNG upload rejected
-    const fakeForm = new FormData();
-    fakeForm.append('file', new Blob(['<svg onload=alert(1)></svg>'], { type: 'image/png' }), 'evil.png');
-    const badUpload = await fetch(`${base}/api/admin/uploads`, {
-      method: 'POST',
-      headers: { Cookie: cookiePair, Origin: base },
-      body: fakeForm,
-    });
-    assert.equal(badUpload.status, 400);
-
-    // Valid 1x1 PNG -> WebP conversion via sharp
-    const png1x1 = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-      'base64'
-    );
-    const goodForm = new FormData();
-    goodForm.append('file', new Blob([png1x1], { type: 'image/png' }), 'pixel.png');
-    const goodUpload = await fetch(`${base}/api/admin/uploads`, {
-      method: 'POST',
-      headers: { Cookie: cookiePair, Origin: base },
-      body: goodForm,
-    });
-    assert.equal(goodUpload.status, 201);
-    const uploadedAsset = (await goodUpload.json()) as { filename: string };
-    assert.ok(uploadedAsset.filename.endsWith('.webp'));
-
-    // Path traversal delete blocked
-    const travDel = await rawReq('DELETE', '/api/admin/uploads/..%2Fviikly.db', {
-      Cookie: cookiePair,
-      Origin: 'https://me.viikly.com',
-      'X-Forwarded-Proto': 'https',
-      Host: 'me.viikly.com',
-    });
-    assert.ok(travDel.status === 400 || travDel.status === 404);
-
-    // SQLite backup snapshot header verification
-    const backupRes = await rawReq('GET', '/api/admin/backup', { Cookie: cookiePair });
-    assert.equal(backupRes.status, 200);
-    assert.equal(backupRes.buf.subarray(0, 15).toString('utf8'), 'SQLite format 3');
-
-    console.log('[2/4] PRODUCTION_SECURITY_REGRESSIONS_OK');
-  } finally {
-    await stopServer(server.proc);
-  }
+  const expiredToken = await createSessionToken(secret, -5000);
+  assert.equal(await verifySessionToken(expiredToken, secret), false);
+  console.log('[2/5] WEB_CRYPTO_AUTH_TESTS_OK');
 }
 
-async function runReconciliationChecks(tmpDir: string): Promise<void> {
-  const dbPath = path.join(tmpDir, 'viikly.db');
-  const db = new DatabaseSync(dbPath);
-  db.exec("DELETE FROM site_config WHERE key = 'v1_placeholder_cleanup_done'");
-  db.exec("UPDATE projects SET status = 'LIVE' WHERE slug = 'kit'");
-  db.prepare(
-    'INSERT INTO social_links (platform, handle, url_or_value, action_type, icon_key, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run('Bilibili', 'Viikly_Space', 'https://space.bilibili.com/', 'LINK', 'tv', 30);
-  db.prepare(
-    'INSERT INTO notes (slug, title, summary, content_md, category, tags, published, sort_order) VALUES (?, ?, ?, ?, ?, ?, 1, 99)'
-  ).run('custom-keep', 'Custom Kept Note', 'Summary', '# Keep Me', 'Note', '[]');
-  db.close();
+async function runUploadValidationAndCompensationChecks(): Promise<void> {
+  const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const validWebp = new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50,
+  ]);
+  const fakePng = new Uint8Array([0x3c, 0x73, 0x63, 0x72, 0x69, 0x70, 0x74, 0x3e, 1, 2, 3, 4]);
 
-  const server2 = await startServer(tmpDir);
-  try {
-    const meRes = await rawReq('GET', '/api/public/me');
-    const meData = JSON.parse(meRes.text) as {
-      notes: Array<{ slug: string }>;
-      projects: Array<{ slug: string; status: string }>;
-      socials: Array<{ urlOrValue: string }>;
-    };
-    assert.equal(meData.notes.some((n) => n.slug === 'custom-keep'), true);
-    assert.equal(meData.projects.find((p) => p.slug === 'kit')?.status, 'DEV');
-    assert.equal(meData.socials.some((s) => s.urlOrValue === 'https://space.bilibili.com/'), false);
-  } finally {
-    await stopServer(server2.proc);
-  }
+  assert.deepEqual(detectImageType(validPng), { ext: 'png', mime: 'image/png' });
+  assert.deepEqual(detectImageType(validWebp), { ext: 'webp', mime: 'image/webp' });
+  assert.equal(detectImageType(fakePng), null);
 
-  // Simulate future admin update kit -> LIVE persisting cleanly across restarts
-  const db2 = new DatabaseSync(dbPath);
-  db2.exec("UPDATE projects SET status = 'LIVE' WHERE slug = 'kit'");
-  db2.close();
+  // Verify R2 compensation rollback when D1 write fails after R2 upload succeeds
+  const putKeys: string[] = [];
+  const deletedKeys: string[] = [];
+  const mockBucket = {
+    async put(key: string) {
+      putKeys.push(key);
+      return null;
+    },
+    async delete(key: string) {
+      deletedKeys.push(key);
+    },
+  } as unknown as R2Bucket;
 
-  const server3 = await startServer(tmpDir);
-  try {
-    const meRes = await rawReq('GET', '/api/public/me');
-    const meData = JSON.parse(meRes.text) as { projects: Array<{ slug: string; status: string }> };
-    assert.equal(meData.projects.find((p) => p.slug === 'kit')?.status, 'LIVE');
-    console.log('[3/4] NON_DESTRUCTIVE_RECONCILIATION_OK');
-  } finally {
-    await stopServer(server3.proc);
-  }
+  const failingDb = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async run() {
+              throw new Error('Simulated D1 write failure');
+            },
+          };
+        },
+      };
+    },
+  } as unknown as D1Database;
+
+  await assert.rejects(
+    () =>
+      uploadToR2WithRollback(
+        mockBucket,
+        failingDb,
+        'https://assets.viikly.com',
+        'uploads/2026/11/test-rollback.png',
+        validPng,
+        'image/png'
+      ),
+    /Simulated D1 write failure/
+  );
+  assert.deepEqual(putKeys, ['uploads/2026/11/test-rollback.png']);
+  assert.deepEqual(deletedKeys, ['uploads/2026/11/test-rollback.png']);
+  console.log('[3/5] UPLOAD_MAGIC_AND_R2_ROLLBACK_OK');
 }
 
-function runRobotsDistChecks(): void {
-  const paths = [
-    path.join(REPO_ROOT, 'apps', 'portal', 'public', 'robots.txt'),
-    path.join(REPO_ROOT, 'apps', 'me', 'public', 'robots.txt'),
-    path.join(REPO_ROOT, 'apps', 'portal', 'dist', 'robots.txt'),
-    path.join(REPO_ROOT, 'apps', 'me', 'dist', 'robots.txt'),
-  ];
-  for (const filePath of paths) {
-    if (!fs.existsSync(filePath)) continue;
-    const content = fs.readFileSync(filePath, 'utf8');
-    assert.equal(content.includes('/manage-portal'), false, `Leaked admin UI path in ${filePath}`);
-    assert.equal(content.includes('/api/admin'), false, `Leaked admin API path in ${filePath}`);
+function runFrontendPagesArtifactsChecks(): void {
+  for (const app of ['portal', 'me']) {
+    const distDir = path.join(REPO_ROOT, 'apps', app, 'dist');
+    const robots = fs.readFileSync(path.join(distDir, 'robots.txt'), 'utf8');
+    assert.ok(robots.includes('Disallow: /api/'), `${app}/dist/robots.txt missing Disallow: /api/`);
+    assert.equal(
+      /manage-portal|\/api\/admin/i.test(robots),
+      false,
+      `${app}/dist/robots.txt must not expose admin paths`
+    );
+
+    const redirects = fs.readFileSync(path.join(distDir, '_redirects'), 'utf8').trim();
+    assert.equal(redirects, '/* /index.html 200');
+
+    const headers = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
+    assert.ok(headers.includes('/assets/\*\n') || headers.includes('/assets/*'));
+    const imagesBlock = headers.split('/images/*')[1]?.split('\n\n')[0] || '';
+    assert.equal(
+      imagesBlock.includes('immutable'),
+      false,
+      `${app} _headers must not mark unhashed /images/* as immutable`
+    );
+
+    const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    assert.equal(/\.(pages|workers|r2)\.dev|闽ICP备|beian\.miit\.gov\.cn/i.test(html), false);
+
+    const assetsDir = path.join(distDir, 'assets');
+    for (const file of fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'))) {
+      const code = fs.readFileSync(path.join(assetsDir, file), 'utf8');
+      assert.equal(
+        /\.(pages|workers|r2)\.dev/i.test(code),
+        false,
+        `Forbidden default Cloudflare domain leaked into ${app}/dist/assets/${file}`
+      );
+      if (/^index-.*\.js$/.test(file) && app === 'me') {
+        assert.equal(code.includes('STEALTH CONSOLE'), false, 'STEALTH CONSOLE leaked into public me bundle');
+        assert.equal(code.includes('beian.miit.gov.cn'), false, 'ICP link leaked into public me bundle');
+      }
+    }
   }
-  console.log('[4/4] ROBOTS_TXT_DIST_CHECK_OK');
+  console.log('[4/5] PAGES_ARTIFACTS_AND_ISOLATION_OK');
+}
+
+function runSqliteExporterChecks(tmpDir: string): void {
+  const legacyDbPath = path.join(tmpDir, 'legacy.db');
+  const legacyDb = new DatabaseSync(legacyDbPath);
+  legacyDb.exec(`
+    CREATE TABLE site_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE projects (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, subdomain_url TEXT NOT NULL, subdomain_label TEXT NOT NULL, summary TEXT NOT NULL, description TEXT NOT NULL, cover_url TEXT NOT NULL, accent_color TEXT NOT NULL, category TEXT NOT NULL, tech_tags TEXT NOT NULL, status TEXT NOT NULL, show_on_portal INTEGER NOT NULL, show_on_me INTEGER NOT NULL, sort_order INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE skills (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, name TEXT NOT NULL, level INTEGER NOT NULL, badge_text TEXT NOT NULL, sort_order INTEGER NOT NULL);
+    CREATE TABLE timeline (id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT NOT NULL, content TEXT NOT NULL, tag TEXT NOT NULL, sort_order INTEGER NOT NULL);
+    CREATE TABLE social_links (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, handle TEXT NOT NULL, url_or_value TEXT NOT NULL, action_type TEXT NOT NULL, icon_key TEXT NOT NULL, sort_order INTEGER NOT NULL);
+    CREATE TABLE media_assets (id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL UNIQUE, url TEXT NOT NULL, mime_type TEXT NOT NULL, size_bytes INTEGER NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, summary TEXT NOT NULL, content_md TEXT NOT NULL, category TEXT NOT NULL, tags TEXT NOT NULL, published INTEGER NOT NULL, sort_order INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  `);
+  legacyDb
+    .prepare('INSERT INTO site_config VALUES (?, ?, ?)')
+    .run(
+      'compliance',
+      JSON.stringify({
+        siteName: 'Viikly的学习笔记',
+        icpNumber: '闽ICP备2026046989号-1',
+        icpUrl: 'https://beian.miit.gov.cn/',
+        psbNumber: '',
+        psbCode: '',
+        showPsb: false,
+        copyrightOwner: 'Viikly',
+        siteLaunchDate: '2026-11-24',
+      }),
+      '2026-11-25'
+    );
+  legacyDb
+    .prepare('INSERT INTO site_config VALUES (?, ?, ?)')
+    .run(
+      'portal',
+      JSON.stringify({
+        eyebrow: 'VIIKLY',
+        headline: 'Viikly的学习笔记',
+        subheadline: 'Sub',
+        ambientNote: 'Note',
+        coordLabel: 'DOMAIN',
+      }),
+      '2026-11-25'
+    );
+  legacyDb
+    .prepare('INSERT INTO site_config VALUES (?, ?, ?)')
+    .run(
+      'profile',
+      JSON.stringify({
+        name: 'Viikly',
+        handle: '@viikly',
+        codeId: 'OP-VIIKLY // 01',
+        roles: ['SE Student'],
+        bio: 'Bio',
+        avatarUrl: '/uploads/avatar.webp',
+        statusText: 'Online',
+        statusState: 'ONLINE',
+        location: 'Solar System',
+        motto: 'Motto',
+        dialogues: ['Hi'],
+      }),
+      '2026-11-25'
+    );
+  legacyDb
+    .prepare(
+      'INSERT INTO media_assets (filename, url, mime_type, size_bytes, created_at) VALUES (?, ?, ?, ?, ?)'
+    )
+    .run('uploads/2026/11/avatar.webp', '/uploads/avatar.webp', 'image/webp', 2048, '2026-11-25');
+  legacyDb.close();
+
+  const outDir = path.join(tmpDir, 'out');
+  const { sqlPath, jsonPath } = exportSqliteFile({
+    dbPath: legacyDbPath,
+    outDir,
+    stripBeian: true,
+    r2Base: 'https://assets.viikly.com',
+  });
+
+  const exportedJson = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as {
+    compliance: { siteName: string; icpNumber: string };
+    portal: { headline: string };
+    profile: { avatarUrl: string };
+    media: Array<{ url: string }>;
+  };
+  assert.equal(exportedJson.compliance.siteName, 'Viikly Space');
+  assert.equal(exportedJson.compliance.icpNumber, '');
+  assert.equal(exportedJson.portal.headline, 'Viikly Space');
+  assert.equal(exportedJson.profile.avatarUrl, 'https://assets.viikly.com/uploads/avatar.webp');
+  assert.equal(exportedJson.media[0].url, 'https://assets.viikly.com/uploads/avatar.webp');
+  assert.ok(fs.readFileSync(sqlPath, 'utf8').includes('INSERT INTO site_config'));
+  console.log('[5/5] SQLITE_EXPORTER_CHECK_OK');
 }
 
 async function main(): Promise<void> {
-  runSsrfUnitChecks();
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-reg-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
-    await runProductionServerChecks(tmpDir);
-    await runReconciliationChecks(tmpDir);
+    runSsrfChecks();
+    await runWebCryptoAuthChecks();
+    await runUploadValidationAndCompensationChecks();
+    runFrontendPagesArtifactsChecks();
+    runSqliteExporterChecks(tmpDir);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-  runRobotsDistChecks();
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+await main();

@@ -1,0 +1,2 @@
+# Local Wrangler Worker Dev Secrets (NEVER commit real .dev.vars!)
+ADMIN_SECRET=change-me-to-a-strong-random-secret

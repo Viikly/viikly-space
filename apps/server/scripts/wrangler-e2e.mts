@@ -1,0 +1,727 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import https from 'node:https';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import type * as NodeSqlite from 'node:sqlite';
+import { exportSqliteFile } from './export-sqlite-to-d1.mts';
+
+const require = createRequire(import.meta.url);
+const { DatabaseSync } = require('node:sqlite') as typeof NodeSqlite;
+
+const SERVER_DIR = path.resolve(import.meta.dirname, '..');
+const REPO_ROOT = path.resolve(SERVER_DIR, '..', '..');
+const WRANGLER_BIN = path.join(path.dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js');
+const WORKER_PORT = 8788;
+const PORTAL_PAGES_PORT = 8791;
+const ME_PAGES_PORT = 8792;
+const WORKER_INSPECTOR_PORT = 9231;
+const PORTAL_INSPECTOR_PORT = 9232;
+const ME_INSPECTOR_PORT = 9233;
+const TEST_SECRET = 'wrangler-e2e-strong-secret-2026-11-27';
+
+function runWranglerSync(args: string[], cwd = SERVER_DIR): string {
+  return execFileSync(process.execPath, [WRANGLER_BIN, ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function spawnWrangler(args: string[], cwd = SERVER_DIR): { proc: ChildProcess; getLogs: () => string } {
+  const proc = spawn(process.execPath, [WRANGLER_BIN, ...args], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
+  });
+  let logs = '';
+  proc.stdout?.on('data', (d: Buffer) => {
+    logs += d.toString('utf8');
+  });
+  proc.stderr?.on('data', (d: Buffer) => {
+    logs += d.toString('utf8');
+  });
+  return { proc, getLogs: () => logs };
+}
+
+async function stopChild(proc: ChildProcess): Promise<void> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+
+  const waitExit = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+      if (proc.exitCode !== null || proc.signalCode !== null) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        proc.off('close', onClose);
+        resolve();
+      }, ms);
+      const onClose = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      proc.once('close', onClose);
+    });
+
+  if (process.platform === 'win32' && proc.pid) {
+    try {
+      execFileSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+    } catch {
+      proc.kill();
+    }
+    await waitExit(3000);
+    return;
+  }
+
+  if (proc.pid) {
+    try {
+      process.kill(-proc.pid, 'SIGTERM');
+    } catch {
+      proc.kill('SIGTERM');
+    }
+    await waitExit(3000);
+    if (proc.exitCode === null && proc.signalCode === null) {
+      try {
+        process.kill(-proc.pid, 'SIGKILL');
+      } catch {
+        proc.kill('SIGKILL');
+      }
+      await waitExit(1000);
+    }
+  }
+}
+
+interface WorkerResponse {
+  status: number;
+  headers: {
+    get(name: string): string | null;
+    getSetCookie(): string[];
+  };
+  text(): Promise<string>;
+  json(): Promise<unknown>;
+}
+
+async function workerRequest(
+  pathAndQuery: string,
+  init: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | Buffer | Uint8Array | FormData;
+  } = {}
+): Promise<WorkerResponse> {
+  const method = init.method || 'GET';
+  const reqHeaders: Record<string, string | number> = { ...(init.headers || {}) };
+  let bodyBuf: Buffer | undefined;
+
+  if (init.body !== undefined) {
+    if (init.body instanceof FormData) {
+      const encoded = new Request('http://127.0.0.1', { method: 'POST', body: init.body });
+      const contentType = encoded.headers.get('content-type');
+      if (contentType && !Object.keys(reqHeaders).some((k) => k.toLowerCase() === 'content-type')) {
+        reqHeaders['Content-Type'] = contentType;
+      }
+      bodyBuf = Buffer.from(await encoded.arrayBuffer());
+    } else if (typeof init.body === 'string') {
+      bodyBuf = Buffer.from(init.body, 'utf8');
+    } else {
+      bodyBuf = Buffer.from(init.body);
+    }
+    reqHeaders['Content-Length'] = bodyBuf.byteLength;
+  }
+
+  return await new Promise<WorkerResponse>((resolve, reject) => {
+    const req = https.request(
+      {
+        hostname: '127.0.0.1',
+        port: WORKER_PORT,
+        path: pathAndQuery,
+        method,
+        headers: reqHeaders,
+        rejectUnauthorized: false,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          const rawBody = Buffer.concat(chunks);
+          const rawSetCookie = res.headers['set-cookie'];
+          const setCookies = Array.isArray(rawSetCookie)
+            ? rawSetCookie
+            : rawSetCookie
+              ? [rawSetCookie]
+              : [];
+          const normalizedHeaders = new Map<string, string>();
+          for (const [k, v] of Object.entries(res.headers)) {
+            if (v === undefined) continue;
+            normalizedHeaders.set(k.toLowerCase(), Array.isArray(v) ? v.join(', ') : v);
+          }
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: {
+              get(name: string): string | null {
+                return normalizedHeaders.get(name.toLowerCase()) ?? null;
+              },
+              getSetCookie(): string[] {
+                return setCookies;
+              },
+            },
+            async text(): Promise<string> {
+              return rawBody.toString('utf8');
+            },
+            async json(): Promise<unknown> {
+              return JSON.parse(rawBody.toString('utf8'));
+            },
+          });
+        });
+      }
+    );
+    req.on('error', reject);
+    if (bodyBuf) req.write(bodyBuf);
+    req.end();
+  });
+}
+
+async function waitForWorker(proc: ChildProcess, getLogs: () => string): Promise<void> {
+  for (let i = 0; i < 120; i++) {
+    if (proc.exitCode !== null || proc.signalCode !== null) {
+      throw new Error(`Local https worker exited unexpectedly (${proc.exitCode ?? proc.signalCode}). Logs:\n${getLogs()}`);
+    }
+    try {
+      const res = await workerRequest('/api/health');
+      if (res.status > 0) return;
+    } catch {
+      // keep polling local wrangler port
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out waiting for local https worker. Logs:\n${getLogs()}`);
+}
+
+async function waitForHttp(url: string, proc: ChildProcess, getLogs: () => string): Promise<void> {
+  for (let i = 0; i < 120; i++) {
+    if (proc.exitCode !== null || proc.signalCode !== null) {
+      throw new Error(`Local server for ${url} exited unexpectedly (${proc.exitCode ?? proc.signalCode}). Logs:\n${getLogs()}`);
+    }
+    try {
+      const res = await fetch(url);
+      if (res.status > 0) return;
+    } catch {
+      // keep polling local wrangler port
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out waiting for ${url}. Logs:\n${getLogs()}`);
+}
+
+function testD1SchemaSeedAndMigration(tmpRoot: string): string {
+  const mainPersist = path.join(tmpRoot, 'd1-main');
+  const migratePersist = path.join(tmpRoot, 'd1-migrate');
+
+  runWranglerSync(['d1', 'execute', 'viikly-db', '--local', '--persist-to', mainPersist, '--file=schema.sql']);
+  runWranglerSync(['d1', 'execute', 'viikly-db', '--local', '--persist-to', mainPersist, '--file=seed.sql']);
+
+  // Mutate rows as a user would, then re-run seed.sql to verify strict idempotency
+  runWranglerSync([
+    'd1',
+    'execute',
+    'viikly-db',
+    '--local',
+    '--persist-to',
+    mainPersist,
+    '--command',
+    "UPDATE projects SET title = 'User Kept Title' WHERE slug = 'aster'; UPDATE skills SET badge_text = 'USER_KEEP' WHERE name = 'TypeScript / JavaScript';",
+  ]);
+  runWranglerSync(['d1', 'execute', 'viikly-db', '--local', '--persist-to', mainPersist, '--file=seed.sql']);
+
+  const verifyRaw = runWranglerSync([
+    'd1',
+    'execute',
+    'viikly-db',
+    '--local',
+    '--persist-to',
+    mainPersist,
+    '--json',
+    '--command',
+    "SELECT (SELECT title FROM projects WHERE slug = 'aster') AS proj_title, (SELECT badge_text FROM skills WHERE name = 'TypeScript / JavaScript') AS skill_badge, (SELECT COUNT(*) FROM skills) AS skill_count, (SELECT COUNT(*) FROM timeline) AS timeline_count;",
+  ]);
+  const verifyJson = JSON.parse(verifyRaw) as Array<{
+    results: Array<{ proj_title: string; skill_badge: string; skill_count: number; timeline_count: number }>;
+  }>;
+  const row = verifyJson[0].results[0];
+  assert.equal(row.proj_title, 'User Kept Title');
+  assert.equal(row.skill_badge, 'USER_KEEP');
+  assert.equal(row.skill_count, 10);
+  assert.equal(row.timeline_count, 4);
+  console.log('[1/7] WRANGLER_D1_IDEMPOTENCY_OK');
+
+  // Test SQLite -> D1 migration export + import into a clean local D1 instance
+  const legacyDbPath = path.join(tmpRoot, 'legacy-ecs.db');
+  const sqlite = new DatabaseSync(legacyDbPath);
+  sqlite.exec(fs.readFileSync(path.join(SERVER_DIR, 'schema.sql'), 'utf8'));
+  sqlite.exec(fs.readFileSync(path.join(SERVER_DIR, 'seed.sql'), 'utf8'));
+  sqlite
+    .prepare("UPDATE projects SET cover_url = '/uploads/legacy-cover.webp' WHERE slug = 'aster'")
+    .run();
+  sqlite
+    .prepare(
+      "INSERT INTO notes (slug, title, summary, content_md, category, tags, published, sort_order) VALUES ('migrated-note', 'Migrated Note', 'From SQLite', 'Hello D1', 'Migration', '[\"D1\"]', 1, 5)"
+    )
+    .run();
+  sqlite.close();
+
+  const exportOut = path.join(tmpRoot, 'exported');
+  const { sqlPath } = exportSqliteFile({
+    dbPath: legacyDbPath,
+    outDir: exportOut,
+    stripBeian: true,
+    r2Base: 'https://assets.viikly.com',
+  });
+
+  runWranglerSync(['d1', 'execute', 'viikly-db', '--local', '--persist-to', migratePersist, '--file=schema.sql']);
+  runWranglerSync([
+    'd1',
+    'execute',
+    'viikly-db',
+    '--local',
+    '--persist-to',
+    migratePersist,
+    '--file',
+    sqlPath,
+  ]);
+  const migratedRaw = runWranglerSync([
+    'd1',
+    'execute',
+    'viikly-db',
+    '--local',
+    '--persist-to',
+    migratePersist,
+    '--json',
+    '--command',
+    "SELECT (SELECT cover_url FROM projects WHERE slug = 'aster') AS cover_url, (SELECT COUNT(*) FROM notes WHERE slug = 'migrated-note') AS note_found;",
+  ]);
+  const migratedJson = JSON.parse(migratedRaw) as Array<{
+    results: Array<{ cover_url: string; note_found: number }>;
+  }>;
+  assert.equal(migratedJson[0].results[0].cover_url, 'https://assets.viikly.com/uploads/legacy-cover.webp');
+  assert.equal(migratedJson[0].results[0].note_found, 1);
+  console.log('[2/7] SQLITE_TO_D1_MIGRATION_IMPORT_OK');
+
+  return mainPersist;
+}
+
+function checkWorkerBundleSize(): void {
+  const workerBundle = path.join(SERVER_DIR, 'dist', 'index.js');
+  assert.ok(fs.existsSync(workerBundle), 'Worker build output missing at apps/server/dist/index.js');
+  const bytes = fs.statSync(workerBundle).size;
+  const kb = Number((bytes / 1024).toFixed(2));
+  assert.ok(bytes < 3 * 1024 * 1024, `Worker bundle too large for Free tier: ${kb} KiB`);
+  console.log(`[3/7] WORKER_BUNDLE_LIMIT_OK (${kb} KiB raw)`);
+}
+
+async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
+  const devVarsPath = path.join(SERVER_DIR, '.dev.vars');
+  const hadDevVars = fs.existsSync(devVarsPath);
+  const prevDevVars = hadDevVars ? fs.readFileSync(devVarsPath, 'utf8') : null;
+  fs.writeFileSync(devVarsPath, `ADMIN_SECRET=${TEST_SECRET}\n`, 'utf8');
+
+  const worker = spawnWrangler([
+    'dev',
+    '--local',
+    '--local-protocol',
+    'https',
+    '--infer-origin-from-routes=false',
+    '--ip',
+    '127.0.0.1',
+    '--port',
+    String(WORKER_PORT),
+    '--inspector-port',
+    String(WORKER_INSPECTOR_PORT),
+    '--show-interactive-dev-session=false',
+    '--persist-to',
+    persistDir,
+  ]);
+
+  try {
+    await waitForWorker(worker.proc, worker.getLogs);
+
+    // Public endpoints
+    const healthRes = await workerRequest('/api/health');
+    assert.equal(healthRes.status, 200);
+    const healthJson = (await healthRes.json()) as { ok: boolean; runtime: string };
+    assert.equal(healthJson.ok, true);
+    assert.equal(healthJson.runtime, 'cloudflare-workers');
+
+    const portalRes = await workerRequest('/api/public/portal');
+    assert.equal(portalRes.status, 200);
+    const portalData = (await portalRes.json()) as {
+      compliance: { siteName: string; icpNumber: string };
+      portal: { headline: string };
+    };
+    assert.equal(portalData.compliance.siteName, 'Viikly Space');
+    assert.equal(portalData.compliance.icpNumber, '');
+
+    const meRes = await workerRequest('/api/public/me');
+    assert.equal(meRes.status, 200);
+    const meData = (await meRes.json()) as {
+      skills: unknown[];
+      notes: Array<{ slug: string }>;
+      socials: Array<{ platform: string }>;
+    };
+    assert.equal(meData.skills.length, 10);
+    assert.ok(meData.notes.length >= 2);
+    assert.ok(meData.socials.some((s) => s.platform === 'Bilibili'));
+
+    // Probe anti-recursion header check
+    const recRes = await workerRequest('/api/public/probe', {
+      headers: { 'x-viikly-probe': '1' },
+    });
+    assert.equal(recRes.status, 400);
+
+    // Main portal host (viikly.com) must return 404 on admin & upload endpoints
+    const portalAdminRes = await workerRequest('/api/admin/snapshot', {
+      headers: { Host: 'viikly.com' },
+    });
+    assert.equal(portalAdminRes.status, 404);
+
+    const portalUploadRes = await workerRequest('/api/upload', {
+      method: 'POST',
+      headers: { Host: 'viikly.com', Origin: 'https://viikly.com' },
+    });
+    assert.equal(portalUploadRes.status, 404);
+    console.log('[4/7] WRANGLER_PUBLIC_AND_HOST_ISOLATION_OK');
+
+    // Unauthenticated & CSRF checks
+    assert.equal((await workerRequest('/api/admin/snapshot', { headers: { Host: 'me.viikly.com' } })).status, 401);
+
+    const badOriginRes = await workerRequest('/api/admin/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Host: 'me.viikly.com',
+        Origin: 'https://evil.example',
+        'X-Forwarded-Proto': 'https',
+      },
+      body: JSON.stringify({ secret: TEST_SECRET }),
+    });
+    assert.equal(badOriginRes.status, 403);
+
+    const siblingOriginRes = await workerRequest('/api/admin/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Host: 'me.viikly.com',
+        Origin: 'https://viikly.com',
+        'X-Forwarded-Proto': 'https',
+      },
+      body: JSON.stringify({ secret: TEST_SECRET }),
+    });
+    assert.equal(siblingOriginRes.status, 403);
+
+    // Rate limiting after 5 failures
+    for (let i = 0; i < 5; i++) {
+      const failRes = await workerRequest('/api/admin/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'cf-connecting-ip': '198.51.100.77',
+          Host: 'me.viikly.com',
+          Origin: 'https://me.viikly.com',
+          'X-Forwarded-Proto': 'https',
+        },
+        body: JSON.stringify({ secret: 'wrong-password' }),
+      });
+      assert.equal(failRes.status, 401);
+    }
+    const lockedRes = await workerRequest('/api/admin/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'cf-connecting-ip': '198.51.100.77',
+        Host: 'me.viikly.com',
+        Origin: 'https://me.viikly.com',
+        'X-Forwarded-Proto': 'https',
+      },
+      body: JSON.stringify({ secret: TEST_SECRET }),
+    });
+    assert.equal(lockedRes.status, 429);
+
+    // Valid login sets strictly Host-only cookie (no Domain attribute!)
+    const loginRes = await workerRequest('/api/admin/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'cf-connecting-ip': '198.51.100.88',
+        Host: 'me.viikly.com',
+        Origin: 'https://me.viikly.com',
+        'X-Forwarded-Proto': 'https',
+      },
+      body: JSON.stringify({ secret: TEST_SECRET }),
+    });
+    assert.equal(loginRes.status, 200);
+    const setCookies = loginRes.headers.getSetCookie();
+    const sessionCookieLine = setCookies.find((c) => c.includes('viikly_admin_session=')) || '';
+    assert.ok(sessionCookieLine.includes('viikly_admin_session='));
+    assert.ok(/httponly/i.test(sessionCookieLine));
+    assert.ok(/samesite=strict/i.test(sessionCookieLine));
+    assert.ok(/secure/i.test(sessionCookieLine));
+    assert.equal(/domain=/i.test(sessionCookieLine), false, 'Admin cookie MUST be Host-only (no Domain=)');
+    const cookieHeader = sessionCookieLine.split(';')[0];
+
+    const authHeaders = {
+      Cookie: cookieHeader,
+      Host: 'me.viikly.com',
+      Origin: 'https://me.viikly.com',
+      'X-Forwarded-Proto': 'https',
+    };
+
+    const meAuth = (await (await workerRequest('/api/admin/auth/me', { headers: authHeaders })).json()) as {
+      authenticated: boolean;
+    };
+    assert.equal(meAuth.authenticated, true);
+    console.log('[5/7] WRANGLER_AUTH_HOST_ONLY_COOKIE_AND_CSRF_OK');
+
+    // CRUD + Duplicate Slug Conflict + R2 Upload / Reconcile / Delete + Backup & Restore
+    const createNoteRes = await workerRequest('/api/admin/notes', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'e2e-test-note',
+        title: 'Wrangler E2E Note',
+        summary: 'Created via real Worker',
+        contentMd: '# E2E',
+        category: 'Test',
+        tags: ['D1'],
+        published: true,
+        sortOrder: 99,
+      }),
+    });
+    assert.equal(createNoteRes.status, 201);
+    const createdNote = (await createNoteRes.json()) as { id: number; slug: string };
+
+    const dupNoteRes = await workerRequest('/api/admin/notes', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'e2e-test-note',
+        title: 'Dup',
+        summary: 'Dup',
+        contentMd: 'Dup',
+        category: 'Test',
+        tags: [],
+        published: true,
+        sortOrder: 99,
+      }),
+    });
+    assert.equal(dupNoteRes.status, 409);
+
+    // Reject fake image bytes
+    const fakeForm = new FormData();
+    fakeForm.append('file', new File([new TextEncoder().encode('not-a-real-png-header')], 'bad.png', { type: 'image/png' }));
+    const badUploadRes = await workerRequest('/api/upload', {
+      method: 'POST',
+      headers: authHeaders,
+      body: fakeForm,
+    });
+    assert.equal(badUploadRes.status, 400);
+
+    // Reject oversized >5MB
+    const bigBuf = new Uint8Array(5 * 1024 * 1024 + 32);
+    bigBuf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const bigForm = new FormData();
+    bigForm.append('file', new File([bigBuf], 'huge.png', { type: 'image/png' }));
+    const bigUploadRes = await workerRequest('/api/upload', {
+      method: 'POST',
+      headers: authHeaders,
+      body: bigForm,
+    });
+    assert.equal(bigUploadRes.status, 400);
+
+    // Valid R2 upload
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+    const goodForm = new FormData();
+    goodForm.append('file', new File([pngBytes], 'diagram.png', { type: 'image/png' }));
+    const goodUploadRes = await workerRequest('/api/upload', {
+      method: 'POST',
+      headers: authHeaders,
+      body: goodForm,
+    });
+    assert.equal(goodUploadRes.status, 201);
+    const uploadedAsset = (await goodUploadRes.json()) as { filename: string; url: string };
+    assert.ok(uploadedAsset.url.startsWith('https://assets.viikly.com/uploads/'));
+
+    // Reconcile D1 vs R2 must show 0 drift
+    const recCheckRes = await workerRequest('/api/admin/uploads/reconcile', { headers: authHeaders });
+    assert.equal(recCheckRes.status, 200);
+    const recCheck = (await recCheckRes.json()) as {
+      totalInDb: number;
+      totalInR2: number;
+      orphanedInR2: string[];
+      missingInR2: string[];
+    };
+    assert.equal(recCheck.totalInDb, 1);
+    assert.equal(recCheck.totalInR2, 1);
+    assert.deepEqual(recCheck.orphanedInR2, []);
+    assert.deepEqual(recCheck.missingInR2, []);
+
+    // Delete R2 upload
+    const delUploadRes = await workerRequest(
+      `/api/admin/uploads?key=${encodeURIComponent(uploadedAsset.filename)}`,
+      { method: 'DELETE', headers: authHeaders }
+    );
+    assert.equal(delUploadRes.status, 200);
+
+    const recAfterDel = (await (
+      await workerRequest('/api/admin/uploads/reconcile', { headers: authHeaders })
+    ).json()) as { totalInDb: number; totalInR2: number };
+    assert.equal(recAfterDel.totalInDb, 0);
+    assert.equal(recAfterDel.totalInR2, 0);
+
+    // JSON Backup & Atomic Restore
+    const backupRes = await workerRequest('/api/admin/backup', { headers: authHeaders });
+    assert.equal(backupRes.status, 200);
+    const backupText = await backupRes.text();
+
+    // Delete the E2E note, confirm gone
+    assert.equal(
+      (await workerRequest(`/api/admin/notes/${createdNote.id}`, { method: 'DELETE', headers: authHeaders })).status,
+      200
+    );
+    const notesAfterDel = (await (await workerRequest('/api/public/notes')).json()) as {
+      items: Array<{ slug: string }>;
+    };
+    assert.equal(notesAfterDel.items.some((n) => n.slug === 'e2e-test-note'), false);
+
+    // Invalid restore rejected without touching DB
+    const badRestore = await workerRequest('/api/admin/restore', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invalid: true }),
+    });
+    assert.equal(badRestore.status, 400);
+
+    // Valid restore brings note back atomically
+    const goodRestore = await workerRequest('/api/admin/restore', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: backupText,
+    });
+    assert.equal(goodRestore.status, 200);
+    const notesAfterRestore = (await (await workerRequest('/api/public/notes')).json()) as {
+      items: Array<{ slug: string }>;
+    };
+    assert.equal(notesAfterRestore.items.some((n) => n.slug === 'e2e-test-note'), true);
+
+    // Logout & verify logout invalidates session
+    const logoutRes = await workerRequest('/api/admin/auth/logout', {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    assert.equal(logoutRes.status, 200);
+    console.log('[6/7] WRANGLER_CRUD_R2_AND_BACKUP_RESTORE_OK');
+  } finally {
+    await stopChild(worker.proc);
+    if (prevDevVars !== null) {
+      fs.writeFileSync(devVarsPath, prevDevVars, 'utf8');
+    } else if (fs.existsSync(devVarsPath)) {
+      fs.unlinkSync(devVarsPath);
+    }
+  }
+}
+
+async function testPagesSpaAndHeaders(tmpRoot: string): Promise<void> {
+  const portalDist = path.join(REPO_ROOT, 'apps', 'portal', 'dist');
+  const meDist = path.join(REPO_ROOT, 'apps', 'me', 'dist');
+  const portalPersist = path.join(tmpRoot, 'pages-portal');
+  const mePersist = path.join(tmpRoot, 'pages-me');
+
+  const portalPages = spawnWrangler(
+    [
+      'pages',
+      'dev',
+      portalDist,
+      '--ip',
+      '127.0.0.1',
+      '--port',
+      String(PORTAL_PAGES_PORT),
+      '--inspector-port',
+      String(PORTAL_INSPECTOR_PORT),
+      '--show-interactive-dev-session=false',
+      '--persist-to',
+      portalPersist,
+      '--compatibility-date=2026-11-27',
+    ],
+    REPO_ROOT
+  );
+
+  try {
+    await waitForHttp(`http://127.0.0.1:${PORTAL_PAGES_PORT}/`, portalPages.proc, portalPages.getLogs);
+
+    const portalHome = await fetch(`http://127.0.0.1:${PORTAL_PAGES_PORT}/`);
+    assert.equal(portalHome.status, 200);
+    assert.equal(portalHome.headers.get('cache-control'), 'no-cache');
+    assert.equal(portalHome.headers.get('x-content-type-options'), 'nosniff');
+
+    const portalImg = await fetch(`http://127.0.0.1:${PORTAL_PAGES_PORT}/images/sky-mirror-bg.webp`);
+    assert.equal(portalImg.status, 200);
+    const portalImgCache = portalImg.headers.get('cache-control') || '';
+    assert.ok(portalImgCache.includes('max-age=604800'));
+    assert.equal(portalImgCache.includes('immutable'), false);
+  } finally {
+    await stopChild(portalPages.proc);
+  }
+
+  const mePages = spawnWrangler(
+    [
+      'pages',
+      'dev',
+      meDist,
+      '--ip',
+      '127.0.0.1',
+      '--port',
+      String(ME_PAGES_PORT),
+      '--inspector-port',
+      String(ME_INSPECTOR_PORT),
+      '--show-interactive-dev-session=false',
+      '--persist-to',
+      mePersist,
+      '--compatibility-date=2026-11-27',
+    ],
+    REPO_ROOT
+  );
+
+  try {
+    await waitForHttp(`http://127.0.0.1:${ME_PAGES_PORT}/`, mePages.proc, mePages.getLogs);
+
+    // Deep-route SPA refresh on /manage-portal must return 200 index.html with no-cache
+    const meDeep = await fetch(`http://127.0.0.1:${ME_PAGES_PORT}/manage-portal`);
+    assert.equal(meDeep.status, 200);
+    assert.equal(meDeep.headers.get('cache-control'), 'no-cache');
+    const meHtml = await meDeep.text();
+    assert.ok(meHtml.includes('<div id="root">'));
+
+    const meAssets = fs.readdirSync(path.join(meDist, 'assets')).filter((f) => f.endsWith('.js'));
+    const assetRes = await fetch(`http://127.0.0.1:${ME_PAGES_PORT}/assets/${meAssets[0]}`);
+    assert.equal(assetRes.status, 200);
+    assert.equal(assetRes.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    console.log('[7/7] WRANGLER_PAGES_SPA_AND_HEADERS_OK');
+  } finally {
+    await stopChild(mePages.proc);
+  }
+}
+
+async function main(): Promise<void> {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-wrangler-e2e-'));
+  try {
+    const persistDir = testD1SchemaSeedAndMigration(tmpRoot);
+    checkWorkerBundleSize();
+    await testWorkerLiveEndpoints(persistDir);
+    await testPagesSpaAndHeaders(tmpRoot);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
+await main();

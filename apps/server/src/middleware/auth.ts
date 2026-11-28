@@ -1,7 +1,14 @@
-import crypto from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import type { Context, Next } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { config } from '../config.js';
+import {
+  type AppEnv,
+  getAdminSecret,
+  getCorsOrigins,
+  getRequestHostname,
+  isAdminHostAllowed,
+  isLocalRequestHost,
+} from '../env.js';
 
 export const ADMIN_COOKIE_NAME = 'viikly_admin_session';
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
@@ -13,15 +20,39 @@ interface RateLimitEntry {
   resetAt: number;
 }
 
+// Per-isolate first barrier; pair with Cloudflare WAF Rate Limiting rule at edge for global IP throttling.
 const loginFailures = new Map<string, RateLimitEntry>();
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
 
-function getClientIp(c: Context): string {
-  const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
-  const realIp = c.req.header('x-real-ip')?.trim();
-  return forwarded || realIp || 'local';
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-export function isRateLimited(c: Context): { limited: boolean; retryAfterSec: number } {
+function fromBase64Url(encoded: string): Uint8Array<ArrayBuffer> {
+  const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/');
+  const padLength = (4 - (normalized.length % 4)) % 4;
+  const padded = normalized + '='.repeat(padLength);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function getClientIp(c: Context<AppEnv>): string {
+  const cfIp = c.req.header('cf-connecting-ip')?.trim();
+  const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
+  const realIp = c.req.header('x-real-ip')?.trim();
+  return cfIp || forwarded || realIp || 'local';
+}
+
+export function isRateLimited(c: Context<AppEnv>): { limited: boolean; retryAfterSec: number } {
   const ip = getClientIp(c);
   const now = Date.now();
   const entry = loginFailures.get(ip);
@@ -39,7 +70,7 @@ export function isRateLimited(c: Context): { limited: boolean; retryAfterSec: nu
   return { limited: false, retryAfterSec: 0 };
 }
 
-export function recordLoginFailure(c: Context): void {
+export function recordLoginFailure(c: Context<AppEnv>): void {
   const ip = getClientIp(c);
   const now = Date.now();
   const existing = loginFailures.get(ip);
@@ -50,85 +81,129 @@ export function recordLoginFailure(c: Context): void {
   existing.failures += 1;
 }
 
-export function clearLoginFailures(c: Context): void {
+export function clearLoginFailures(c: Context<AppEnv>): void {
   loginFailures.delete(getClientIp(c));
 }
 
-export function verifySecret(candidate: string): boolean {
-  const a = Buffer.from(candidate);
-  const b = Buffer.from(config.adminSecret);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+export async function verifySecret(candidate: string, expectedSecret: string): Promise<boolean> {
+  const [candidateHash, expectedHash] = await Promise.all([
+    crypto.subtle.digest('SHA-256', textEncoder.encode(candidate)),
+    crypto.subtle.digest('SHA-256', textEncoder.encode(expectedSecret)),
+  ]);
+  return timingSafeEqual(new Uint8Array(candidateHash), new Uint8Array(expectedHash));
 }
 
-function signPayload(payloadB64: string): string {
-  return crypto
-    .createHmac('sha256', config.adminSecret)
-    .update(payloadB64)
-    .digest('base64url');
+async function importHmacKey(secret: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey(
+    'raw',
+    textEncoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
 }
 
-export function createSessionToken(): string {
+export async function createSessionToken(secret: string, ttlMs = TOKEN_TTL_MS): Promise<string> {
+  const nonceBytes = new Uint8Array(12);
+  crypto.getRandomValues(nonceBytes);
   const payload = {
     sub: 'viikly-admin',
-    exp: Date.now() + TOKEN_TTL_MS,
-    nonce: crypto.randomBytes(8).toString('hex'),
+    exp: Date.now() + ttlMs,
+    nonce: toBase64Url(nonceBytes),
   };
-  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = signPayload(payloadB64);
-  return `${payloadB64}.${sig}`;
+  const payloadB64 = toBase64Url(textEncoder.encode(JSON.stringify(payload)));
+  const key = await importHmacKey(secret);
+  const sigBuf = await crypto.subtle.sign('HMAC', key, textEncoder.encode(payloadB64));
+  const sigB64 = toBase64Url(new Uint8Array(sigBuf));
+  return `${payloadB64}.${sigB64}`;
 }
 
-export function verifySessionToken(token: string | undefined): boolean {
-  if (!token) return false;
+export async function verifySessionToken(
+  token: string | undefined,
+  secret: string | null
+): Promise<boolean> {
+  if (!token || !secret) return false;
   const parts = token.split('.');
   if (parts.length !== 2) return false;
-  const [payloadB64, sig] = parts;
-  if (!payloadB64 || !sig) return false;
-
-  const expectedSig = signPayload(payloadB64);
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expectedSig);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return false;
 
   try {
-    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+    const key = await importHmacKey(secret);
+    const sigBytes = fromBase64Url(sigB64);
+    const validSig = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      sigBytes,
+      textEncoder.encode(payloadB64)
+    );
+    if (!validSig) return false;
+
+    const parsed = JSON.parse(textDecoder.decode(fromBase64Url(payloadB64))) as {
       sub?: string;
       exp?: number;
     };
-    return parsed.sub === 'viikly-admin' && typeof parsed.exp === 'number' && parsed.exp > Date.now();
+    return (
+      parsed.sub === 'viikly-admin' && typeof parsed.exp === 'number' && parsed.exp > Date.now()
+    );
   } catch {
     return false;
   }
 }
 
-export function isAuthenticated(c: Context): boolean {
+export async function isAuthenticated(c: Context<AppEnv>): Promise<boolean> {
+  const secret = getAdminSecret(c.env);
+  if (!secret) return false;
   const cookieToken = getCookie(c, ADMIN_COOKIE_NAME);
-  if (verifySessionToken(cookieToken)) return true;
+  if (await verifySessionToken(cookieToken, secret)) return true;
   const authHeader = c.req.header('authorization');
   if (authHeader?.startsWith('Bearer ')) {
-    return verifySessionToken(authHeader.slice(7).trim());
+    return verifySessionToken(authHeader.slice(7).trim(), secret);
   }
   return false;
 }
 
-export function setAdminSessionCookie(c: Context, token: string): void {
-  const isHttps = c.req.header('x-forwarded-proto') === 'https' || config.isProd;
+export function isRequestHttps(c: Context<AppEnv>): boolean {
+  const forwardedProto = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  if (forwardedProto) return forwardedProto === 'https';
+  return c.req.url.startsWith('https://');
+}
+
+/**
+ * Sets a strictly Host-only session cookie (omits Domain attribute so sibling subdomains
+ * like viikly.com or aster.viikly.com never receive the admin session cookie).
+ */
+export function setAdminSessionCookie(c: Context<AppEnv>, token: string): void {
   setCookie(c, ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'Strict',
-    secure: isHttps,
+    secure: isRequestHttps(c),
     path: '/',
     maxAge: Math.floor(TOKEN_TTL_MS / 1000),
   });
 }
 
-export function clearAdminSessionCookie(c: Context): void {
-  deleteCookie(c, ADMIN_COOKIE_NAME, { path: '/' });
+export function clearAdminSessionCookie(c: Context<AppEnv>): void {
+  deleteCookie(c, ADMIN_COOKIE_NAME, {
+    path: '/',
+    secure: isRequestHttps(c),
+    httpOnly: true,
+    sameSite: 'Strict',
+  });
 }
 
-export async function requireAdmin(c: Context, next: Next): Promise<Response | void> {
-  if (!isAuthenticated(c)) {
+export async function enforceAdminHostPolicy(c: Context<AppEnv>, next: Next): Promise<Response | void> {
+  if (!isAdminHostAllowed(c)) {
+    return c.json({ error: 'Not Found' }, 404);
+  }
+  await next();
+}
+
+export async function requireAdmin(c: Context<AppEnv>, next: Next): Promise<Response | void> {
+  if (!getAdminSecret(c.env)) {
+    return c.json({ error: 'Server configuration error: ADMIN_SECRET not set' }, 503);
+  }
+  if (!(await isAuthenticated(c))) {
     return c.json({ error: 'Unauthorized' }, 401);
   }
   await next();
@@ -147,27 +222,37 @@ function parseValidOrigin(raw: string | undefined): string | null {
 }
 
 /**
- * Enforces strict Origin / Referer verification on admin mutating routes so sibling
- * subdomains (e.g. aster.viikly.com) cannot forge cross-subdomain CSRF requests.
+ * Enforces strict same-origin / trusted Origin verification on admin mutating routes so
+ * sibling subdomains (e.g. aster.viikly.com or viikly.com) cannot forge CSRF requests.
  */
-export async function requireTrustedAdminOrigin(c: Context, next: Next): Promise<Response | void> {
+export async function requireTrustedAdminOrigin(
+  c: Context<AppEnv>,
+  next: Next
+): Promise<Response | void> {
   if (!MUTATING_METHODS.has(c.req.method.toUpperCase())) {
     await next();
     return;
   }
 
-  const proto =
-    c.req.header('x-forwarded-proto')?.split(',')[0]?.trim() ||
-    (c.req.url.startsWith('https://') ? 'https' : 'http');
-  const host = c.req.header('host')?.trim() || '';
+  const proto = isRequestHttps(c) ? 'https' : 'http';
+  const host = c.req.header('host')?.trim() || new URL(c.req.url).host;
+  const hostname = getRequestHostname(c);
   const expectedOrigin = host ? parseValidOrigin(`${proto}://${host}`) : null;
 
   const allowedOrigins = new Set<string>();
   if (expectedOrigin) allowedOrigins.add(expectedOrigin);
-  if (!config.isProd) {
-    for (const devOrigin of config.corsOrigins) {
-      const parsed = parseValidOrigin(devOrigin);
-      if (parsed) allowedOrigins.add(parsed);
+
+  if (isLocalRequestHost(hostname)) {
+    allowedOrigins.add('http://localhost:5174');
+    allowedOrigins.add('http://127.0.0.1:5174');
+    allowedOrigins.add('http://localhost:8787');
+    allowedOrigins.add('http://127.0.0.1:8787');
+  } else {
+    for (const configuredOrigin of getCorsOrigins(c.env)) {
+      const parsed = parseValidOrigin(configuredOrigin);
+      if (parsed && expectedOrigin && parsed === expectedOrigin) {
+        allowedOrigins.add(parsed);
+      }
     }
   }
 
@@ -192,8 +277,7 @@ export async function requireTrustedAdminOrigin(c: Context, next: Next): Promise
   }
 
   const authHeader = c.req.header('authorization');
-  const hasCookie = Boolean(getCookie(c, ADMIN_COOKIE_NAME));
-  if (authHeader?.startsWith('Bearer ') || (!config.isProd && !hasCookie)) {
+  if (authHeader?.startsWith('Bearer ')) {
     await next();
     return;
   }

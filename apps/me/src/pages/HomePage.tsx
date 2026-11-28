@@ -14,6 +14,7 @@ import { SkillsMatrix } from '../components/bento/SkillsMatrix';
 import { StudyNotesSection } from '../components/bento/StudyNotesSection';
 import { SPRING_SNAPPY } from '../components/fui/MotionTokens';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
+import { apiUrl } from '../lib/api';
 
 const NAV_SECTIONS = [
   { id: 'identity', label: '档案' },
@@ -78,7 +79,7 @@ export function HomePage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/public/me')
+    fetch(apiUrl('/api/public/me'))
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: MePublicPayload | null) => {
         if (active && payload) {
@@ -87,7 +88,7 @@ export function HomePage() {
       })
       .catch(() => undefined);
 
-    fetch('/api/public/spotlight')
+    fetch(apiUrl('/api/public/spotlight'))
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: SpotlightPublicPayload | null) => {
         if (active && payload?.notes) {

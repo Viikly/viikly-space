@@ -5,6 +5,21 @@ All notable changes to `viikly-space` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-11-28
+
+### Changed & Added
+- **Architecture Migration to Cloudflare Edge Stack**:
+  - Migrated `@viikly/server` to **Cloudflare Workers (`Hono`) + D1 (`env.DB`) + R2 (`env.BUCKET`)** with custom domain `https://assets.viikly.com`, disabling `workers.dev` and preview URLs in production (`workers_dev: false`, `preview_urls: false`).
+  - Configured dual **Cloudflare Pages** deployments (`viikly-portal` → `viikly.com`, `viikly-me` → `me.viikly.com`) with SPA `_redirects` and precision `_headers` (`immutable` strictly scoped to content-hashed `/assets/*`; 7d + SWR for `/images/*`; `no-cache` for HTML).
+  - Updated public site branding to **Viikly Space** and removed domestic ICP/PSB filing UI and schema coupling.
+  - Added D1 `schema.sql`, single-row `_viikly_seed_lock` idempotent `seed.sql` (compatible with D1 `SQLITE_MAX_COMPOUND_SELECT` limits), SQLite-to-D1 exporter (`scripts/export-sqlite-to-d1.mts`), atomic `db.batch()` JSON backup/restore (`/api/admin/backup` & `/api/admin/restore`), and D1↔R2 reconciliation (`GET /api/admin/uploads/reconcile`).
+  - Integrated browser-side optional Canvas WebP optimization + drag/paste Markdown image uploads (`POST /api/upload`) in `NotesEditor.tsx` with server-side magic-byte validation (`1B–5MB`) and R2 rollback on D1 write failure.
+  - Archived previous Aliyun ECS (`systemd` + Nginx + `node:sqlite`) and Docker Compose setup under `archive/ecs-docker/`.
+- **Security, Hardening & Verification**:
+  - Enforced Web Crypto HMAC-SHA256 Host-only session cookies, strict `Origin`/`Referer` CSRF validation, host `404` admin isolation on `viikly.com`, and pure-JS SSRF/anti-recursion guards in `services/probe.ts`.
+  - Documented Zero Trust Access lockdown (production admin endpoints + all `*.pages.dev` default/preview hosts), Free-tier Zone WAF / 10s Rate Limiting, `$1` Budget Alert, Ignore-Query-String Cache Rule (`assets.viikly.com`), and `r2.dev` disablement.
+  - Added real local Wrangler D1 + R2 + Worker (`--local-protocol https`) + `wrangler pages dev` integration test suite (`pnpm --filter @viikly/server run test:e2e`) alongside `test:security` and CI guardrails.
+
 ## [1.0.0] - 2026-11-26
 
 ### Added
