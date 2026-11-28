@@ -58,5 +58,5 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npx wrangler pages deploy apps/portal/dist --project-name=viikly-portal --branch=main
-          npx wrangler pages deploy apps/me/dist --project-name=viikly-me --branch=main
+          pnpm --dir apps/server exec wrangler pages deploy ../../apps/portal/dist --project-name=viikly-portal --branch=main
+          pnpm --dir apps/server exec wrangler pages deploy ../../apps/me/dist --project-name=viikly-me --branch=main

@@ -23,7 +23,7 @@
    - `apps/portal` 和 `apps/me` 的公开页面（`HomePage.tsx`）**严禁**出现管理员登录按钮或后台入口链接（若新增访客留言/评论等互动功能，必须同时在后端启用速率限制、Turnstile 人机校验与严格 XSS 防护）。
    - `apps/me/src/pages/ManagePortal.tsx` 必须通过 `React.lazy()` 在 `App.tsx` 中延迟加载，不得打入公开主 JS 包。
    - **零默认域名硬编码**：前后端代码中严禁出现 `*.pages.dev`、`*.workers.dev`、`*.r2.dev` 硬编码；图床统一走 `R2_PUBLIC_BASE_URL`（默认 `https://assets.viikly.com`），接口走同源 `/api/*`。
-   - V1.0 未部署的子域名（如 `aster` / `kit` / `notes`）保持占位卡片状态并禁止点击跳出，避免死链。
+   - 尚未部署的子域名（如 `aster` / `kit` / `notes`）保持占位卡片状态并禁止点击跳出，避免死链。
 3. **无境外字体 CDN 阻塞**：
    - 禁止引入 `fonts.googleapis.com` 等境外 CDN 字体，字体统一使用自托管本地字体包。
 4. **认证、SSRF 与上传安全红线**：

@@ -1,4 +1,4 @@
-# viikly-space — `viikly.com` & `me.viikly.com` Cloudflare 全栈个人矩阵
+# Viikly Space (`viikly-space`) — `viikly.com` & `me.viikly.com` Cloudflare 全栈矩阵
 
 [![CI Quality Gate](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg)](https://github.com/Viikly/viikly-space/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square)
@@ -21,15 +21,15 @@
 
 ## 核心特性
 
-### 1. 主域名传送门 `viikly.com`（`@viikly/portal` → Cloudflare Pages）
+### 1. Viikly Space 主站门户 `viikly.com`（`@viikly/portal` → Cloudflare Pages）
 - **WebGL 晴空水镜着色器**：地平线分层微锐化、透视湖面波纹、Kelvin 船行尾波 SDF + 3-octave FBM 泡沫与晴空 / 黄昏 / 清晨三时段天光切换。
 - **治愈系视听体验**：纯 Web Audio 合成湖畔微风与三首钢琴环境音胶囊、实时双时区悬浮时钟、3D 磨砂玻璃棱镜卡片折射交互。
 - **SPA 边缘缓存**：`_redirects` 回退与分级 `_headers`（仅带哈希 `/assets/*` 启用 `immutable`，未带哈希 `/images/*` 使用 7 天 + SWR）。
 
-### 2. 白昼机能风个人主页 `me.viikly.com`（`@viikly/me` → Cloudflare Pages）
+### 2. Viikly // Me 个人主页 `me.viikly.com`（`@viikly/me` → Cloudflare Pages）
 - **洁净白昼 FUI 美学**：`#F2F5F9` 精密点阵底图 × 45° 切角面板 × 三边出血式立绘 Hero 构图 × 可交互 Yui 看板娘 Galgame 对话气泡。
-- **学习手记专栏 & R2 传图体验**：Markdown 阅读抽屉支持代码高亮与 `#note-<slug>` 直达；后台 `NotesEditor` 支持 **粘贴 / 拖拽 / 工具栏上传图片至 R2** 并自动插入 `https://assets.viikly.com/uploads/...`。
-- **同源隐身管理台（`/manage-portal`）**：`React.lazy()` 独立分包，同源请求 `/api/admin/*` 与 Host-only 会话 Cookie，支持 JSON 一键备份导出、原子事务恢复及 R2 一致性对账。
+- **观测手记（Field Notes）& R2 传图体验**：Markdown 阅读抽屉支持代码高亮与 `#note-<slug>` 直达；后台 `NotesEditor` 支持 **粘贴 / 拖拽 / 工具栏上传图片至 R2** 并自动插入 `https://assets.viikly.com/uploads/...`。
+- **同源隐身管理台 `Viikly // Control`（`/manage-portal`）**：`React.lazy()` 独立分包，同源请求 `/api/admin/*` 与 Host-only 会话 Cookie，支持 JSON 一键备份导出、原子事务恢复及 R2 一致性对账。
 
 ### 3. 边缘统一后端（`@viikly/server` → Cloudflare Workers + D1 + R2）
 - **原生 D1 数据层**：全异步参数化读写与 `db.batch()` 原子恢复；附带 `schema.sql`、严格幂等 `seed.sql` 及旧 SQLite 数据导出工具 `scripts/export-sqlite-to-d1.mts`。

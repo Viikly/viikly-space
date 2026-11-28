@@ -61,7 +61,7 @@
    - `viikly.com`（`apps/portal`）与 `me.viikly.com` 公开主页（`HomePage.tsx`）**不允许**出现管理员登录入口或后台跳转链接；若新增访客互动表单（如留言板/评论区），必须同时具备防刷限流、人机校验与防 XSS 措施。
    - 构建后的 `apps/me/dist/assets/index-*.js` 主包中不得包含 `ManagePortal` 代码（必须维持 `React.lazy()` 独立分包）。
    - 前后端代码中禁止硬编码 `*.pages.dev`、`*.workers.dev` 或 `*.r2.dev` 默认域名；接口统一走 `/api/*`，图床统一走 `R2_PUBLIC_BASE_URL`（默认 `https://assets.viikly.com`）。
-   - V1.0 未部署的子域名保留占位卡片并禁用跳出，防止出现死链。
+   - 尚未部署的子域名保留占位卡片并禁用跳出，防止出现死链。
 2. **认证、CSRF 与上传防伪（详见 [SECURITY.md](./SECURITY.md)）**：
    - 主域名 `viikly.com` 访问 `/api/admin/*` 与 `POST /api/upload` 必须由 Worker 直接返回 `404`。
    - 管理登录仅设置 `me.viikly.com` 同源 **Host-only Cookie**（禁止设置 `Domain=.viikly.com`），搭配 Web Crypto HMAC-SHA256 与严格 `Origin` / `Referer` CSRF 校验。

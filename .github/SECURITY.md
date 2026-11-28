@@ -6,7 +6,8 @@
 
 | 版本 | 状态 |
 | :--- | :--- |
-| `v1.x` (`main`) | :white_check_mark: 持续维护 |
+| `v2.x` (`main`, Cloudflare 全栈) | :white_check_mark: 持续维护 |
+| `v1.x`（旧 ECS 归档版本） | :x: 已停止维护（归档于 `archive/ecs-docker/`） |
 
 ---
 
