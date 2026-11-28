@@ -431,8 +431,10 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
                   triggerMascotReaction();
                 }
               }}
-              className={`group/mascot relative flex h-full w-full cursor-pointer justify-center select-none focus:outline-none ${
-                hasValidCustomImage ? 'items-end' : 'items-center'
+              className={`group/mascot relative flex h-full cursor-pointer justify-center select-none focus:outline-none ${
+                hasValidCustomImage
+                  ? 'w-fit items-end md:absolute md:inset-y-0 md:right-0 md:justify-end'
+                  : 'w-full items-center md:pl-10 lg:pl-12 xl:pl-14'
               }`}
             >
               {/* Galgame Speech Bubble */}
@@ -503,12 +505,16 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
               {/* Back Plane Halo Ring locked to showcase center */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[46%] left-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
+                className={`pointer-events-none absolute z-0 -translate-x-1/2 -translate-y-1/2 ${
+                  hasValidCustomImage
+                    ? 'top-[44%] left-1/2'
+                    : 'top-[46%] left-1/2 md:left-[calc(50%+1.25rem)] lg:left-[calc(50%+1.5rem)] xl:left-[calc(50%+1.75rem)]'
+                }`}
               >
                 <motion.div style={{ x: backX, y: backY }}>
                   <svg
                     viewBox="0 0 380 380"
-                    className="animate-halo-spin h-64 w-64 text-sky-400/55 sm:h-72 sm:w-72 lg:h-84 lg:w-84 xl:h-96 xl:w-96"
+                    className="animate-halo-spin h-64 w-64 text-sky-400/55 sm:h-72 sm:w-72 md:h-[232px] md:w-[232px] lg:h-[304px] lg:w-[304px] xl:h-[340px] xl:w-[340px]"
                     fill="none"
                   >
                     <circle
@@ -533,8 +539,8 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
                 initial={bounceSeq > 0 ? { scale: 1.025, y: 0 } : false}
                 animate={bounceSeq > 0 ? { scale: 1, y: 0 } : undefined}
                 transition={SPRING_SNAPPY}
-                className={`relative z-10 flex h-full w-full justify-center ${
-                  hasValidCustomImage ? 'items-end' : 'items-center'
+                className={`relative z-10 flex h-full justify-center ${
+                  hasValidCustomImage ? 'items-end md:justify-end' : 'w-full items-center'
                 }`}
               >
                 {hasValidCustomImage ? (
@@ -543,7 +549,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
                     src={mascotImageSrc}
                     alt={`${mascotLabel} 立绘`}
                     onError={() => setImageError(true)}
-                    className="animate-tachie-breathe -mb-[8px] max-h-[96%] w-auto max-w-[92%] shrink-0 select-none object-contain drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] md:-mb-[10px] md:max-h-[465px] lg:max-h-[505px] xl:max-h-[525px]"
+                    className="animate-tachie-breathe -mb-[10px] h-[98%] w-auto max-w-[92vw] shrink-0 select-none object-contain object-bottom drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] md:-mr-3.5 md:-mb-[12px] md:h-[98%] md:max-w-[295px] lg:max-w-[355px] xl:max-w-[395px]"
                   />
                 ) : (
                   <ObservatoryCompanionArtwork label={mascotLabel.toUpperCase()} />
