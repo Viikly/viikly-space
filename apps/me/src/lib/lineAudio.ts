@@ -137,3 +137,55 @@ export function playMascotChime(enabled: boolean): void {
   playTone(987.77, 0.2, 'sine', 0.022, 0.06);
   playTone(1318.51, 0.26, 'sine', 0.018, 0.12);
 }
+
+const pluckCache = new Map<number, AudioBuffer>();
+
+/** Karplus-Strong 拨弦：一段噪声在一个周期的延迟线里反复平均衰减，得到吉他弦的音色 */
+function pluckBuffer(ctx: AudioContext, freq: number): AudioBuffer {
+  const key = Math.round(freq * 100);
+  const cached = pluckCache.get(key);
+  if (cached) return cached;
+  const rate = ctx.sampleRate;
+  const length = Math.floor(rate * 1.8);
+  const buffer = ctx.createBuffer(1, length, rate);
+  const data = buffer.getChannelData(0);
+  const period = Math.max(2, Math.round(rate / freq));
+  const ring = new Float32Array(period);
+  for (let i = 0; i < period; i++) ring[i] = Math.random() * 2 - 1;
+  let idx = 0;
+  for (let i = 0; i < length; i++) {
+    const next = (idx + 1) % period;
+    const v = ring[idx];
+    ring[idx] = 0.4985 * (v + ring[next]);
+    data[i] = v;
+    idx = next;
+  }
+  pluckCache.set(key, buffer);
+  return buffer;
+}
+
+/**
+ * 看板娘互动：一记下扫的 Cmaj7 和弦（C3-E3-G3-B3-E4），每根弦间隔约 18ms
+ */
+export function playGuitarChord(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = ensureContext();
+  if (!ctx) return;
+  const strings = [130.81, 164.81, 196.0, 246.94, 329.63];
+  const out = ctx.createGain();
+  out.gain.value = 0.09;
+  const tone = ctx.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = 3200;
+  tone.connect(out);
+  out.connect(ctx.destination);
+  strings.forEach((freq, i) => {
+    const src = ctx.createBufferSource();
+    src.buffer = pluckBuffer(ctx, freq);
+    const g = ctx.createGain();
+    g.gain.value = 0.9 - i * 0.08;
+    src.connect(g);
+    g.connect(tone);
+    src.start(ctx.currentTime + i * 0.018);
+  });
+}

@@ -1,19 +1,14 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Check, Copy, MapPin, Megaphone } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from "@viikly/shared";
-import { LINE } from "../../lib/lineConfig";
-import { ObservatoryCompanionArtwork } from "./CompanionArtwork";
-import { SPRING_GENTLE, SPRING_SNAPPY } from "../fui/MotionTokens";
-import { LedBoard } from "../line/LedBoard";
-import { StationBadge } from "../line/StationBadge";
-import { SkyViaduct } from "./SkyViaduct";
-import {
-  auraTone,
-  MascotAuraBack,
-  MascotAuraFront,
-  rimFilter,
-} from "./MascotAura";
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, Check, Copy, MapPin, Megaphone } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
+import { LINE } from '../../lib/lineConfig';
+import { ObservatoryCompanionArtwork } from './CompanionArtwork';
+import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
+import { LedBoard } from '../line/LedBoard';
+import { StationBadge } from '../line/StationBadge';
+import { SkyViaduct } from './SkyViaduct';
+import { auraTone, MascotAuraBack, MascotAuraFront, rimFilter } from './MascotAura';
 
 interface PlatformHeroProps {
   profile: ProfileConfig;
@@ -32,8 +27,11 @@ interface ParticleBurst {
   rot: number;
 }
 
-const BURST_GLYPHS = ["✦", "◇", "♪", "✧", "○"];
-const ROLE_SEG_COLORS = ["#0EA5E9", "#10B981", "#F59E0B", "#6366F1"];
+const BURST_GLYPHS = ['♪', '✦', '♫', '✧', '♬', '♪', '◇', '♫', '✦'];
+const BURST_COUNT = 9;
+/** 页面打开后自动播报第一句车内广播的延迟 */
+const AUTO_ANNOUNCE_DELAY = 3200;
+const ROLE_SEG_COLORS = ['#0EA5E9', '#10B981', '#F59E0B', '#6366F1'];
 
 export function PlatformHero({
   profile,
@@ -57,19 +55,33 @@ export function PlatformHero({
 
   const mascotEnabled = profile.mascotEnabled !== false;
   const tone = auraTone(hour);
-  const mascotImageSrc = (profile.mascotImageUrl || "").trim();
+  const mascotImageSrc = (profile.mascotImageUrl || '').trim();
   const hasValidCustomImage = Boolean(mascotImageSrc) && !imageError;
-  const mascotLabel = (profile.mascotName || "").trim() || "Observatory Guide";
+  const mascotLabel = (profile.mascotName || '').trim() || 'Observatory Guide';
 
   useEffect(() => {
     setImageError(false);
   }, [mascotImageSrc]);
 
+  // 页面打开几秒后自动播报一次（不发声、不弹音符，只显示气泡）
+  useEffect(() => {
+    if (!mascotEnabled) return;
+    const showTimer = window.setTimeout(() => {
+      setBubbleVisible(true);
+      if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+      bubbleTimerRef.current = window.setTimeout(() => setBubbleVisible(false), 5200);
+    }, AUTO_ANNOUNCE_DELAY);
+    return () => {
+      window.clearTimeout(showTimer);
+      if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    };
+  }, [mascotEnabled]);
+
   const triggerMascotReaction = () => {
     onMascotReact();
     setBounceSeq((prev) => prev + 1);
     setDialogueIdx((prev) =>
-      bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length,
+      bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length
     );
     setBubbleVisible(true);
 
@@ -81,17 +93,21 @@ export function PlatformHero({
     }, 4800);
 
     const seedBase = Date.now();
-    const spawned: ParticleBurst[] = Array.from({ length: 5 }, (_, idx) => ({
-      id: seedBase + idx,
-      glyph: BURST_GLYPHS[idx % BURST_GLYPHS.length],
-      dx: (idx - 2) * 26 + (Math.random() - 0.5) * 14,
-      dy: -60 - idx * 12 - Math.random() * 18,
-      rot: (idx - 2) * 12,
-    }));
+    // 一记和弦：音符呈扇形向上炸开
+    const spawned: ParticleBurst[] = Array.from({ length: BURST_COUNT }, (_, idx) => {
+      const t = idx / (BURST_COUNT - 1) - 0.5;
+      return {
+        id: seedBase + idx,
+        glyph: BURST_GLYPHS[idx % BURST_GLYPHS.length],
+        dx: t * 220 + (Math.random() - 0.5) * 24,
+        dy: -70 - (1 - Math.abs(t) * 1.4) * 70 - Math.random() * 30,
+        rot: t * 60,
+      };
+    });
     setNoteBursts((prev) => [...prev.slice(-10), ...spawned]);
     window.setTimeout(() => {
       setNoteBursts((prev) =>
-        prev.filter((item) => item.id < seedBase || item.id >= seedBase + 5),
+        prev.filter((item) => item.id < seedBase || item.id >= seedBase + BURST_COUNT)
       );
     }, 1150);
   };
@@ -119,7 +135,7 @@ export function PlatformHero({
         animate={{ opacity: 1, x: 0 }}
         transition={SPRING_GENTLE}
         className="relative order-2 flex flex-col justify-center md:order-1 md:col-span-6 lg:pl-7"
-        style={{ filter: "drop-shadow(0 1px 12px rgba(255, 255, 255, 0.92))" }}
+        style={{ filter: 'drop-shadow(0 1px 12px rgba(255, 255, 255, 0.92))' }}
       >
         {/* Vertical Kana Margin Accent (lg+) */}
         <span
@@ -178,8 +194,7 @@ export function PlatformHero({
               <span
                 className="h-1 w-2.5 rounded-full"
                 style={{
-                  backgroundColor:
-                    ROLE_SEG_COLORS[idx % ROLE_SEG_COLORS.length],
+                  backgroundColor: ROLE_SEG_COLORS[idx % ROLE_SEG_COLORS.length],
                 }}
               />
               <span>{role}</span>
@@ -258,7 +273,7 @@ export function PlatformHero({
             aria-label={`与${mascotLabel}互动查看车内广播`}
             onClick={triggerMascotReaction}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
+              if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 triggerMascotReaction();
               }
@@ -266,10 +281,7 @@ export function PlatformHero({
             className="group/mascot relative z-10 flex h-full w-full cursor-pointer items-end justify-center pb-[26px] select-none focus:outline-none sm:pb-[30px]"
           >
             {/* Floating Particle Burst */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-30"
-            >
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
               <AnimatePresence>
                 {noteBursts.map((note) => (
                   <motion.span
@@ -289,8 +301,8 @@ export function PlatformHero({
                       rotate: note.rot,
                     }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 1.05, ease: "easeOut" }}
-                    className="absolute top-[34%] left-1/2 text-base font-bold text-sky-600 drop-shadow-xs"
+                    transition={{ duration: 1.05, ease: 'easeOut' }}
+                    className="absolute top-[40%] left-1/2 text-xl font-bold text-white [text-shadow:0_0_2px_#0284c7,0_2px_6px_rgba(14,80,140,0.4)]"
                   >
                     {note.glyph}
                   </motion.span>
@@ -368,9 +380,16 @@ export function PlatformHero({
                 </div>
               ) : (
                 <div className="pb-2">
-                  <ObservatoryCompanionArtwork
-                    label={mascotLabel.toUpperCase()}
-                  />
+                  <div className="animate-tachie-breathe relative">
+                    <MascotAuraBack tone={tone} ringY={0.5} />
+                    <div className="relative" style={{ filter: rimFilter(tone) }}>
+                      <ObservatoryCompanionArtwork
+                        label={mascotLabel.toUpperCase()}
+                        withOrbit={false}
+                      />
+                    </div>
+                    <MascotAuraFront tone={tone} ringY={0.5} />
+                  </div>
                 </div>
               )}
             </motion.div>

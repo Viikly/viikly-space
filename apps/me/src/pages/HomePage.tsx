@@ -19,15 +19,11 @@ import { apiUrl } from '../lib/api';
 import {
   playArrivalChime,
   playDepartureMelody,
-  playMascotChime,
+  playGuitarChord,
   playTicketPunch,
 } from '../lib/lineAudio';
 import { STATIONS } from '../lib/lineConfig';
-import {
-  getAdjacentStations,
-  type ObservatoryDeck,
-  useObservatoryRouter,
-} from '../lib/router';
+import { getAdjacentStations, type ObservatoryDeck, useObservatoryRouter } from '../lib/router';
 import {
   getLocalHour,
   persistWeather,
@@ -52,9 +48,9 @@ function readInitialSoundEnabled(): boolean {
 
 export function HomePage() {
   const [data, setData] = useState<MePublicPayload>(DEFAULT_ME_PAYLOAD);
-  const [spotlightExtraNotes, setSpotlightExtraNotes] = useState<
-    SpotlightPublicPayload['notes']
-  >([]);
+  const [spotlightExtraNotes, setSpotlightExtraNotes] = useState<SpotlightPublicPayload['notes']>(
+    []
+  );
 
   const [overrideHour, setOverrideHour] = useState<number | null>(readSkyOverrideFromUrl);
   const [liveHour, setLiveHour] = useState<number>(() => getLocalHour());
@@ -262,7 +258,7 @@ export function HomePage() {
                 onSelectWeather={handleSelectWeather}
                 onSelectDeck={handleSelectDeck}
                 onOpenNote={(slug) => navigateNote(slug)}
-                onMascotReact={() => playMascotChime(soundEnabled)}
+                onMascotReact={() => playGuitarChord(soundEnabled)}
                 onPunchTicket={() => playTicketPunch(soundEnabled)}
               />
             ) : null}
@@ -297,11 +293,7 @@ export function HomePage() {
         </AnimatePresence>
       </main>
 
-      <StationSignFooter
-        profileName={data.profile.name}
-        compliance={data.compliance}
-        hour={hour}
-      />
+      <StationSignFooter profileName={data.profile.name} compliance={data.compliance} hour={hour} />
 
       <MobileRouteBar activeDeck={route.deck} onSelectDeck={handleSelectDeck} />
 

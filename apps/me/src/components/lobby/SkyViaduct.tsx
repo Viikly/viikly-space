@@ -18,7 +18,8 @@ const SPEED = 760; // px/s
 function useTrainScale() {
   const [scale, setScale] = useState(0.85);
   useEffect(() => {
-    const update = () => setScale(window.innerWidth < 640 ? 0.6 : window.innerWidth < 1024 ? 0.72 : 0.85);
+    const update = () =>
+      setScale(window.innerWidth < 640 ? 0.6 : window.innerWidth < 1024 ? 0.72 : 0.85);
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
@@ -29,7 +30,12 @@ function useTrainScale() {
 export function SkyViaduct({ lit = false }: { lit?: boolean }) {
   const reduced = useReducedMotion();
   const scale = useTrainScale();
-  const [run, setRun] = useState<{ id: number; from: number; to: number; duration: number } | null>(null);
+  const [run, setRun] = useState<{
+    id: number;
+    from: number;
+    to: number;
+    duration: number;
+  } | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const trainPxW = trainWidth(CARS) * scale;
@@ -81,25 +87,75 @@ export function SkyViaduct({ lit = false }: { lit?: boolean }) {
             <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
             <stop offset="1" stopColor="#64748B" stopOpacity="0.15" />
           </linearGradient>
-          <pattern id="vd-piers" x="0" y="0" width={POLE_SPACING * 2} height={BOX_H} patternUnits="userSpaceOnUse">
-            <rect x={POLE_SPACING - 22} y={128} width={44} height={BOX_H - 128} fill="url(#vd-pier)" />
-            <rect x={POLE_SPACING - 22} y={128} width={44} height={BOX_H - 128} fill="url(#vd-pier-x)" />
+          <pattern
+            id="vd-piers"
+            x="0"
+            y="0"
+            width={POLE_SPACING * 2}
+            height={BOX_H}
+            patternUnits="userSpaceOnUse"
+          >
+            <rect
+              x={POLE_SPACING - 22}
+              y={128}
+              width={44}
+              height={BOX_H - 128}
+              fill="url(#vd-pier)"
+            />
+            <rect
+              x={POLE_SPACING - 22}
+              y={128}
+              width={44}
+              height={BOX_H - 128}
+              fill="url(#vd-pier-x)"
+            />
             <path d={`M${POLE_SPACING - 34} 128 h68 l-8 6 h-52 z`} fill="#AEBBCB" />
           </pattern>
-          <pattern id="vd-poles" x="0" y="0" width={POLE_SPACING} height={BOX_H} patternUnits="userSpaceOnUse">
+          <pattern
+            id="vd-poles"
+            x="0"
+            y="0"
+            width={POLE_SPACING}
+            height={BOX_H}
+            patternUnits="userSpaceOnUse"
+          >
             {/* 立柱 */}
-            <rect x={POLE_SPACING / 2 - 2} y={wireY - 12} width={4} height={RAIL_Y + 8 - (wireY - 12)} fill="#8A9AAE" />
-            <rect x={POLE_SPACING / 2 - 2} y={wireY - 12} width={1.4} height={RAIL_Y + 8 - (wireY - 12)} fill="#C9D4E0" />
+            <rect
+              x={POLE_SPACING / 2 - 2}
+              y={wireY - 12}
+              width={4}
+              height={RAIL_Y + 8 - (wireY - 12)}
+              fill="#8A9AAE"
+            />
+            <rect
+              x={POLE_SPACING / 2 - 2}
+              y={wireY - 12}
+              width={1.4}
+              height={RAIL_Y + 8 - (wireY - 12)}
+              fill="#C9D4E0"
+            />
             {/* 腕臂 */}
             <path
               d={`M${POLE_SPACING / 2} ${wireY - 8} H${POLE_SPACING / 2 + 34} M${POLE_SPACING / 2} ${wireY + 4} L${POLE_SPACING / 2 + 30} ${wireY - 6}`}
               stroke="#8A9AAE"
               strokeWidth={1.6}
             />
-            <path d={`M${POLE_SPACING / 2 + 28} ${wireY - 8} v8`} stroke="#64748B" strokeWidth={1} />
+            <path
+              d={`M${POLE_SPACING / 2 + 28} ${wireY - 8} v8`}
+              stroke="#64748B"
+              strokeWidth={1}
+            />
             {/* 枕木刻度 */}
             {Array.from({ length: 12 }, (_, k) => (
-              <rect key={k} x={k * (POLE_SPACING / 12)} y={RAIL_Y + 2} width={6} height={3} fill="#94A3B8" opacity={0.6} />
+              <rect
+                key={k}
+                x={k * (POLE_SPACING / 12)}
+                y={RAIL_Y + 2}
+                width={6}
+                height={3}
+                fill="#94A3B8"
+                opacity={0.6}
+              />
             ))}
           </pattern>
         </defs>
@@ -108,8 +164,24 @@ export function SkyViaduct({ lit = false }: { lit?: boolean }) {
         <rect x="0" y="0" width="100%" height={BOX_H} fill="url(#vd-piers)" />
 
         {/* 承力索 + 接触线（悬链） */}
-        <line x1="0" y1={wireY - 8} x2="100%" y2={wireY - 8} stroke="#64748B" strokeOpacity={0.55} strokeWidth={0.9} />
-        <line x1="0" y1={wireY} x2="100%" y2={wireY} stroke="#334155" strokeOpacity={0.7} strokeWidth={1.1} />
+        <line
+          x1="0"
+          y1={wireY - 8}
+          x2="100%"
+          y2={wireY - 8}
+          stroke="#64748B"
+          strokeOpacity={0.55}
+          strokeWidth={0.9}
+        />
+        <line
+          x1="0"
+          y1={wireY}
+          x2="100%"
+          y2={wireY}
+          stroke="#334155"
+          strokeOpacity={0.7}
+          strokeWidth={1.1}
+        />
 
         {/* 轨道 + 道床 */}
         <rect x="0" y={RAIL_Y + 1} width="100%" height={6} fill="#A7B4C4" />
@@ -138,11 +210,23 @@ export function SkyViaduct({ lit = false }: { lit?: boolean }) {
           transition={{ duration: run.duration, ease: 'linear' }}
           onAnimationComplete={() => setRun(null)}
         >
-          <BulletTrain cars={CARS} running lit={lit} style={{ width: '100%', height: '100%', display: 'block' }} />
+          <BulletTrain
+            cars={CARS}
+            running
+            lit={lit}
+            style={{ width: '100%', height: '100%', display: 'block' }}
+          />
         </motion.div>
       ) : reduced ? (
-        <div className="absolute left-[58%]" style={{ top: trainTop, width: trainPxW, height: trainPxH }}>
-          <BulletTrain cars={CARS} lit={lit} style={{ width: '100%', height: '100%', display: 'block' }} />
+        <div
+          className="absolute left-[58%]"
+          style={{ top: trainTop, width: trainPxW, height: trainPxH }}
+        >
+          <BulletTrain
+            cars={CARS}
+            lit={lit}
+            style={{ width: '100%', height: '100%', display: 'block' }}
+          />
         </div>
       ) : null}
     </div>
