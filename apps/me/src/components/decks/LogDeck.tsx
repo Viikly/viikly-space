@@ -1,6 +1,8 @@
 import type { SocialLinkItem, TimelineItem } from '@viikly/shared';
 import type { ObservatoryDeck } from '../../lib/router';
 import { StationHeader } from '../line/StationHeader';
+import { FriendLinks } from '../log/FriendLinks';
+import { Guestbook } from '../log/Guestbook';
 import { LineHistory } from '../log/LineHistory';
 import { TransferGuide } from '../log/TransferGuide';
 
@@ -32,6 +34,15 @@ export function LogDeck({
             openSourceUrl={openSourceUrl}
             hour={hour}
           />
+        </div>
+      </div>
+      {/* 駅ノート留言 + 星轨友链（后端未启用时各自隐藏） */}
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <Guestbook />
+        </div>
+        <div className="lg:col-span-5">
+          <FriendLinks />
         </div>
       </div>
     </div>
