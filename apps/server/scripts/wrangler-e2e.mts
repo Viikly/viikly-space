@@ -700,6 +700,15 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     const weatherRefresh = await workerRequest('/api/admin/weather/refresh', { method: 'POST', headers: authHeaders });
     assert.equal(weatherRefresh.status, 409, 'refresh while disabled must not reach Open-Meteo');
 
+    // Departures board (#34): seeded published notes show up, drafts never do, edge-cacheable
+    const depRes = await workerRequest('/api/public/departures');
+    assert.equal(depRes.status, 200);
+    assert.equal(depRes.headers.get('cache-control'), 'public, max-age=300');
+    const dep = (await depRes.json()) as { items: Array<{ kind: string; href: string; track: number }>; generatedAt: string };
+    assert.ok(dep.items.length > 0 && dep.items.length <= 12);
+    assert.ok(dep.items.some((i) => i.kind === 'note' && i.href.startsWith('/notes/') && i.track === 3));
+    assert.ok(!Number.isNaN(Date.parse(dep.generatedAt)));
+
     // CRUD + Duplicate Slug Conflict + R2 Upload / Reconcile / Delete + Backup & Restore
     const createNoteRes = await workerRequest('/api/admin/notes', {
       method: 'POST',
