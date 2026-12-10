@@ -58,12 +58,11 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Visual regression & axe quick check
-        working-directory: tests/visual
         run: |
           if [ "$UPDATE_SNAPSHOTS" = "true" ]; then
-            pnpm exec playwright test -c playwright.config.ts --update-snapshots
+            pnpm exec playwright test -c tests/visual/playwright.config.ts --update-snapshots
           else
-            pnpm exec playwright test -c playwright.config.ts
+            pnpm exec playwright test -c tests/visual/playwright.config.ts
           fi
 
       - name: Upload refreshed baselines
