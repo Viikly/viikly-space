@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Copy, MapPin, Megaphone } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
 import { LINE } from '../../lib/lineConfig';
 import { ObservatoryCompanionArtwork } from './CompanionArtwork';
@@ -29,8 +29,6 @@ interface ParticleBurst {
 
 const BURST_GLYPHS = ['♪', '✦', '♫', '✧', '♬', '♪', '◇', '♫', '✦'];
 const BURST_COUNT = 9;
-/** 页面打开后自动播报第一句车内广播的延迟 */
-const AUTO_ANNOUNCE_DELAY = 3200;
 const ROLE_SEG_COLORS = ['#0EA5E9', '#10B981', '#F59E0B', '#6366F1'];
 
 export function PlatformHero({
@@ -42,11 +40,9 @@ export function PlatformHero({
 }: PlatformHeroProps) {
   const [copied, setCopied] = useState(false);
   const [dialogueIdx, setDialogueIdx] = useState(0);
-  const [bubbleVisible, setBubbleVisible] = useState(false);
   const [bounceSeq, setBounceSeq] = useState(0);
   const [noteBursts, setNoteBursts] = useState<ParticleBurst[]>([]);
   const [imageError, setImageError] = useState(false);
-  const bubbleTimerRef = useRef<number | null>(null);
 
   const dialogues =
     profile.dialogues && profile.dialogues.length > 0
@@ -63,34 +59,10 @@ export function PlatformHero({
     setImageError(false);
   }, [mascotImageSrc]);
 
-  // 页面打开几秒后自动播报一次（不发声、不弹音符，只显示气泡）
-  useEffect(() => {
-    if (!mascotEnabled) return;
-    const showTimer = window.setTimeout(() => {
-      setBubbleVisible(true);
-      if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
-      bubbleTimerRef.current = window.setTimeout(() => setBubbleVisible(false), 5200);
-    }, AUTO_ANNOUNCE_DELAY);
-    return () => {
-      window.clearTimeout(showTimer);
-      if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
-    };
-  }, [mascotEnabled]);
-
   const triggerMascotReaction = () => {
     onMascotReact();
     setBounceSeq((prev) => prev + 1);
-    setDialogueIdx((prev) =>
-      bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length
-    );
-    setBubbleVisible(true);
-
-    if (bubbleTimerRef.current !== null) {
-      window.clearTimeout(bubbleTimerRef.current);
-    }
-    bubbleTimerRef.current = window.setTimeout(() => {
-      setBubbleVisible(false);
-    }, 4800);
+    setDialogueIdx((prev) => (prev + 1) % dialogues.length);
 
     const seedBase = Date.now();
     // 一记和弦：音符呈扇形向上炸开
@@ -270,7 +242,7 @@ export function PlatformHero({
           <div
             role="button"
             tabIndex={0}
-            aria-label={`与${mascotLabel}互动查看车内广播`}
+            aria-label={`与${mascotLabel}互动，切换下一句车内广播`}
             onClick={triggerMascotReaction}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -310,44 +282,49 @@ export function PlatformHero({
               </AnimatePresence>
             </div>
 
-            {/* Train Announcement Speech Bubble */}
-            <AnimatePresence mode="wait">
-              {bubbleVisible ? (
-                <motion.div
-                  key={`dialogue-${dialogueIdx}`}
-                  initial={{ opacity: 0, y: 8, scale: 0.94 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                  transition={SPRING_SNAPPY}
-                  className="line-panel-wrap pointer-events-none absolute bottom-12 left-1/2 z-30 w-[90%] max-w-[280px] -translate-x-1/2 md:right-4 md:left-auto md:translate-x-0"
-                >
-                  <div className="line-panel rounded-xl px-4 py-3 text-left">
-                    <div className="font-mono-tech flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-sky-600">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Megaphone className="h-3 w-3" />
-                        <span>车内广播 · {mascotLabel}</span>
-                      </span>
-                      <span className="text-slate-400">
-                        {dialogueIdx + 1}/{dialogues.length}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed font-medium text-slate-800">
+            {/* 车内广播信息栏：固定显示，点击角色切换下一句 */}
+            <div className="line-panel-wrap pointer-events-none absolute right-0 bottom-[22px] z-30 w-[min(92%,300px)] sm:bottom-[30px] lg:right-[-3%]">
+              <div className="line-panel overflow-hidden rounded-xl text-left">
+                <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#0EA5E9] to-[#38BDF8] px-4 py-2 text-white">
+                  <span className="font-mono-tech inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-[0.16em]">
+                    <Megaphone className="h-3.5 w-3.5" />
+                    车内广播
+                  </span>
+                  <span className="truncate text-[11px] font-semibold text-white/90">
+                    {mascotLabel}
+                  </span>
+                </div>
+                <div className="min-h-[76px] px-4 pt-3 pb-2">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={dialogueIdx}
+                      initial={{ opacity: 0, x: 10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -10 }}
+                      transition={{ duration: 0.22, ease: 'easeOut' }}
+                      className="text-[14px] leading-relaxed font-medium text-slate-800"
+                    >
                       「{dialogues[dialogueIdx]}」
-                    </p>
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-slate-200/80 px-4 py-2">
+                  <div className="flex items-center gap-1">
+                    {dialogues.map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          idx === dialogueIdx ? 'w-5 bg-[#0EA5E9]' : 'w-1.5 bg-slate-300'
+                        }`}
+                      />
+                    ))}
                   </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-
-            {/* Hover Cue Pill */}
-            {!bubbleVisible ? (
-              <span
-                aria-hidden="true"
-                className="font-mono-tech pointer-events-none absolute right-4 bottom-10 z-30 rounded-full border border-sky-200 bg-white/90 px-3 py-1 text-[10px] font-semibold text-sky-700 opacity-0 shadow-xs transition-opacity duration-200 group-hover/mascot:opacity-100"
-              >
-                轻点收听广播 ✦
-              </span>
-            ) : null}
+                  <span className="font-mono-tech text-[10px] font-semibold tracking-wider text-slate-500">
+                    点击角色切换 ▸ {dialogueIdx + 1}/{dialogues.length}
+                  </span>
+                </div>
+              </div>
+            </div>
 
             {/* Character Image or Companion Artwork */}
             <motion.div
