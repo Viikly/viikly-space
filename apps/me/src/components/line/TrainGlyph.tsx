@@ -1,53 +1,13 @@
+import { CommuterTrain } from './CommuterTrain';
+
 export function TrainGlyph({ className = '' }: { className?: string }) {
+  // 导航条上的小电车：复用正式车体（2 节编组），保证与 Hero 中的电车一致
   return (
-    <svg
-      viewBox="0 0 46 16"
-      width="46"
-      height="16"
-      fill="none"
-      aria-hidden="true"
+    <CommuterTrain
+      cars={2}
       className={className}
-    >
-      {/* Pantograph */}
-      <path d="M12 3 L15 0.8 L18 3" stroke="#0369A1" strokeWidth="1.1" strokeLinecap="round" />
-      <path d="M29 3 L32 0.8 L35 3" stroke="#0369A1" strokeWidth="1.1" strokeLinecap="round" />
-
-      {/* Car 1 */}
-      <path
-        d="M3 3.5 H21 V12.5 H2 C1.4 12.5 1.2 11.4 1.6 10 L3 3.5 Z"
-        fill="#FFFFFF"
-        stroke="#0EA5E9"
-        strokeWidth="1.2"
-      />
-      {/* Car 2 */}
-      <path
-        d="M23.5 3.5 H42.5 L44.3 10 C44.7 11.4 44.5 12.5 43.8 12.5 H23.5 V3.5 Z"
-        fill="#FFFFFF"
-        stroke="#0EA5E9"
-        strokeWidth="1.2"
-      />
-      {/* Coupler */}
-      <rect x="21" y="7" width="2.5" height="3.5" fill="#64748B" />
-
-      {/* Blue Stripe */}
-      <rect x="2.2" y="9" width="18.6" height="1.8" fill="#0EA5E9" />
-      <rect x="23.7" y="9" width="20.4" height="1.8" fill="#0EA5E9" />
-
-      {/* Windows */}
-      <rect x="4.8" y="5" width="3.2" height="3" rx="0.6" fill="#BAE6FD" />
-      <rect x="9.5" y="5" width="4.4" height="3" rx="0.6" fill="#BAE6FD" />
-      <rect x="15.3" y="5" width="4" height="3" rx="0.6" fill="#BAE6FD" />
-
-      <rect x="25.5" y="5" width="4" height="3" rx="0.6" fill="#BAE6FD" />
-      <rect x="31" y="5" width="4.4" height="3" rx="0.6" fill="#BAE6FD" />
-      <rect x="37" y="5" width="3.8" height="3" rx="0.6" fill="#BAE6FD" />
-
-      {/* Wheels */}
-      <circle cx="7" cy="14" r="1.4" fill="#334155" />
-      <circle cx="16.5" cy="14" r="1.4" fill="#334155" />
-      <circle cx="28.5" cy="14" r="1.4" fill="#334155" />
-      <circle cx="38.5" cy="14" r="1.4" fill="#334155" />
-    </svg>
+      style={{ width: 72, height: 13.4, overflow: 'visible', display: 'block' }}
+    />
   );
 }
 

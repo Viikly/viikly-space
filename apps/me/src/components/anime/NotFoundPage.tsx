@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { LINE } from '../../lib/lineConfig';
 import { buildPortalReturnUrl, getLocalHour } from '../../lib/skyClock';
 import { StationBadge } from '../line/StationBadge';
-import { LivingSky } from '../sky/LivingSky';
+import { SkyStage } from '../sky/SkyStage';
 
 export function NotFoundPage() {
   const hour = getLocalHour();
@@ -14,7 +14,7 @@ export function NotFoundPage() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center px-5">
-      <LivingSky hour={hour} weather="clear" soundEnabled={false} />
+      <SkyStage hour={hour} weather="clear" soundEnabled={false} interactive={false} />
 
       <div className="line-panel-wrap relative z-10 w-full max-w-lg">
         <main className="line-panel overflow-hidden rounded-2xl text-center">

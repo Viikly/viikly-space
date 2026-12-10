@@ -13,7 +13,7 @@ import { RouteBar } from '../components/line/RouteBar';
 import { RouteMapOverlay } from '../components/line/RouteMapOverlay';
 import { StationSignFooter } from '../components/line/StationSignFooter';
 import { StationTransition } from '../components/line/StationTransition';
-import { LivingSky } from '../components/sky/LivingSky';
+import { SkyStage } from '../components/sky/SkyStage';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 import { apiUrl } from '../lib/api';
 import {
@@ -228,7 +228,7 @@ export function HomePage() {
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between overflow-x-clip">
-      <LivingSky hour={hour} weather={weather} soundEnabled={soundEnabled} />
+      <SkyStage hour={hour} weather={weather} soundEnabled={soundEnabled} />
 
       <RouteBar
         activeDeck={route.deck}

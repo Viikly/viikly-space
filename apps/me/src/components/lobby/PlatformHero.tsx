@@ -7,12 +7,15 @@ import { ObservatoryCompanionArtwork } from './CompanionArtwork';
 import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
 import { LedBoard } from '../line/LedBoard';
 import { StationBadge } from '../line/StationBadge';
+import { SkyViaduct } from './SkyViaduct';
 
 interface PlatformHeroProps {
   profile: ProfileConfig;
   emailAddress?: string;
   onExploreWorks: () => void;
   onMascotReact: () => void;
+  /** 当前天空时刻，用于夜间车窗亮灯 */
+  hour?: number;
 }
 
 interface ParticleBurst {
@@ -130,6 +133,7 @@ export function PlatformHero({
   emailAddress,
   onExploreWorks,
   onMascotReact,
+  hour = 12,
 }: PlatformHeroProps) {
   const [copied, setCopied] = useState(false);
   const [dialogueIdx, setDialogueIdx] = useState(0);
@@ -199,7 +203,7 @@ export function PlatformHero({
     <section
       id="identity"
       data-hero-frame="true"
-      className="relative grid min-h-[calc(100vh-88px)] grid-cols-1 items-center gap-8 pt-2 pb-4 md:grid-cols-12 md:gap-6 lg:gap-8"
+      className="relative grid min-h-[calc(100vh-88px)] grid-cols-1 items-center gap-8 pt-2 pb-[120px] md:grid-cols-12 md:gap-6 lg:gap-8"
     >
       {/* Left 6 Cols: Direct-on-Sky Platform Typography */}
       <motion.div
@@ -249,7 +253,7 @@ export function PlatformHero({
               <span className="absolute top-1/2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0EA5E9] bg-white" />
               <span className="absolute top-1/2 right-0 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[#0EA5E9] bg-white" />
             </div>
-            <span className="font-mono-tech ml-3 text-[11px] font-semibold tracking-wider text-slate-600">
+            <span className="font-mono-tech ml-3 rounded-md bg-white/75 px-2 py-0.5 text-[11px] font-semibold tracking-wider text-slate-600 backdrop-blur-sm">
               {profile.handle}
               <span className="hidden sm:inline"> · {profile.codeId}</span>
             </span>
@@ -323,7 +327,7 @@ export function PlatformHero({
         </div>
 
         {/* Scroll Hint */}
-        <p className="font-mono-tech mt-5 text-[11px] font-semibold tracking-wider text-slate-600">
+        <p className="font-mono-tech mt-5 self-start rounded-md bg-white/75 px-2 py-0.5 text-[11px] font-semibold tracking-wider text-slate-600 backdrop-blur-sm">
           ▼ 今日の切符 · 各站停车
         </p>
       </motion.div>
@@ -450,20 +454,9 @@ export function PlatformHero({
           </div>
         ) : null}
 
-        {/* Station Platform Floor Extending Full-Bleed to Right Viewport Edge */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 z-20 w-[calc(100%+50vw)] overflow-hidden rounded-tl-md shadow-[0_-6px_22px_-12px_rgba(15,23,42,0.25)]"
-        >
-          {/* Top Platform Edge Concrete */}
-          <div className="h-2.5 w-full bg-[#E2E8F0]" />
-          {/* Safety White Line + Tactile Paving */}
-          <div className="h-[3px] w-full bg-white" />
-          <div className="tactile-strip h-2.5 w-full" />
-          {/* Front Platform Edge Wall */}
-          <div className="h-2.5 w-full bg-[#CBD5E1]" />
-        </div>
       </motion.div>
+
+      <SkyViaduct lit={hour >= 18.4 || hour < 5.6} />
     </section>
   );
 }

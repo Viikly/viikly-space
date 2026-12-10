@@ -43,6 +43,7 @@ export function LobbyDeck({
         emailAddress={emailAddress}
         onExploreWorks={() => onSelectDeck('works')}
         onMascotReact={onMascotReact}
+        hour={hour}
       />
 
       {/* Row 2: Daily Ticket (7 cols) + Today's Operations (5 cols) */}
