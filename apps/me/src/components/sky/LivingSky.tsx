@@ -23,6 +23,7 @@ interface CloudEntity {
   speed: number;
   depth: number;
   isCirrus: boolean;
+  isDistant: boolean;
   puffs: PuffSpec[];
   offscreen: HTMLCanvasElement | null;
 }
@@ -84,14 +85,22 @@ interface ClickRipple {
   weather: Weather;
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function buildCumulusPuffs(count: number, spanW: number, spanH: number): PuffSpec[] {
   const puffs: PuffSpec[] = [];
   for (let i = 0; i < count; i++) {
     const ratio = i / Math.max(count - 1, 1);
     const arc = Math.sin(ratio * Math.PI);
     const dx = (ratio - 0.5) * spanW * 0.72 + (Math.random() - 0.5) * (spanW * 0.08);
-    const dy = -arc * spanH * 0.28 + (Math.random() - 0.3) * (spanH * 0.14);
-    const r = (spanH * 0.26 + arc * spanH * 0.24) * (0.85 + Math.random() * 0.3);
+    const dy = -arc * spanH * 0.34 + (Math.random() - 0.35) * (spanH * 0.14);
+    const r = (spanH * 0.28 + arc * spanH * 0.26) * (0.85 + Math.random() * 0.28);
     puffs.push({ dx, dy, r });
   }
   return puffs;
@@ -120,12 +129,12 @@ function bakeCloudBitmap(
 
   if (cloud.isCirrus) {
     octx.save();
-    octx.globalAlpha = 0.34;
+    octx.globalAlpha = 0.32;
     octx.fillStyle = cloudLight;
     octx.beginPath();
     octx.ellipse(cx, cy, cloud.baseWidth * 0.44, cloud.baseHeight * 0.22, -0.06, 0, Math.PI * 2);
     octx.fill();
-    octx.globalAlpha = 0.22;
+    octx.globalAlpha = 0.2;
     octx.beginPath();
     octx.ellipse(
       cx + cloud.baseWidth * 0.12,
@@ -141,35 +150,59 @@ function bakeCloudBitmap(
     return off;
   }
 
-  // Layer 1: Shade underbelly offset down 8px
+  // 1. Softly blurred volumetric cloud puffs using off-center radial gradients (no shifted shadow sticker layer)
   octx.save();
-  octx.fillStyle = cloudShade;
-  octx.globalAlpha = 0.88;
+  octx.filter = 'blur(1.2px)';
+  const edgeColor = hexToRgba(cloudLight, 0.85);
   for (const p of cloud.puffs) {
+    const px = cx + p.dx;
+    const py = cy + p.dy;
+    const grad = octx.createRadialGradient(
+      px - p.r * 0.25,
+      py - p.r * 0.25,
+      p.r * 0.08,
+      px,
+      py,
+      p.r
+    );
+    grad.addColorStop(0, cloudLight);
+    grad.addColorStop(1, edgeColor);
+    octx.fillStyle = grad;
     octx.beginPath();
-    octx.arc(cx + p.dx, cy + p.dy + 8, p.r * 1.02, 0, Math.PI * 2);
+    octx.arc(px, py, p.r, 0, Math.PI * 2);
     octx.fill();
   }
+  octx.filter = 'none';
   octx.restore();
 
-  // Layer 2: Main luminous cloud body
+  // 2. Crisp flat cumulus base using destination-out below cy + baseHeight * 0.18
+  const flatBottomY = cy + cloud.baseHeight * 0.18;
   octx.save();
-  octx.fillStyle = cloudLight;
-  octx.globalAlpha = 0.94;
-  for (const p of cloud.puffs) {
-    octx.beginPath();
-    octx.arc(cx + p.dx, cy + p.dy, p.r, 0, Math.PI * 2);
-    octx.fill();
-  }
+  octx.globalCompositeOperation = 'destination-out';
+  octx.fillStyle = '#000000';
+  octx.fillRect(0, flatBottomY, w, h - flatBottomY);
   octx.restore();
 
-  // Layer 3: Shinkai crisp top sun rim highlight
+  // 3. Bottom atmospheric shading inside existing cloud silhouette (source-atop)
+  const shadeStartY = flatBottomY - cloud.baseHeight * 0.48;
+  octx.save();
+  octx.globalCompositeOperation = 'source-atop';
+  const bottomGrad = octx.createLinearGradient(0, shadeStartY, 0, flatBottomY);
+  bottomGrad.addColorStop(0, hexToRgba(cloudShade, 0));
+  bottomGrad.addColorStop(1, hexToRgba(cloudShade, 0.8));
+  octx.fillStyle = bottomGrad;
+  octx.fillRect(0, shadeStartY, w, flatBottomY - shadeStartY);
+  octx.restore();
+
+  // 4. Subtle sunlit top rim highlights on only upper 1/3 puffs (alpha 0.45)
+  const sortedByTop = [...cloud.puffs].sort((a, b) => a.dy - a.r - (b.dy - b.r));
+  const topThird = sortedByTop.slice(0, Math.max(2, Math.ceil(sortedByTop.length / 3)));
   octx.save();
   octx.fillStyle = '#FFFFFF';
-  octx.globalAlpha = 0.65;
-  for (const p of cloud.puffs) {
+  octx.globalAlpha = 0.45;
+  for (const p of topThird) {
     octx.beginPath();
-    octx.arc(cx + p.dx - 2, cy + p.dy - 4, p.r * 0.82, 0, Math.PI * 2);
+    octx.arc(cx + p.dx - p.r * 0.14, cy + p.dy - p.r * 0.2, p.r * 0.65, 0, Math.PI * 2);
     octx.fill();
   }
   octx.restore();
@@ -216,19 +249,36 @@ export function LivingSky({ hour, weather, soundEnabled }: LivingSkyProps) {
 
     const isNarrow = () => width < 768;
 
-    // 7 cumulus in lower 40% + 2 high cirrus
+    // 7 cumulus in lower 40% + 3 distant small cumulus (y 0.55-0.62) + 2 high cirrus
     const clouds: CloudEntity[] = [
+      ...Array.from({ length: 3 }, (_, i) => {
+        const bw = 115 + i * 16;
+        const bh = 58 + i * 8;
+        return {
+          x: 0.14 + i * 0.34,
+          y: 0.55 + (i % 2) * 0.05,
+          baseWidth: bw,
+          baseHeight: bh,
+          speed: 0.000008,
+          depth: 0.15,
+          isCirrus: false,
+          isDistant: true,
+          puffs: buildCumulusPuffs(10 + i, bw, bh),
+          offscreen: null,
+        };
+      }),
       ...Array.from({ length: 7 }, (_, i) => {
         const bw = 240 + (i % 3) * 85;
         const bh = 120 + (i % 2) * 40;
         return {
           x: (i / 7) * 1.25 - 0.12,
-          y: 0.62 + (i % 3) * 0.1 + Math.random() * 0.06,
+          y: 0.64 + (i % 3) * 0.1 + Math.random() * 0.05,
           baseWidth: bw,
           baseHeight: bh,
           speed: 0.000014 + (i % 3) * 0.000008,
           depth: 0.35 + (i % 4) * 0.2,
           isCirrus: false,
+          isDistant: false,
           puffs: buildCumulusPuffs(14 + (i % 5), bw, bh),
           offscreen: null,
         };
@@ -241,10 +291,14 @@ export function LivingSky({ hour, weather, soundEnabled }: LivingSkyProps) {
         speed: 0.000009,
         depth: 0.25,
         isCirrus: true,
+        isDistant: false,
         puffs: [],
         offscreen: null,
       })),
     ];
+
+    // Offscreen 60x60 moon canvas with clean destination-out crescent cutout
+    const moonCanvas = document.createElement('canvas');
 
     const stars: StarSpec[] = Array.from({ length: 60 }, (_, i) => ({
       x: Math.random(),
@@ -309,6 +363,26 @@ export function LivingSky({ hour, weather, soundEnabled }: LivingSkyProps) {
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Bake crescent moon once into 60x60 offscreen bitmap
+      moonCanvas.width = Math.floor(60 * dpr);
+      moonCanvas.height = Math.floor(60 * dpr);
+      const mctx = moonCanvas.getContext('2d');
+      if (mctx) {
+        mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        mctx.clearRect(0, 0, 60, 60);
+        mctx.fillStyle = '#F8FAFC';
+        mctx.beginPath();
+        mctx.arc(30, 30, 18, 0, Math.PI * 2);
+        mctx.fill();
+        mctx.globalCompositeOperation = 'destination-out';
+        mctx.fillStyle = '#000000';
+        mctx.beginPath();
+        mctx.arc(37, 25, 15, 0, Math.PI * 2);
+        mctx.fill();
+        mctx.globalCompositeOperation = 'source-over';
+      }
+
       const sky = interpolateSky(displayHour);
       bakeClouds(sky.cloudShade, sky.cloudLight);
       lastBakedHour = displayHour;
@@ -437,7 +511,7 @@ export function LivingSky({ hour, weather, soundEnabled }: LivingSkyProps) {
           }
           ctx.restore();
         } else {
-          // Moon with crescent mask
+          // Moon halo + clean destination-out offscreen crescent
           ctx.save();
           const moonHalo = ctx.createRadialGradient(cx, cy, 10, cx, cy, 85);
           moonHalo.addColorStop(0, 'rgba(255, 255, 255, 0.48)');
@@ -447,16 +521,7 @@ export function LivingSky({ hour, weather, soundEnabled }: LivingSkyProps) {
           ctx.arc(cx, cy, 85, 0, Math.PI * 2);
           ctx.fill();
 
-          // Crescent silhouette drawn on scratch offscreen or double-arc
-          ctx.fillStyle = '#F8FAFC';
-          ctx.beginPath();
-          ctx.arc(cx, cy, 18, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = sky.top;
-          ctx.beginPath();
-          ctx.arc(cx + 7, cy - 4, 15, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.drawImage(moonCanvas, cx - 30, cy - 30, 60, 60);
           ctx.restore();
         }
       }
@@ -511,7 +576,14 @@ export function LivingSky({ hour, weather, soundEnabled }: LivingSkyProps) {
         const drawH = c.offscreen.height / dpr;
         const px = c.x * width + smoothNormX * 22 * c.depth - drawW / 2;
         const py = c.y * height + smoothNormY * 12 * c.depth - drawH / 2;
-        ctx.drawImage(c.offscreen, px, py, drawW, drawH);
+        if (c.isDistant) {
+          ctx.save();
+          ctx.globalAlpha = 0.55;
+          ctx.drawImage(c.offscreen, px, py, drawW, drawH);
+          ctx.restore();
+        } else {
+          ctx.drawImage(c.offscreen, px, py, drawW, drawH);
+        }
       }
 
       // 6. Weather Layer (Clear birds / Rain streaks / Petals)

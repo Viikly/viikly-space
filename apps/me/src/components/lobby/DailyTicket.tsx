@@ -109,17 +109,9 @@ export function DailyTicket({ onPunchSound }: DailyTicketProps) {
           </div>
         </div>
 
-        {/* Perforation Divider with Top & Bottom Semicircular Notches */}
-        <div aria-hidden="true" className="relative flex w-4 shrink-0 justify-center">
-          <span
-            className="absolute -top-2 h-4 w-4 rounded-full border border-[#7DD3FC]"
-            style={{ backgroundColor: '#F2F5F9' }}
-          />
-          <span className="my-3 block h-[calc(100%-24px)] border-l-2 border-dashed border-sky-300/90" />
-          <span
-            className="absolute -bottom-2 h-4 w-4 rounded-full border border-[#7DD3FC]"
-            style={{ backgroundColor: '#F2F5F9' }}
-          />
+        {/* Perforation Divider */}
+        <div aria-hidden="true" className="relative flex w-3 shrink-0 justify-center">
+          <span className="my-2.5 block h-[calc(100%-20px)] border-l-2 border-dashed border-sky-300/90" />
         </div>
 
         {/* Right Ticket Stub + Punch Button + Stamp */}

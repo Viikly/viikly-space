@@ -112,7 +112,7 @@ export function RouteMapOverlay({
     log: `${counts.timeline} 段历程`,
   };
 
-  const stationXs = [180, 340, 500, 660, 820];
+  const stationXs = [210, 355, 500, 645, 790];
 
   return (
     <AnimatePresence>
@@ -168,9 +168,9 @@ export function RouteMapOverlay({
                   role="img"
                   aria-label="晴空线 VK00 至 VK04 车站与换乘路线图"
                 >
-                  {/* Branch VS: Transfer to viikly.com curving cleanly left outside VK00 label */}
+                  {/* Branch VS: Transfer to viikly.com stepping horizontally clear before diagonal */}
                   <path
-                    d="M 168 120 L 96 196 L 36 196"
+                    d="M 210 120 L 130 120 L 84 196 L 36 196"
                     fill="none"
                     stroke="#64748B"
                     strokeWidth="5"
@@ -179,16 +179,16 @@ export function RouteMapOverlay({
                   />
                   <a href={buildPortalReturnUrl(hour)}>
                     <circle cx="36" cy="196" r="8" fill="#FFFFFF" stroke="#64748B" strokeWidth="3.5" />
-                    <text x="36" y="222" fontSize="12" fontWeight="700" fill="#475569">
+                    <text x="36" y="222" textAnchor="start" fontSize="12" fontWeight="700" fill="#475569">
                       VS 主站线 → viikly.com
                     </text>
                   </a>
 
-                  {/* Branch OS: Open Source Line curving cleanly right outside VK04 label */}
+                  {/* Branch OS: Open Source Line stepping horizontally clear before diagonal */}
                   {showOpenSourceLinks && openSourceUrl ? (
                     <>
                       <path
-                        d="M 832 120 L 904 196 L 964 196"
+                        d="M 790 120 L 870 120 L 916 196 L 964 196"
                         fill="none"
                         stroke="#10B981"
                         strokeWidth="5"
@@ -220,9 +220,9 @@ export function RouteMapOverlay({
 
                   {/* Main Trunk Line VK00 - VK04 */}
                   <line
-                    x1="180"
+                    x1="210"
                     y1="120"
-                    x2="820"
+                    x2="790"
                     y2="120"
                     stroke={LINE.color}
                     strokeWidth="8"

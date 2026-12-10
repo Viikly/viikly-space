@@ -250,7 +250,8 @@ export function PlatformHero({
               <span className="absolute top-1/2 right-0 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[#0EA5E9] bg-white" />
             </div>
             <span className="font-mono-tech ml-3 text-[11px] font-semibold tracking-wider text-slate-600">
-              {profile.handle} · {profile.codeId}
+              {profile.handle}
+              <span className="hidden sm:inline"> · {profile.codeId}</span>
             </span>
           </div>
         </div>
@@ -434,6 +435,10 @@ export function PlatformHero({
                   src={mascotImageSrc}
                   alt={`${mascotLabel} 立绘`}
                   onError={() => setImageError(true)}
+                  style={{
+                    WebkitMaskImage: 'linear-gradient(to right, #000 84%, transparent 100%)',
+                    maskImage: 'linear-gradient(to right, #000 84%, transparent 100%)',
+                  }}
                   className="animate-tachie-breathe max-h-[92%] w-auto max-w-[92%] shrink-0 object-contain object-bottom drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] select-none"
                 />
               ) : (
