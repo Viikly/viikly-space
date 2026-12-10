@@ -36,7 +36,12 @@ const THEME_EYEBROW_LABEL: Record<SkyTheme, string> = {
 };
 
 function readInitialTheme(): SkyTheme {
+  if (typeof window === 'undefined') return 'clear';
   try {
+    const skyParam = new URLSearchParams(window.location.search).get('sky')?.toLowerCase().trim();
+    if (skyParam === 'morning' || skyParam === 'clear' || skyParam === 'sunset') {
+      return skyParam;
+    }
     const saved = window.sessionStorage.getItem('viikly_sky_theme');
     if (saved === 'morning' || saved === 'clear' || saved === 'sunset') return saved;
   } catch {
@@ -309,6 +314,7 @@ function PortalHome() {
                 project={project}
                 index={index}
                 probe={probesBySlug[project.slug]}
+                skyTheme={skyTheme}
               />
             ))}
           </section>

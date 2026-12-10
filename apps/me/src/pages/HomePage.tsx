@@ -1,63 +1,117 @@
-import { motion, useScroll, useSpring } from 'framer-motion';
-import { ArrowLeft, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
+import { useCallback, useEffect, useState } from 'react';
 import type { MePublicPayload, SpotlightPublicPayload } from '@viikly/shared';
-import { AmbientSkyBackdrop } from '../components/anime/AmbientSkyBackdrop';
 import { BackToTopButton } from '../components/anime/BackToTopButton';
+import { ObservatorySkyCanvas } from '../components/anime/ObservatorySkyCanvas';
 import { SpotlightModal } from '../components/anime/SpotlightModal';
-import { ChronicleTimeline } from '../components/bento/ChronicleTimeline';
-import { CommLinkBar } from '../components/bento/CommLinkBar';
 import { ComplianceFooter } from '../components/bento/ComplianceFooter';
-import { HeroIdentityCard } from '../components/bento/HeroIdentityCard';
-import { ProjectsMatrix } from '../components/bento/ProjectsMatrix';
-import { SkillsMatrix } from '../components/bento/SkillsMatrix';
-import { StudyNotesSection } from '../components/bento/StudyNotesSection';
-import { SPRING_SNAPPY } from '../components/fui/MotionTokens';
+import { LobbyDeck } from '../components/decks/LobbyDeck';
+import { LogDeck } from '../components/decks/LogDeck';
+import { NotesDeck } from '../components/decks/NotesDeck';
+import { RadarDeck } from '../components/decks/RadarDeck';
+import { WorksDeck } from '../components/decks/WorksDeck';
+import { MobileDeckDock } from '../components/shell/MobileDeckDock';
+import { ObservatoryMenuOverlay } from '../components/shell/ObservatoryMenuOverlay';
+import { ObservatoryNav } from '../components/shell/ObservatoryNav';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 import { apiUrl } from '../lib/api';
+import { playDeckSwitch, playMascotChime, playMenuToggle } from '../lib/observatoryAudio';
+import { DECK_META, type ObservatoryDeck, useObservatoryRouter } from '../lib/router';
+import {
+  persistSkyPreference,
+  readInitialSkyPreference,
+  resolveEffectiveSkyMode,
+  SKY_MODES,
+  type SkyPreference,
+} from '../lib/skyTheme';
 
-const NAV_SECTIONS = [
-  { id: 'identity', label: '档案' },
-  { id: 'works', label: '作品' },
-  { id: 'notes', label: '手记' },
-  { id: 'skills', label: '技能' },
-  { id: 'chronicle', label: '物语' },
-  { id: 'comm', label: '联系' },
-] as const;
+const DECK_TRANSITION = {
+  duration: 0.22,
+  ease: [0.22, 1, 0.36, 1] as const,
+};
 
-function parseHashNoteSlug(): string | null {
-  if (typeof window === 'undefined') return null;
-  const hash = window.location.hash;
-  if (hash.startsWith('#note-')) {
-    return decodeURIComponent(hash.slice('#note-'.length)) || null;
+function readInitialSoundEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem('viikly_me_sound') === '1';
+  } catch {
+    return false;
   }
-  return null;
 }
 
 export function HomePage() {
   const [data, setData] = useState<MePublicPayload>(DEFAULT_ME_PAYLOAD);
-  const [activeSection, setActiveSection] = useState<string>('identity');
-  const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [spotlightExtraNotes, setSpotlightExtraNotes] = useState<SpotlightPublicPayload['notes']>([]);
-  const [activeNoteSlug, setActiveNoteSlug] = useState<string | null>(parseHashNoteSlug);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const [skyPreference, setSkyPreference] = useState<SkyPreference>(readInitialSkyPreference);
+  const [autoTick, setAutoTick] = useState<number>(() => Date.now());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(readInitialSoundEnabled);
+
+  const { route, navigateDeck, navigateNote } = useObservatoryRouter();
+  const skyMode = resolveEffectiveSkyMode(skyPreference, new Date(autoTick));
 
   useEffect(() => {
-    const syncHash = () => {
-      const slug = parseHashNoteSlug();
-      if (slug) setActiveNoteSlug(slug);
-    };
-    window.addEventListener('hashchange', syncHash);
-    return () => window.removeEventListener('hashchange', syncHash);
+    if (skyPreference !== 'auto') return;
+    const timer = window.setInterval(() => setAutoTick(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [skyPreference]);
+
+  const handleSelectSkyPreference = useCallback((pref: SkyPreference) => {
+    setSkyPreference(pref);
+    persistSkyPreference(pref);
   }, []);
 
-  const handleActiveNoteChange = (slug: string | null) => {
-    setActiveNoteSlug(slug);
-    if (slug) {
-      window.history.replaceState(null, '', `#note-${encodeURIComponent(slug)}`);
-    } else if (window.location.hash.startsWith('#note-')) {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-    }
-  };
+  const handleCycleSky = useCallback(() => {
+    const idx = SKY_MODES.findIndex((item) => item.id === skyMode);
+    const next = SKY_MODES[(idx + 1) % SKY_MODES.length];
+    handleSelectSkyPreference(next.id);
+    playDeckSwitch(next.id, soundEnabled);
+  }, [skyMode, handleSelectSkyPreference, soundEnabled]);
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('viikly_me_sound', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      if (next) {
+        playMenuToggle(true);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSelectDeck = useCallback(
+    (deck: ObservatoryDeck) => {
+      if (deck !== route.deck) {
+        playDeckSwitch(skyMode, soundEnabled);
+      }
+      navigateDeck(deck);
+    },
+    [route.deck, skyMode, soundEnabled, navigateDeck]
+  );
+
+  const handleToggleMenu = useCallback(() => {
+    setMenuOpen((prev) => {
+      const next = !prev;
+      playMenuToggle(soundEnabled);
+      return next;
+    });
+  }, [soundEnabled]);
+
+  const handleOpenNoteFromAnywhere = useCallback(
+    (slug: string | null) => {
+      if (slug) {
+        playDeckSwitch(skyMode, soundEnabled);
+      }
+      navigateNote(slug);
+    },
+    [skyMode, soundEnabled, navigateNote]
+  );
 
   const { scrollYProgress } = useScroll();
   const scrollBarScale = useSpring(scrollYProgress, {
@@ -70,12 +124,43 @@ export function HomePage() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setMenuOpen(false);
         setSpotlightOpen((prev) => !prev);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+      if (isTyping || spotlightOpen || route.noteSlug) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'm') {
+        e.preventDefault();
+        handleToggleMenu();
+        return;
+      }
+      if (lower === 's') {
+        e.preventDefault();
+        handleCycleSky();
+        return;
+      }
+      if (e.key >= '1' && e.key <= '5') {
+        const deckItem = DECK_META[Number(e.key) - 1];
+        if (deckItem) {
+          e.preventDefault();
+          setMenuOpen(false);
+          handleSelectDeck(deckItem.deck);
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [spotlightOpen, route.noteSlug, handleToggleMenu, handleCycleSky, handleSelectDeck]);
 
   useEffect(() => {
     let active = true;
@@ -96,163 +181,136 @@ export function HomePage() {
         }
       })
       .catch(() => undefined);
+
     return () => {
       active = false;
     };
   }, []);
 
   useEffect(() => {
-    document.title = `${data.profile.name} // ${data.compliance.siteName}`;
-  }, [data.profile.name, data.compliance.siteName]);
-
-  useEffect(() => {
-    const elements = NAV_SECTIONS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => Boolean(el)
-    );
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target.id) {
-          setActiveSection(visible[0].target.id);
-        }
-      },
-      { rootMargin: '-20% 0px -55% 0px', threshold: [0.1, 0.35, 0.65] }
-    );
-
-    const onScrollEdge = () => {
-      if (window.scrollY < 90) {
-        setActiveSection('identity');
-      } else if (
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 40
-      ) {
-        setActiveSection('comm');
-      }
+    const deckLabelMap: Record<ObservatoryDeck, string> = {
+      lobby: '',
+      works: '造物工坊 · ',
+      notes: '观测手记 · ',
+      radar: '能力星盘 · ',
+      log: '航行日志 · ',
     };
-
-    for (const el of elements) observer.observe(el);
-    window.addEventListener('scroll', onScrollEdge, { passive: true });
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', onScrollEdge);
-    };
-  }, [data]);
+    document.title = `${deckLabelMap[route.deck]}${data.profile.name} // ${data.compliance.siteName}`;
+  }, [route.deck, data.profile.name, data.compliance.siteName]);
 
   const emailSocial = data.socials.find(
     (s) => s.actionType === 'COPY' && (s.iconKey === 'mail' || s.urlOrValue.includes('@'))
   );
+  const openSourceUrl = data.compliance.showOpenSourceLinks ? data.compliance.openSourceUrl : '';
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-x-clip">
-      <AmbientSkyBackdrop />
+    <div
+      data-sky={skyMode}
+      className="relative flex min-h-screen flex-col justify-between overflow-x-clip"
+    >
+      <ObservatorySkyCanvas skyMode={skyMode} soundEnabled={soundEnabled} />
 
-      {/* Top Luminous Daylight Navigation Bar (z-40 so scrolling cleanly glides above pop-out character) */}
-      <nav className="sticky top-0 z-40 border-b border-sky-100/90 bg-white/88 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <a href="#identity" className="flex items-center gap-2.5">
-            <span className="anime-skew flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-cyan-400 text-xs font-bold text-white shadow-xs">
-              <span className="anime-unskew">{data.profile.name.slice(0, 1).toUpperCase()}</span>
-            </span>
-            <div className="leading-tight">
-              <p className="text-sm font-bold tracking-tight text-slate-900">
-                {data.profile.name}
-              </p>
-              <p className="font-mono-tech text-[10px] text-sky-600/80">ME.VIIKLY.COM</p>
-            </div>
-          </a>
+      <ObservatoryNav
+        siteName={data.profile.name}
+        activeDeck={route.deck}
+        onSelectDeck={handleSelectDeck}
+        skyMode={skyMode}
+        skyPreference={skyPreference}
+        onSelectSkyPreference={handleSelectSkyPreference}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
+        onOpenSearch={() => setSpotlightOpen(true)}
+        onOpenMenu={handleToggleMenu}
+        scrollBarScale={scrollBarScale}
+      />
 
-          <div className="hidden items-center gap-1 rounded-full border border-sky-100 bg-sky-50/70 p-1 md:flex">
-            {NAV_SECTIONS.map((sec) => {
-              const isActive = activeSection === sec.id;
-              return (
-                <a
-                  key={sec.id}
-                  href={`#${sec.id}`}
-                  onClick={() => setActiveSection(sec.id)}
-                  className={`relative rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-                    isActive ? 'text-sky-700' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {isActive ? (
-                    <motion.span
-                      layoutId="nav-active-pill"
-                      transition={SPRING_SNAPPY}
-                      className="absolute inset-0 rounded-full bg-white shadow-xs ring-1 ring-sky-100"
-                    />
-                  ) : null}
-                  <span className="relative z-10">{sec.label}</span>
-                </a>
-              );
-            })}
-          </div>
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-5 pb-6 sm:px-6 sm:pt-7 sm:pb-10 lg:px-8">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={route.deck}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={DECK_TRANSITION}
+          >
+            {route.deck === 'lobby' ? (
+              <LobbyDeck
+                data={data}
+                emailAddress={emailSocial?.urlOrValue}
+                skyMode={skyMode}
+                skyPreference={skyPreference}
+                onCycleSky={handleCycleSky}
+                onSelectDeck={handleSelectDeck}
+                onOpenNote={(slug) => handleOpenNoteFromAnywhere(slug)}
+                onMascotReact={() => playMascotChime(skyMode, soundEnabled)}
+                onOpenMenu={handleToggleMenu}
+              />
+            ) : null}
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSpotlightOpen(true)}
-              aria-label="打开快捷指令搜索"
-              className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-sky-200/90 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-sky-800 shadow-2xs transition-colors hover:border-sky-400 hover:bg-sky-50"
-            >
-              <Search className="h-3.5 w-3.5 text-sky-600" />
-              <span className="hidden sm:inline">搜索</span>
-              <kbd className="hidden rounded border border-sky-200 bg-sky-50 px-1.5 text-[9px] text-sky-700 sm:inline-block">
-                ⌘K
-              </kbd>
-            </button>
+            {route.deck === 'works' ? (
+              <WorksDeck
+                projects={data.projects}
+                onBackToLobby={() => handleSelectDeck('lobby')}
+              />
+            ) : null}
 
-            <a
-              href="https://viikly.com"
-              className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-200 bg-sky-50/75 px-3.5 py-1.5 text-xs font-semibold text-sky-700"
-            >
-              <span className="anime-unskew inline-flex items-center gap-1.5">
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>viikly.com</span>
-              </span>
-            </a>
-          </div>
-        </div>
+            {route.deck === 'notes' ? (
+              <NotesDeck
+                notes={data.notes}
+                activeSlug={route.noteSlug}
+                onActiveSlugChange={handleOpenNoteFromAnywhere}
+                onBackToLobby={() => handleSelectDeck('lobby')}
+              />
+            ) : null}
 
-        <motion.div
-          aria-hidden="true"
-          style={{ scaleX: scrollBarScale }}
-          className="h-0.5 w-full origin-left bg-gradient-to-r from-sky-400 via-sky-500 to-cyan-400"
-        />
-      </nav>
+            {route.deck === 'radar' ? (
+              <RadarDeck
+                skills={data.skills}
+                onBackToLobby={() => handleSelectDeck('lobby')}
+              />
+            ) : null}
 
-      {/* Clean Japanese Anime Official-Site Vertical Rhythm across all viewports */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-9 px-4 pt-6 pb-8 sm:gap-11 sm:px-6 sm:pt-8 sm:pb-12 lg:gap-12 lg:px-8">
-        <HeroIdentityCard profile={data.profile} emailAddress={emailSocial?.urlOrValue} />
-
-        <ProjectsMatrix projects={data.projects} />
-
-        <StudyNotesSection
-          notes={data.notes}
-          activeSlug={activeNoteSlug}
-          onActiveSlugChange={handleActiveNoteChange}
-        />
-
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
-          <SkillsMatrix skills={data.skills} />
-          <ChronicleTimeline timeline={data.timeline} />
-        </div>
-
-        <CommLinkBar
-          socials={data.socials}
-          openSourceUrl={data.compliance.showOpenSourceLinks ? data.compliance.openSourceUrl : ''}
-        />
+            {route.deck === 'log' ? (
+              <LogDeck
+                timeline={data.timeline}
+                socials={data.socials}
+                openSourceUrl={openSourceUrl}
+                onBackToLobby={() => handleSelectDeck('lobby')}
+              />
+            ) : null}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
-      <ComplianceFooter compliance={data.compliance} />
+      <ComplianceFooter compliance={data.compliance} skyMode={skyMode} />
+
+      <MobileDeckDock activeDeck={route.deck} onSelectDeck={handleSelectDeck} />
 
       <BackToTopButton />
+
+      <ObservatoryMenuOverlay
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        activeDeck={route.deck}
+        onSelectDeck={handleSelectDeck}
+        skyMode={skyMode}
+        skyPreference={skyPreference}
+        onSelectSkyPreference={handleSelectSkyPreference}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
+        onOpenSearch={() => setSpotlightOpen(true)}
+        counts={{
+          projects: data.projects.length,
+          notes: data.notes.length,
+          skills: data.skills.length,
+          timeline: data.timeline.length,
+        }}
+      />
 
       <SpotlightModal
         open={spotlightOpen}
         onClose={() => setSpotlightOpen(false)}
+        skyMode={skyMode}
         spotlightData={{
           projects: data.projects,
           notes:
@@ -270,7 +328,9 @@ export function HomePage() {
                 })),
           socials: data.socials,
         }}
-        onOpenNote={(slug) => handleActiveNoteChange(slug)}
+        onOpenNote={(slug) => handleOpenNoteFromAnywhere(slug)}
+        onSelectDeck={handleSelectDeck}
+        onSelectSkyPreference={handleSelectSkyPreference}
       />
     </div>
   );

@@ -9,22 +9,33 @@ import {
   Hash,
   Search,
   Sparkles,
+  Sun,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SpotlightPublicPayload } from '@viikly/shared';
+import { DECK_META, type ObservatoryDeck } from '../../lib/router';
+import {
+  buildPortalReturnUrl,
+  SKY_MODES,
+  type ObservatorySkyMode,
+  type SkyPreference,
+} from '../../lib/skyTheme';
 import { SPRING_SNAPPY } from '../fui/MotionTokens';
 
 interface SpotlightModalProps {
   open: boolean;
   onClose: () => void;
   spotlightData: SpotlightPublicPayload;
+  skyMode: ObservatorySkyMode;
   onOpenNote?: (slug: string) => void;
+  onSelectDeck?: (deck: ObservatoryDeck) => void;
+  onSelectSkyPreference?: (pref: SkyPreference) => void;
 }
 
 interface CommandEntry {
   id: string;
-  group: '学习手记' | '作品企划' | '联络方式' | '页面章节';
+  group: '学习手记' | '作品企划' | '联络方式' | '观测站舱室' | '天象调光';
   title: string;
   subtitle: string;
   keywords: string;
@@ -32,20 +43,14 @@ interface CommandEntry {
   run: () => void;
 }
 
-const SECTION_SHORTCUTS = [
-  { id: 'identity', label: '00 / PROFILE · 个人档案' },
-  { id: 'works', label: '01 / WORKS · 作品企划' },
-  { id: 'notes', label: '02 / NOTES · 学习手记' },
-  { id: 'skills', label: '03 / SKILLS · 能力图鉴' },
-  { id: 'chronicle', label: '04 / STORY · 成长物语' },
-  { id: 'comm', label: '05 / CONTACT · 联络方式' },
-] as const;
-
 export function SpotlightModal({
   open,
   onClose,
   spotlightData,
+  skyMode,
   onOpenNote,
+  onSelectDeck,
+  onSelectSkyPreference,
 }: SpotlightModalProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -54,6 +59,36 @@ export function SpotlightModal({
 
   const entries = useMemo<CommandEntry[]>(() => {
     const items: CommandEntry[] = [];
+
+    for (const deckItem of DECK_META) {
+      items.push({
+        id: `deck-${deckItem.deck}`,
+        group: '观测站舱室',
+        title: `${deckItem.index} / ${deckItem.zhLabel} · ${deckItem.enLabel}`,
+        subtitle: deckItem.tagline,
+        keywords: `${deckItem.zhLabel} ${deckItem.enLabel} ${deckItem.path} 舱室 跳转`,
+        actionKind: 'jump',
+        run: () => {
+          onSelectDeck?.(deckItem.deck);
+          onClose();
+        },
+      });
+    }
+
+    for (const sky of SKY_MODES) {
+      items.push({
+        id: `sky-${sky.id}`,
+        group: '天象调光',
+        title: `切换天象：${sky.zhLabel} (${sky.enLabel})`,
+        subtitle: sky.description,
+        keywords: `天象 天空 主题 ${sky.zhLabel} ${sky.enLabel} ${sky.id}`,
+        actionKind: 'jump',
+        run: () => {
+          onSelectSkyPreference?.(sky.id);
+          onClose();
+        },
+      });
+    }
 
     for (const n of spotlightData.notes) {
       items.push({
@@ -76,7 +111,9 @@ export function SpotlightModal({
         id: `proj-${p.id}`,
         group: '作品企划',
         title: p.title,
-        subtitle: launchable ? `${p.subdomainLabel} · ${p.summary}` : `${p.subdomainLabel}（开发中 · 暂未开放）· ${p.summary}`,
+        subtitle: launchable
+          ? `${p.subdomainLabel} · ${p.summary}`
+          : `${p.subdomainLabel}（开发中 · 暂未开放）· ${p.summary}`,
         keywords: `${p.title} ${p.subdomainLabel} ${p.category} ${p.techTags.join(' ')}`,
         actionKind: 'link',
         run: () => {
@@ -114,35 +151,20 @@ export function SpotlightModal({
       });
     }
 
-    for (const sec of SECTION_SHORTCUTS) {
-      items.push({
-        id: `sec-${sec.id}`,
-        group: '页面章节',
-        title: sec.label,
-        subtitle: `跳转至页面板块 #${sec.id}`,
-        keywords: `${sec.label} ${sec.id} 跳转 板块`,
-        actionKind: 'jump',
-        run: () => {
-          document.getElementById(sec.id)?.scrollIntoView({ behavior: 'smooth' });
-          onClose();
-        },
-      });
-    }
-
     items.push({
       id: 'portal-home',
-      group: '页面章节',
+      group: '观测站舱室',
       title: '前往主站 viikly.com // 晴空水镜传送门',
-      subtitle: '返回 Viikly 主域名门户',
+      subtitle: '携带当前天光返回 Viikly 主域名门户',
       keywords: 'viikly.com portal 主站 门户',
       actionKind: 'link',
       run: () => {
-        window.location.href = 'https://viikly.com';
+        window.location.href = buildPortalReturnUrl(skyMode);
       },
     });
 
     return items;
-  }, [spotlightData, onClose, onOpenNote]);
+  }, [spotlightData, skyMode, onClose, onOpenNote, onSelectDeck, onSelectSkyPreference]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -195,6 +217,7 @@ export function SpotlightModal({
   const renderIcon = (entry: CommandEntry) => {
     if (entry.group === '学习手记') return <BookOpen className="h-4 w-4 text-sky-600" />;
     if (entry.group === '作品企划') return <Compass className="h-4 w-4 text-sky-600" />;
+    if (entry.group === '天象调光') return <Sun className="h-4 w-4 text-amber-500" />;
     if (entry.group === '联络方式') return <Globe className="h-4 w-4 text-emerald-600" />;
     return <Hash className="h-4 w-4 text-sky-500" />;
   };
@@ -218,16 +241,16 @@ export function SpotlightModal({
             role="dialog"
             aria-modal="true"
             aria-label="Spotlight 极速指令启动器"
-            className="w-full max-w-2xl overflow-hidden rounded-3xl border border-sky-100 bg-white/92 shadow-[0_32px_72px_-20px_rgba(14,116,184,0.34)] backdrop-blur-2xl"
+            className="obs-glass-strong w-full max-w-2xl overflow-hidden rounded-3xl border shadow-[0_32px_72px_-20px_rgba(14,116,184,0.34)]"
           >
-            <div className="flex items-center gap-3 border-b border-sky-100 px-5 py-4 focus-within:border-sky-300">
+            <div className="flex items-center gap-3 border-b border-sky-100/80 px-5 py-4 focus-within:border-sky-300">
               <Search className="h-4.5 w-4.5 shrink-0 text-sky-600" />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="检索手记、作品、章节或邮箱..."
+                placeholder="检索手记、作品、舱室或切换天象..."
                 className="w-full bg-transparent text-sm text-slate-900 placeholder-slate-400 outline-none focus-visible:outline-none"
               />
               <button
@@ -265,8 +288,8 @@ export function SpotlightModal({
                           onClick={entry.run}
                           className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors ${
                             active
-                              ? 'bg-sky-50/95 ring-1 ring-sky-200/80'
-                              : 'hover:bg-sky-50/55'
+                              ? 'bg-white/95 ring-1 ring-sky-200/80'
+                              : 'hover:bg-white/65'
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-3">
@@ -301,10 +324,10 @@ export function SpotlightModal({
               )}
             </div>
 
-            <div className="font-mono-tech flex items-center justify-between gap-2 border-t border-sky-100 bg-sky-50/65 px-5 py-2.5 text-[10px] font-medium text-slate-600">
+            <div className="font-mono-tech flex items-center justify-between gap-2 border-t border-sky-100/80 bg-white/55 px-5 py-2.5 text-[10px] font-medium text-slate-600">
               <span className="hidden sm:inline">↑↓ 选择 · ENTER 执行 · ESC 关闭</span>
               <span className="sm:hidden">点选执行 · ESC</span>
-              <span className="shrink-0 text-sky-700/80">ME.VIIKLY SPOTLIGHT</span>
+              <span className="shrink-0 text-sky-700/80">OBSERVATORY SPOTLIGHT</span>
             </div>
           </motion.div>
         </motion.div>

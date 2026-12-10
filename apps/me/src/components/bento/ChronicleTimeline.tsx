@@ -30,7 +30,7 @@ export function ChronicleTimeline({ timeline }: ChronicleTimelineProps) {
     <section id="chronicle" className="flex scroll-mt-24 flex-col lg:col-span-5">
       <SectionHeading index="04" enTitle="STORY" zhTitle="成长物语" />
 
-      <div className="flex flex-1 flex-col rounded-3xl border border-sky-100/90 bg-white/95 p-5 shadow-[0_14px_34px_-24px_rgba(14,165,233,0.24)] sm:p-6">
+      <div className="obs-glass-strong flex flex-1 flex-col rounded-3xl border p-5 sm:p-6">
         <div ref={containerRef} className="relative flex flex-1 flex-col pl-6">
           <div
             aria-hidden="true"

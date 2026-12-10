@@ -3,12 +3,24 @@ import { ArrowDown, Check, Copy, MapPin, MessageCircleHeart, Sparkles } from 'lu
 import type { MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
+import type { ObservatorySkyMode } from '../../lib/skyTheme';
 import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
 
 interface HeroIdentityCardProps {
   profile: ProfileConfig;
   emailAddress?: string;
+  skyMode?: ObservatorySkyMode;
+  onExploreWorks?: () => void;
+  onMascotReact?: () => void;
 }
+
+const WEDGE_STOPS: Record<ObservatorySkyMode, [string, string, string]> = {
+  dawn: ['rgba(224, 231, 255, 0.9)', 'rgba(238, 242, 255, 0.85)', 'rgba(250, 232, 255, 0.72)'],
+  clear: ['rgba(224, 242, 254, 0.92)', 'rgba(240, 249, 255, 0.88)', 'rgba(236, 254, 255, 0.72)'],
+  sunset: ['rgba(255, 237, 213, 0.9)', 'rgba(254, 243, 199, 0.85)', 'rgba(252, 231, 243, 0.72)'],
+  rain: ['rgba(207, 250, 254, 0.9)', 'rgba(224, 242, 254, 0.86)', 'rgba(236, 254, 255, 0.75)'],
+  afterschool: ['rgba(254, 243, 199, 0.92)', 'rgba(254, 249, 195, 0.86)', 'rgba(224, 242, 254, 0.7)'],
+};
 
 const STATUS_DOT: Record<ProfileConfig['statusState'], { label: string; color: string }> = {
   ONLINE: { label: '在线活跃中', color: 'bg-emerald-500' },
@@ -131,7 +143,13 @@ function ObservatoryCompanionArtwork({ label }: { label: string }) {
   );
 }
 
-export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProps) {
+export function HeroIdentityCard({
+  profile,
+  emailAddress,
+  skyMode = 'clear',
+  onExploreWorks,
+  onMascotReact,
+}: HeroIdentityCardProps) {
   const [copied, setCopied] = useState(false);
   const [dialogueIdx, setDialogueIdx] = useState(0);
   const [bubbleVisible, setBubbleVisible] = useState(false);
@@ -159,6 +177,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
   }, []);
 
   const triggerMascotReaction = () => {
+    onMascotReact?.();
     setBounceSeq((prev) => prev + 1);
     setDialogueIdx((prev) => (bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length));
     setBubbleVisible(true);
@@ -236,6 +255,7 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
   };
 
   const statusMeta = STATUS_DOT[profile.statusState];
+  const wedgeStops = WEDGE_STOPS[skyMode];
 
   return (
     <section
@@ -243,12 +263,12 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
       data-hero-frame="true"
       onMouseMove={handleStageMove}
       onMouseLeave={handleStageLeave}
-      className="relative z-10 scroll-mt-24 overflow-hidden rounded-3xl border border-sky-100/90 bg-white/95 shadow-[0_24px_60px_-28px_rgba(14,165,233,0.28)] backdrop-blur-md"
+      className="obs-glass-strong relative z-10 scroll-mt-24 overflow-hidden rounded-3xl border"
     >
-      {/* Back Plane: Narrowed Right Skewed Sky-Cyan Architectural Zone */}
+      {/* Back Plane: Narrowed Right Skewed Architectural Sky Zone */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         {mascotEnabled ? (
-          <div className="absolute inset-x-0 top-0 h-[370px] bg-gradient-to-b from-sky-50/85 via-sky-50/40 to-white sm:h-[400px] md:hidden" />
+          <div className="absolute inset-x-0 top-0 h-[370px] bg-gradient-to-b from-sky-50/85 via-sky-50/40 to-white/75 sm:h-[400px] md:hidden" />
         ) : null}
 
         <motion.div
@@ -260,9 +280,9 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
             <defs>
               <linearGradient id="heroSkyWedge" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="rgba(224, 242, 254, 0.92)" />
-                <stop offset="55%" stopColor="rgba(240, 249, 255, 0.88)" />
-                <stop offset="100%" stopColor="rgba(236, 254, 255, 0.72)" />
+                <stop offset="0%" stopColor={wedgeStops[0]} />
+                <stop offset="55%" stopColor={wedgeStops[1]} />
+                <stop offset="100%" stopColor={wedgeStops[2]} />
               </linearGradient>
             </defs>
             <polygon points="16,0 100,0 100,100 0,100" fill="url(#heroSkyWedge)" />
@@ -372,15 +392,28 @@ export function HeroIdentityCard({ profile, emailAddress }: HeroIdentityCardProp
 
           {/* Skewed Daylight Sweep CTAs */}
           <div className="mt-6 flex flex-wrap items-center gap-3.5">
-            <a
-              href="#works"
-              className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-500 bg-sky-50/75 px-5 py-2.5 text-xs font-semibold tracking-wider text-sky-700"
-            >
-              <span className="anime-unskew inline-flex items-center gap-2">
-                <span>浏览作品画廊</span>
-                <ArrowDown className="h-3.5 w-3.5" />
-              </span>
-            </a>
+            {onExploreWorks ? (
+              <button
+                type="button"
+                onClick={onExploreWorks}
+                className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-500 bg-sky-50/75 px-5 py-2.5 text-xs font-semibold tracking-wider text-sky-700"
+              >
+                <span className="anime-unskew inline-flex items-center gap-2">
+                  <span>进入造物工坊</span>
+                  <ArrowDown className="h-3.5 w-3.5 -rotate-90" />
+                </span>
+              </button>
+            ) : (
+              <a
+                href="#works"
+                className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-500 bg-sky-50/75 px-5 py-2.5 text-xs font-semibold tracking-wider text-sky-700"
+              >
+                <span className="anime-unskew inline-flex items-center gap-2">
+                  <span>浏览作品画廊</span>
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </span>
+              </a>
+            )}
 
             {emailAddress ? (
               <button

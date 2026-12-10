@@ -25,8 +25,90 @@
     line-height: 1.68;
     letter-spacing: 0.01em;
     color: #0f172a;
-    background-color: #f4f8fc;
+    background-color: var(--obs-bg, #e0f2fe);
   }
+}
+
+/* Observatory 5-Sky Luminous Optical Glass Tokens */
+[data-sky="clear"] {
+  --obs-bg: #dff2fe;
+  --obs-glass-bg: rgba(255, 255, 255, 0.72);
+  --obs-glass-strong: rgba(255, 255, 255, 0.84);
+  --obs-glass-border: rgba(186, 230, 253, 0.92);
+  --obs-accent: #0ea5e9;
+  --obs-accent-soft: rgba(14, 165, 233, 0.11);
+  --obs-accent-text: #0369a1;
+  --obs-shadow: rgba(14, 165, 233, 0.22);
+}
+
+[data-sky="dawn"] {
+  --obs-bg: #e4e9ff;
+  --obs-glass-bg: rgba(255, 255, 255, 0.72);
+  --obs-glass-strong: rgba(255, 255, 255, 0.85);
+  --obs-glass-border: rgba(199, 210, 254, 0.92);
+  --obs-accent: #6366f1;
+  --obs-accent-soft: rgba(99, 102, 241, 0.11);
+  --obs-accent-text: #4338ca;
+  --obs-shadow: rgba(99, 102, 241, 0.22);
+}
+
+[data-sky="sunset"] {
+  --obs-bg: #ffedd5;
+  --obs-glass-bg: rgba(255, 251, 245, 0.74);
+  --obs-glass-strong: rgba(255, 252, 247, 0.86);
+  --obs-glass-border: rgba(253, 186, 116, 0.78);
+  --obs-accent: #ea580c;
+  --obs-accent-soft: rgba(249, 115, 22, 0.12);
+  --obs-accent-text: #c2410c;
+  --obs-shadow: rgba(234, 88, 12, 0.2);
+}
+
+[data-sky="rain"] {
+  --obs-bg: #dcfafa;
+  --obs-glass-bg: rgba(255, 255, 255, 0.71);
+  --obs-glass-strong: rgba(255, 255, 255, 0.83);
+  --obs-glass-border: rgba(165, 243, 252, 0.92);
+  --obs-accent: #0891b2;
+  --obs-accent-soft: rgba(6, 182, 212, 0.12);
+  --obs-accent-text: #0e7490;
+  --obs-shadow: rgba(6, 182, 212, 0.22);
+}
+
+[data-sky="afterschool"] {
+  --obs-bg: #fef3c7;
+  --obs-glass-bg: rgba(255, 253, 247, 0.75);
+  --obs-glass-strong: rgba(255, 254, 249, 0.87);
+  --obs-glass-border: rgba(252, 211, 77, 0.78);
+  --obs-accent: #d97706;
+  --obs-accent-soft: rgba(245, 158, 11, 0.13);
+  --obs-accent-text: #b45309;
+  --obs-shadow: rgba(217, 119, 6, 0.2);
+}
+
+.obs-glass {
+  background-color: var(--obs-glass-bg, rgba(255, 255, 255, 0.72));
+  border-color: var(--obs-glass-border, rgba(186, 230, 253, 0.92));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 44px -26px var(--obs-shadow, rgba(14, 165, 233, 0.22));
+  backdrop-filter: blur(18px) saturate(1.18);
+}
+
+.obs-glass-strong {
+  background-color: var(--obs-glass-strong, rgba(255, 255, 255, 0.84));
+  border-color: var(--obs-glass-border, rgba(186, 230, 253, 0.92));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 24px 58px -28px var(--obs-shadow, rgba(14, 165, 233, 0.26));
+  backdrop-filter: blur(22px) saturate(1.22);
+}
+
+.obs-accent-text {
+  color: var(--obs-accent-text, #0369a1);
+}
+
+.obs-accent-soft {
+  background-color: var(--obs-accent-soft, rgba(14, 165, 233, 0.11));
 }
 
 .font-editorial {

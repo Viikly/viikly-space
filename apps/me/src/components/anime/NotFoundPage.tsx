@@ -1,17 +1,20 @@
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import { useEffect } from 'react';
-import { AmbientSkyBackdrop } from './AmbientSkyBackdrop';
+import { readInitialSkyPreference, resolveEffectiveSkyMode } from '../../lib/skyTheme';
+import { ObservatorySkyCanvas } from './ObservatorySkyCanvas';
 
 export function NotFoundPage() {
+  const skyMode = resolveEffectiveSkyMode(readInitialSkyPreference());
+
   useEffect(() => {
     document.title = '404 · 页面未找到 | Viikly';
   }, []);
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-5">
-      <AmbientSkyBackdrop />
+    <div data-sky={skyMode} className="relative flex min-h-screen items-center justify-center px-5">
+      <ObservatorySkyCanvas skyMode={skyMode} soundEnabled={false} />
 
-      <main className="relative z-10 w-full max-w-lg rounded-3xl border border-sky-100 bg-white/95 p-8 text-center shadow-[0_24px_60px_-28px_rgba(14,165,233,0.28)] backdrop-blur-md">
+      <main className="obs-glass-strong relative z-10 w-full max-w-lg rounded-3xl border p-8 text-center">
         <span className="anime-skew inline-flex items-center bg-sky-500 px-4 py-1 text-xs font-semibold tracking-wider text-white">
           <span className="anime-unskew font-mono-tech inline-flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5" />
