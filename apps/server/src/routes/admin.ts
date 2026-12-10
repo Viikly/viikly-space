@@ -9,6 +9,8 @@ import {
   type NowStatus,
   NowStatusInputSchema,
   WeatherConfigSchema,
+  CompanionScriptSchema,
+  defaultCompanionScript,
   PortalConfigSchema,
   ProfileConfigSchema,
   ProjectInputSchema,
@@ -51,6 +53,7 @@ import {
 import { type AppEnv, getAdminSecret, getR2PublicBaseUrl } from '../env.js';
 import { communityAdminRoutes } from './community.js';
 import { rebuildNoteLinks } from '../db/notenet.js';
+import { getCompanionScript } from '../services/companion.js';
 import {
   WEATHER_REFRESH_COOLDOWN_MS,
   getWeatherConfig,
@@ -352,6 +355,17 @@ adminRoutes.post('/github/refresh', async (c) => {
   }
   const status = await syncGitHubActivity(c.env.DB, c.env, 'manual');
   return c.json({ status }, status.lastError ? 502 : 200);
+});
+
+// --- Companion script (#45) ---
+adminRoutes.get('/config/companion-script', async (c) => {
+  return c.json({ script: await getCompanionScript(c.env.DB), defaults: defaultCompanionScript() });
+});
+
+adminRoutes.put('/config/companion-script', async (c) => {
+  const parsed = await parseJson(c.req.raw, CompanionScriptSchema);
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+  return c.json(await setConfigValue(c.env.DB, 'companion_script', parsed.data));
 });
 
 // --- Live weather (#36) ---

@@ -768,3 +768,93 @@ export interface NoteNetworkPayload {
   /** Directed [[wiki links]] between published notes only. */
   links: Array<{ from: string; to: string }>;
 }
+
+// ==========================================
+// Companion script (#45): rule-based, zero-cost situational lines for the mascot
+// ==========================================
+
+/**
+ * Situations the front-end DialogueDirector can raise. Hooks for features that are not
+ * live yet (weather, seasons, stamps) are simply never fired until they are.
+ */
+export const COMPANION_TRIGGERS = [
+  'first-visit',
+  'return-visit',
+  'long-absence',
+  'streak',
+  'early-morning',
+  'daytime',
+  'evening',
+  'late-night',
+  'friday-evening',
+  'weekend',
+  'section-dwell',
+  'overshoot',
+  'idle',
+  'tab-return',
+  'weather-rain',
+  'weather-snow',
+  'season-event',
+  'stamp-progress',
+] as const;
+export type CompanionTrigger = (typeof COMPANION_TRIGGERS)[number];
+
+/** Placeholders the front-end substitutes; anything else in braces is shown verbatim. */
+export const COMPANION_PLACEHOLDERS = ['{name}', '{visits}', '{days}', '{note}', '{section}', '{stamps}'] as const;
+
+const companionLine = z
+  .string()
+  .transform((v) => v.replace(CONTROL_CHARS, '').replace(/\s+/g, ' ').trim())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(120)
+      .refine((v) => !/<\s*\/?\s*[a-z!]/i.test(v), 'Plain text only: no HTML tags')
+  );
+
+export const CompanionScriptSchema = z.object({
+  enabled: z.boolean().default(true),
+  /** Global gap between two spoken lines (anti-chatter, ≥ 20 s per #45). */
+  cooldownSeconds: z.number().int().min(20).max(600).default(30),
+  idleSeconds: z.number().int().min(15).max(600).default(60),
+  /** Days away before `long-absence` replaces `return-visit`. */
+  absenceDays: z.number().int().min(1).max(365).default(3),
+  lines: z
+    .object(
+      Object.fromEntries(COMPANION_TRIGGERS.map((t) => [t, z.array(companionLine).max(20).default([])])) as Record<
+        CompanionTrigger,
+        z.ZodDefault<z.ZodArray<typeof companionLine>>
+      >
+    )
+    .strict()
+    // prefault: parse `{}` through the object so every trigger gets its empty pool
+    .prefault({}),
+});
+export type CompanionScript = z.infer<typeof CompanionScriptSchema>;
+
+/** Shipped defaults: the owner can rewrite every line in the admin panel. */
+export const DEFAULT_COMPANION_LINES: Record<CompanionTrigger, string[]> = {
+  'first-visit': ['欢迎乘车～这里是晴空线始发站。', '第一次来吗？请抓好扶手，列车马上出发。'],
+  'return-visit': ['欢迎回来，这是你第 {visits} 次乘车啦。', '又见面了！上次你看的是《{note}》吧？'],
+  'long-absence': ['好久不见！已经 {days} 天没来了呢。', '列车一直在等你哦，这次想去哪一站？'],
+  streak: ['连续 {days} 天乘车，快成常客了！'],
+  'early-morning': ['早上好，第一班车刚刚出发。'],
+  daytime: ['今天的天空也很晴朗呢。'],
+  evening: ['傍晚的光最适合看风景了。'],
+  'late-night': ['这么晚还在看呀，记得早点休息。', '末班车时间到了，看完这篇就去睡吧？'],
+  'friday-evening': ['周五傍晚！这周辛苦了。'],
+  weekend: ['周末快乐，慢慢逛就好。'],
+  'section-dwell': ['「{section}」这一站我也很喜欢。'],
+  overshoot: ['诶，是不是坐过站了？'],
+  idle: ['（打了个小小的哈欠）'],
+  'tab-return': ['欢迎回来～'],
+  'weather-rain': ['外面在下雨，记得带伞。'],
+  'weather-snow': ['下雪了！车窗外一片白。'],
+  'season-event': [],
+  'stamp-progress': ['还差 {stamps} 个印章就全线制霸啦！'],
+};
+
+export function defaultCompanionScript(): CompanionScript {
+  return CompanionScriptSchema.parse({ lines: DEFAULT_COMPANION_LINES });
+}
