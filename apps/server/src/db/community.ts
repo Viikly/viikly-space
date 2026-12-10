@@ -157,6 +157,12 @@ interface FriendRow {
   avatar_url: string;
   enabled: number;
   sort_order: number;
+  // Absent until migration 0004 is applied
+  in_ring?: number;
+  ring_order?: number;
+  ring_status?: string;
+  ring_fail_count?: number;
+  ring_checked_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -170,6 +176,11 @@ function toFriend(row: FriendRow): FriendLinkItem {
     avatarUrl: row.avatar_url,
     enabled: Boolean(row.enabled),
     sortOrder: row.sort_order,
+    inRing: Boolean(row.in_ring),
+    ringOrder: row.ring_order ?? 100,
+    ringStatus: row.ring_status === 'up' || row.ring_status === 'down' ? row.ring_status : 'unknown',
+    ringFailCount: row.ring_fail_count ?? 0,
+    ringCheckedAt: row.ring_checked_at ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -184,10 +195,19 @@ export async function listFriendLinks(db: D1Database, filter?: { enabledOnly?: b
 export async function createFriendLink(db: D1Database, input: FriendLinkInput): Promise<FriendLinkItem> {
   const row = await db
     .prepare(
-      `INSERT INTO friend_links (name, url, description, avatar_url, enabled, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?) RETURNING *`
+      `INSERT INTO friend_links (name, url, description, avatar_url, enabled, sort_order, in_ring, ring_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`
     )
-    .bind(input.name, input.url, input.description, input.avatarUrl, input.enabled ? 1 : 0, input.sortOrder)
+    .bind(
+      input.name,
+      input.url,
+      input.description,
+      input.avatarUrl,
+      input.enabled ? 1 : 0,
+      input.sortOrder,
+      input.inRing ? 1 : 0,
+      input.ringOrder
+    )
     .first<FriendRow>();
   if (!row) throw new Error('Failed to create friend link');
   return toFriend(row);
@@ -201,12 +221,52 @@ export async function updateFriendLink(
   const row = await db
     .prepare(
       `UPDATE friend_links SET name = ?, url = ?, description = ?, avatar_url = ?, enabled = ?, sort_order = ?,
+       in_ring = ?, ring_order = ?,
+       -- a changed URL must be probed again before it is trusted as up/down
+       ring_status = CASE WHEN url = ? THEN ring_status ELSE 'unknown' END,
+       ring_fail_count = CASE WHEN url = ? THEN ring_fail_count ELSE 0 END,
        updated_at = datetime('now') WHERE id = ? RETURNING *`
     )
-    .bind(input.name, input.url, input.description, input.avatarUrl, input.enabled ? 1 : 0, input.sortOrder, id)
+    .bind(
+      input.name,
+      input.url,
+      input.description,
+      input.avatarUrl,
+      input.enabled ? 1 : 0,
+      input.sortOrder,
+      input.inRing ? 1 : 0,
+      input.ringOrder,
+      input.url,
+      input.url,
+      id
+    )
     .first<FriendRow>();
   return row ? toFriend(row) : null;
 }
+
+/** Enabled ring members in ring order (the order /ring/next walks). */
+export async function listRingMembers(db: D1Database): Promise<FriendLinkItem[]> {
+  const res = await db
+    .prepare('SELECT * FROM friend_links WHERE enabled = 1 AND in_ring = 1 ORDER BY ring_order ASC, id ASC')
+    .all<FriendRow>();
+  return (res.results ?? []).map(toFriend);
+}
+
+export async function recordRingProbe(db: D1Database, id: number, ok: boolean, at: string): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE friend_links SET
+         ring_fail_count = CASE WHEN ? = 1 THEN 0 ELSE ring_fail_count + 1 END,
+         ring_status = CASE WHEN ? = 1 THEN 'up' WHEN ring_fail_count + 1 >= ? THEN 'down' ELSE ring_status END,
+         ring_checked_at = ?
+       WHERE id = ?`
+    )
+    .bind(ok ? 1 : 0, ok ? 1 : 0, RING_DOWN_AFTER_FAILURES, at, id)
+    .run();
+}
+
+/** Two consecutive failed probes (12 h on the 6-hourly cron) before a member is skipped. */
+export const RING_DOWN_AFTER_FAILURES = 2;
 
 export async function deleteFriendLink(db: D1Database, id: number): Promise<boolean> {
   const res = await db.prepare('DELETE FROM friend_links WHERE id = ?').bind(id).run();

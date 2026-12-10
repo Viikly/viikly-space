@@ -31,6 +31,9 @@ import {
 import { setConfigValue } from '../src/db/database.js';
 import { DEPARTURES_LIMIT, buildDepartures, getDepartures } from '../src/services/departures.js';
 import { NowStatusSchema } from '@viikly/shared';
+import { createFriendLink, listFriendLinks, updateFriendLink } from '../src/db/community.js';
+import { isProbeableRingUrl, pickRingTarget, probeRing } from '../src/services/ring.js';
+import type { FriendLinkItem } from '@viikly/shared';
 import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../src/services/github.js';
 import type { NoteItem, ProjectItem } from '@viikly/shared';
 import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
@@ -1004,6 +1007,96 @@ async function runDeparturesChecks(): Promise<void> {
   console.log('[13/13] DEPARTURES_BOARD_OK');
 }
 
+async function runWebringChecks(): Promise<void> {
+  // Probe target validation (server-side fetch)
+  assert.equal(isProbeableRingUrl('https://friend.example/'), true);
+  for (const bad of ['http://friend.example', 'https://127.0.0.1', 'https://[::1]/', 'https://localhost', 'https://a.local', 'https://u:p@friend.example', 'https://friend.example:8443', 'javascript:alert(1)']) {
+    assert.equal(isProbeableRingUrl(bad), false, bad);
+  }
+
+  // Walk order: skip down members and the caller itself, wrap around
+  const m = (id: number, host: string, ringStatus: FriendLinkItem['ringStatus'] = 'up') =>
+    ({ id, name: host, url: `https://${host}/`, ringStatus }) as FriendLinkItem;
+  const ring = [m(1, 'a.example'), m(2, 'b.example', 'down'), m(3, 'c.example'), m(4, 'viikly.com')];
+  assert.equal(pickRingTarget(ring, 'next', 'a.example')?.id, 3, 'down member skipped');
+  assert.equal(pickRingTarget(ring, 'next', 'https://www.c.example/blog')?.id, 4, 'from accepts URLs and www.');
+  assert.equal(pickRingTarget(ring, 'next', 'viikly.com')?.id, 1, 'wraps around');
+  assert.equal(pickRingTarget(ring, 'prev', 'a.example')?.id, 4);
+  assert.equal(pickRingTarget(ring, 'next', 'stranger.example')?.id, 1);
+  assert.equal(pickRingTarget(ring, 'prev', '')?.id, 4);
+  assert.equal(pickRingTarget(ring, 'next', 'c.example', () => 0)?.id, 4);
+  for (let i = 0; i < 20; i++) {
+    const r = pickRingTarget(ring, 'random', 'a.example');
+    assert.ok(r && r.id !== 1 && r.id !== 2, 'random never returns caller or down member');
+  }
+  assert.equal(pickRingTarget([m(1, 'a.example')], 'next', 'a.example'), null, 'alone on the ring');
+
+  // D1 + routes
+  const db = createSqliteD1();
+  const a = await createFriendLink(db, FriendLinkInputSchema.parse({ name: 'A', url: 'https://a.example/', inRing: true, ringOrder: 1 }));
+  const b = await createFriendLink(db, FriendLinkInputSchema.parse({ name: 'B', url: 'https://b.example/', inRing: true, ringOrder: 2 }));
+  await createFriendLink(db, FriendLinkInputSchema.parse({ name: 'Off', url: 'https://off.example/', inRing: false }));
+  await createFriendLink(db, FriendLinkInputSchema.parse({ name: 'Me', url: 'https://me.viikly.com/', inRing: true, ringOrder: 3 }));
+  assert.equal(a.inRing, true);
+  assert.equal(a.ringStatus, 'unknown');
+
+  const fetched: string[] = [];
+  const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    fetched.push(`${init?.method} ${String(url)}`);
+    assert.equal(init?.redirect, 'manual');
+    return new Response(null, { status: String(url).includes('b.example') ? 503 : 301 });
+  }) as typeof fetch;
+  let summary = await probeRing(db, fakeFetch, new Date('2026-06-15T00:00:00Z'));
+  assert.deepEqual(summary, { checked: 3, up: 2, down: 1, checkedAt: '2026-06-15T00:00:00.000Z' });
+  assert.ok(!fetched.some((f) => f.includes('viikly.com')), 'own hosts are never fetched');
+  assert.ok(!fetched.some((f) => f.includes('off.example')));
+  let byName = Object.fromEntries((await listFriendLinks(db)).map((f) => [f.name, f]));
+  assert.equal(byName.A.ringStatus, 'up');
+  assert.equal(byName.B.ringStatus, 'unknown', 'one failure is not enough');
+  assert.equal(byName.B.ringFailCount, 1);
+  summary = await probeRing(db, fakeFetch, new Date('2026-06-15T06:00:00Z'));
+  byName = Object.fromEntries((await listFriendLinks(db)).map((f) => [f.name, f]));
+  assert.equal(byName.B.ringStatus, 'down');
+  assert.equal(byName.B.ringCheckedAt, '2026-06-15T06:00:00.000Z');
+
+  // Changing a member's URL resets its probe state
+  const moved = await updateFriendLink(db, b.id, FriendLinkInputSchema.parse({ name: 'B', url: 'https://b2.example/', inRing: true, ringOrder: 2 }));
+  assert.equal(moved?.ringStatus, 'unknown');
+  assert.equal(moved?.ringFailCount, 0);
+  await updateFriendLink(db, b.id, FriendLinkInputSchema.parse({ name: 'B', url: 'https://b.example/', inRing: true, ringOrder: 2 }));
+  await probeRing(db, fakeFetch);
+  await probeRing(db, fakeFetch);
+
+  const app = new Hono<AppEnv>();
+  app.route('/api', communityPublicRoutes);
+  const env = { DB: db } as unknown as AppEnv['Bindings'];
+  const go = async (path: string) => {
+    const res = await app.request(`https://viikly.com${path}`, {}, env);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    return res.headers.get('location');
+  };
+  assert.equal(await go('/api/ring/next?from=a.example'), 'https://me.viikly.com/', 'down B skipped');
+  assert.equal(await go('/api/ring/prev?from=me.viikly.com'), 'https://a.example/');
+  assert.equal(await go('/api/ring/next?from=https://evil.example/'), 'https://a.example/', 'unknown from never echoes back');
+  assert.equal(await go('/api/ring/next?from=//evil.example'), 'https://a.example/');
+  const randomTarget = await go('/api/ring/random?from=a.example');
+  assert.equal(randomTarget, 'https://me.viikly.com/');
+  const pub = (await (await app.request('https://viikly.com/api/public/ring', {}, env)).json()) as {
+    enabled: boolean;
+    members: Array<{ name: string; online: boolean }>;
+  };
+  assert.equal(pub.enabled, true);
+  assert.deepEqual(pub.members.map((x) => `${x.name}:${x.online}`), ['A:true', 'B:false', 'Me:true']);
+  assert.ok(!JSON.stringify(pub).includes('ringFailCount'), 'probe internals stay admin-only');
+
+  // Empty ring falls back to the me site, never to the caller-supplied host
+  const emptyEnv = { DB: createSqliteD1() } as unknown as AppEnv['Bindings'];
+  const empty = await app.request('https://viikly.com/api/ring/next?from=https://evil.example', {}, emptyEnv);
+  assert.equal(empty.headers.get('location'), 'https://me.viikly.com/');
+  console.log('[14/14] WEBRING_REDIRECT_AND_PROBE_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -1020,6 +1113,7 @@ async function main(): Promise<void> {
     await runYuiGuideChecks();
     await runWeatherChecks();
     await runDeparturesChecks();
+    await runWebringChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
