@@ -291,7 +291,7 @@ export function PlatformHero({
               className="relative z-10 flex min-h-0 w-full flex-1 items-end justify-center"
             >
               {hasValidCustomImage ? (
-                <div className="relative flex h-full w-full items-end justify-end pr-[2%]">
+                <div className="relative flex h-full w-full items-end justify-center">
                   <div className="animate-tachie-breathe relative flex h-full max-w-[62%] items-end md:max-w-[70%]">
                     <MascotAuraBack tone={tone} />
                     <img
