@@ -8,7 +8,6 @@ import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
 import { LedBoard } from '../line/LedBoard';
 import { StationBadge } from '../line/StationBadge';
 import { SkyViaduct } from './SkyViaduct';
-import { StationClock } from './StationClock';
 
 interface PlatformHeroProps {
   profile: ProfileConfig;
@@ -148,8 +147,8 @@ export function PlatformHero({
             {profile.name}
           </h1>
 
-          {/* 4px Rail Underline with 3 White Station Nodes */}
-          <div className="mt-3 flex items-center gap-0">
+          {/* 4px Rail Underline with 3 White Station Nodes（留出 y 的下伸部空间） */}
+          <div className="mt-7 flex items-center gap-0 sm:mt-8">
             <div className="relative h-1 w-44 rounded-full bg-[#0EA5E9] sm:w-56">
               <span className="absolute top-1/2 left-0 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[#0EA5E9] bg-white" />
               <span className="absolute top-1/2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0EA5E9] bg-white" />
@@ -241,31 +240,6 @@ export function PlatformHero({
         transition={{ ...SPRING_GENTLE, delay: 0.1 }}
         className="relative order-1 flex h-[360px] flex-col items-center justify-end md:order-2 md:col-span-6 md:h-[min(78vh,640px)]"
       >
-        {/* 站台立柱钟：立柱一直落到高架桥面，被驶过的列车遮挡 */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-[calc(4%+90px)] bottom-[-78px] left-[9%] z-0 hidden w-[7px] -translate-x-1/2 md:block lg:left-[8%]"
-          style={{
-            background:
-              'linear-gradient(90deg, #8A9AAE 0%, #E7EDF4 35%, #B4C1D0 60%, #7D8DA3 100%)',
-            boxShadow: '2px 0 6px rgba(15, 40, 80, 0.12)',
-          }}
-        >
-          {/* 乘车位置牌 */}
-          <div className="absolute top-[46%] left-1/2 w-[64px] -translate-x-1/2 rounded-[3px] border border-slate-300/80 bg-white/95 px-1 py-1 text-center shadow-sm">
-            <div className="text-[13px] leading-none font-extrabold text-slate-900">1</div>
-            <div className="font-mono-tech mt-0.5 text-[7px] font-bold tracking-[0.18em] text-sky-600">のりば</div>
-            <div className="mt-0.5 h-[2px] w-full bg-[#0EA5E9]" />
-          </div>
-        </div>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-[4%] left-[9%] z-0 hidden -translate-x-1/2 md:block lg:left-[8%]"
-        >
-          <div className="mx-auto h-3 w-5 rounded-t-sm bg-gradient-to-b from-slate-300 to-slate-400" />
-          <StationClock size={180} />
-        </div>
-
         {/* Interactive Mascot Standing Directly on Concrete Platform Top */}
         {mascotEnabled ? (
           <div
