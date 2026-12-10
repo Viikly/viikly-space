@@ -1,10 +1,24 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Eye, Heart, Signpost, X } from 'lucide-react';
 import { isValidElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
-import type { NoteItem } from '@viikly/shared';
+import type { NoteGrowthStage, NoteItem } from '@viikly/shared';
+import { useNoteEngagement } from '../../hooks/useNoteEngagement';
+import { noteSlugFromPath, rewriteWikiLinks } from '../../lib/wikiLinks';
+
+const GROWTH_META: Record<NoteGrowthStage, { icon: string; label: string; cls: string }> = {
+  seedling: { icon: '🌱', label: '种子', cls: 'border-lime-200 bg-lime-50 text-lime-700' },
+  budding: { icon: '🌿', label: '生长中', cls: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
+  evergreen: { icon: '🌳', label: '常青', cls: 'border-teal-200 bg-teal-50 text-teal-700' },
+};
+
+function formatDay(iso: string): string {
+  const d = new Date(iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function detectCodeLanguage(children: ReactNode): string {
   const first = Array.isArray(children) ? children[0] : children;
@@ -94,12 +108,26 @@ export function NoteReaderDrawer({
   }, [notes, activeSlug]);
 
   const selectedNote = activeIndex >= 0 ? notes[activeIndex] : null;
+  const { engagement, backlinks, liked, liking, like } = useNoteEngagement(selectedNote?.slug ?? null);
+  const renderedMd = useMemo(
+    () =>
+      selectedNote
+        ? rewriteWikiLinks(selectedNote.contentMd, (slug) => notes.find((n) => n.slug === slug)?.title)
+        : '',
+    [selectedNote, notes]
+  );
+  const growth = GROWTH_META[selectedNote?.growthStage ?? 'evergreen'] ?? GROWTH_META.evergreen;
   const prevNote = activeIndex > 0 ? notes[activeIndex - 1] : null;
   const nextNote =
     activeIndex >= 0 && activeIndex < notes.length - 1 ? notes[activeIndex + 1] : null;
 
+  // 父组件每次重渲染都会传入新的回调；用 ref 持有，避免滚动位置被意外重置
+  const onChangeRef = useRef(onActiveSlugChange);
+  onChangeRef.current = onActiveSlugChange;
+  const selectedSlug = selectedNote?.slug ?? null;
+
   useEffect(() => {
-    if (!selectedNote) return;
+    if (!selectedSlug) return;
     setReadProgress(0);
     if (drawerBodyRef.current) {
       drawerBodyRef.current.scrollTop = 0;
@@ -107,14 +135,14 @@ export function NoteReaderDrawer({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onActiveSlugChange(null);
+      if (e.key === 'Escape') onChangeRef.current(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [selectedNote, onActiveSlugChange]);
+  }, [selectedSlug]);
 
   const handleDrawerScroll = () => {
     const el = drawerBodyRef.current;
@@ -164,6 +192,12 @@ export function NoteReaderDrawer({
                 <span className="font-mono-tech text-[11px] text-slate-400">
                   {selectedNote.readingMinutes} min read
                 </span>
+                {engagement ? (
+                  <span className="font-mono-tech inline-flex items-center gap-1 text-[11px] text-slate-400">
+                    <Eye className="h-3 w-3" />
+                    {engagement.views}
+                  </span>
+                ) : null}
               </div>
 
               <button
@@ -187,6 +221,15 @@ export function NoteReaderDrawer({
               <p className="mt-2.5 text-sm leading-relaxed text-slate-500">
                 {selectedNote.summary}
               </p>
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${growth.cls}`}>
+                  <span aria-hidden="true">{growth.icon}</span>
+                  {growth.label}
+                </span>
+                {formatDay(selectedNote.updatedAt) ? (
+                  <span className="font-mono-tech">最后打磨于 {formatDay(selectedNote.updatedAt)}</span>
+                ) : null}
+              </p>
 
               <div className="mt-4 flex flex-wrap gap-1.5 border-b border-sky-100 pb-5">
                 {selectedNote.tags.map((tag) => (
@@ -205,6 +248,29 @@ export function NoteReaderDrawer({
                   rehypePlugins={[rehypeHighlight]}
                   components={{
                     pre: ({ children }) => <CodeBlockPre>{children}</CodeBlockPre>,
+                    a: ({ href, children }) => {
+                      const slug = noteSlugFromPath(href);
+                      if (slug) {
+                        return (
+                          <a
+                            href={href}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onActiveSlugChange(slug);
+                            }}
+                            className="note-wiki-link"
+                          >
+                            {children}
+                          </a>
+                        );
+                      }
+                      const external = Boolean(href && /^https?:\/\//.test(href));
+                      return (
+                        <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                          {children}
+                        </a>
+                      );
+                    },
                     table: ({ children }) => (
                       <div className="study-table-wrap daylight-scroll my-5 overflow-x-auto rounded-xl border border-sky-100 bg-white">
                         <table>{children}</table>
@@ -212,9 +278,60 @@ export function NoteReaderDrawer({
                     ),
                   }}
                 >
-                  {selectedNote.contentMd}
+                  {renderedMd}
                 </ReactMarkdown>
               </div>
+
+              {engagement ? (
+                <div className="flex items-center justify-center border-t border-sky-100 py-5">
+                  <button
+                    type="button"
+                    onClick={() => void like()}
+                    disabled={liked || liking}
+                    aria-pressed={liked}
+                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors ${
+                      liked
+                        ? 'border-rose-200 bg-rose-50 text-rose-600'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300 hover:text-rose-600'
+                    }`}
+                  >
+                    <Heart className={`h-4 w-4 ${liked ? 'fill-rose-500 text-rose-500' : ''}`} />
+                    <span>{liked ? '已点赞' : '喜欢这篇'}</span>
+                    <span className="font-mono-tech text-xs">{engagement.likes}</span>
+                  </button>
+                </div>
+              ) : null}
+
+              {backlinks && backlinks.items.length > 0 ? (
+                <section aria-label="反向链接" className="mb-4 rounded-2xl border border-sky-100 bg-sky-50/50 p-4">
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold text-sky-800">
+                    <Signpost className="h-3.5 w-3.5" />
+                    从这些站可以到达这里
+                  </h3>
+                  <ul className="mt-2.5 flex flex-col gap-2">
+                    {backlinks.items.map((item) => (
+                      <li key={item.slug}>
+                        <button
+                          type="button"
+                          onClick={() => onActiveSlugChange(item.slug)}
+                          className="group flex w-full items-start gap-2 rounded-xl border border-white bg-white px-3 py-2 text-left transition-colors hover:border-sky-300"
+                        >
+                          <span aria-hidden="true" className="mt-0.5 text-sm">
+                            {(GROWTH_META[item.growthStage] ?? GROWTH_META.evergreen).icon}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-semibold text-slate-900 group-hover:text-sky-700">
+                              {item.title}
+                            </span>
+                            <span className="line-clamp-1 text-[11px] text-slate-500">{item.summary}</span>
+                          </span>
+                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-sky-600" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-sky-100 bg-sky-50/45 px-5 py-3.5 sm:px-7">
