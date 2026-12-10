@@ -25,7 +25,7 @@ The following original vector graphics authored for this repository are also rel
 
 - [`docs/assets/readme/hero-banner.svg`](./docs/assets/readme/hero-banner.svg)
 - [`docs/assets/readme/architecture.svg`](./docs/assets/readme/architecture.svg)
-- [`apps/portal/public/favicon.svg`](./apps/portal/public/favicon.svg)
+- [`apps/portal/public/favicon.svg`](./apps/portal/public/favicon.svg) and its 180×180 raster [`apps/portal/public/apple-touch-icon.png`](./apps/portal/public/apple-touch-icon.png)
 - [`apps/me/public/favicon.svg`](./apps/me/public/favicon.svg)
 - The inline **Observatory Companion** daylight-FUI SVG artwork in [`apps/me/src/components/bento/HeroIdentityCard.tsx`](./apps/me/src/components/bento/HeroIdentityCard.tsx) (served as the default observatory guide)
 
@@ -37,7 +37,7 @@ The following original vector graphics authored for this repository are also rel
 
 The following non-character environmental illustrations were generated with Google Gemini for repository preview and self-hosting convenience:
 
-- [`apps/portal/public/images/sky-mirror-bg.webp`](./apps/portal/public/images/sky-mirror-bg.webp)
+- [`apps/portal/public/images/sky-mirror-bg.webp`](./apps/portal/public/images/sky-mirror-bg.webp) and its 1200×630 social-share crop [`apps/portal/public/images/og-cover.jpg`](./apps/portal/public/images/og-cover.jpg)
 - [`apps/me/public/images/work-aster.webp`](./apps/me/public/images/work-aster.webp)
 - [`apps/me/public/images/work-kit.webp`](./apps/me/public/images/work-kit.webp)
 - [`apps/me/public/images/work-notes.webp`](./apps/me/public/images/work-notes.webp)
@@ -69,7 +69,7 @@ This open-source repository **does not include or redistribute** any third-party
 
 ## 5. Self-Hosted Third-Party Fonts (`SIL Open Font License 1.1`)
 
-To avoid overseas font CDN blocking, `@viikly/me` and `@viikly/portal` bundle open-source fonts via `@fontsource/*` packages. These fonts remain licensed under the **SIL Open Font License, Version 1.1 (OFL-1.1)** by their respective copyright holders:
+To avoid overseas font CDN blocking, `@viikly/me` and `@viikly/portal` bundle open-source fonts via `@fontsource/*` packages (`@viikly/portal` uses the `@fontsource-variable/*` builds for Plus Jakarta Sans, JetBrains Mono and Noto Serif SC). These fonts remain licensed under the **SIL Open Font License, Version 1.1 (OFL-1.1)** by their respective copyright holders:
 
 | Package | Font Family | Copyright / Author | License |
 | :--- | :--- | :--- | :--- |

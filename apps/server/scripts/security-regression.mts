@@ -11,6 +11,13 @@ import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/pro
 import { exportSqliteFile } from './export-sqlite-to-d1.mts';
 import type { AppBindings } from '../src/env.js';
 import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../src/services/github.js';
+import type { NoteItem } from '@viikly/shared';
+import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
+import { buildNotesRss, buildSitemap, escapeXml, parseD1Date } from '../src/services/feeds.js';
+import { Hono } from 'hono';
+import type { AppEnv } from '../src/env.js';
+import { requireTurnstile } from '../src/middleware/turnstile.js';
+import { TURNSTILE_SITEVERIFY_URL, verifyTurnstileToken } from '../src/services/turnstile.js';
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as typeof NodeSqlite;
@@ -147,8 +154,20 @@ function runFrontendPagesArtifactsChecks(): void {
       `${app}/dist/robots.txt must not expose admin paths`
     );
 
-    const redirects = fs.readFileSync(path.join(distDir, '_redirects'), 'utf8').trim();
-    assert.equal(redirects, '/* /index.html 200');
+    const redirects = fs.readFileSync(path.join(distDir, '_redirects'), 'utf8');
+    const redirectRules = redirects
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+    if (app === 'me') {
+      // me.viikly.com is a client-routed SPA (e.g. /manage-portal deep refresh)
+      assert.deepEqual(redirectRules, ['/* /index.html 200']);
+    } else {
+      // viikly.com is a single page: no catch-all rewrite, unknown paths get the real 404.html
+      assert.deepEqual(redirectRules, []);
+      const notFoundHtml = fs.readFileSync(path.join(distDir, '404.html'), 'utf8');
+      assert.ok(notFoundHtml.includes('name="robots" content="noindex"'));
+    }
 
     const headers = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
     assert.ok(headers.includes('/assets/\*\n') || headers.includes('/assets/*'));
@@ -336,6 +355,170 @@ async function runLegacyConfigHydrationChecks(): Promise<void> {
   console.log('[6/6] LEGACY_CONFIG_HYDRATION_OK');
 }
 
+async function runTurnstileChecks(): Promise<void> {
+  const calls: { url: string; form: FormData }[] = [];
+  const mockFetch = (reply: unknown, status = 200): typeof fetch =>
+    (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), form: init?.body as FormData });
+      return new Response(JSON.stringify(reply), { status });
+    }) as typeof fetch;
+  const hosts = ['viikly.com', 'me.viikly.com'];
+  const base = { secret: 'secret-x', token: 'tok', remoteIp: '203.0.113.9', allowedHostnames: hosts };
+
+  // Fails closed without a secret and never calls siteverify
+  let r = await verifyTurnstileToken({ ...base, secret: null, fetchImpl: mockFetch({ success: true }) });
+  assert.equal(r.ok, false);
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  assert.equal(calls.length, 0);
+
+  r = await verifyTurnstileToken({ ...base, token: '  ', fetchImpl: mockFetch({ success: true }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_MISSING_TOKEN');
+  r = await verifyTurnstileToken({ ...base, token: 'x'.repeat(2049), fetchImpl: mockFetch({ success: true }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_INVALID_TOKEN');
+  assert.equal(calls.length, 0);
+
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: true, hostname: 'me.viikly.com', action: 'guestbook' }), expectedAction: 'guestbook' });
+  assert.equal(r.ok, true);
+  assert.equal(calls.at(-1)?.url, TURNSTILE_SITEVERIFY_URL);
+  assert.equal(calls.at(-1)?.form.get('secret'), 'secret-x');
+  assert.equal(calls.at(-1)?.form.get('response'), 'tok');
+  assert.equal(calls.at(-1)?.form.get('remoteip'), '203.0.113.9');
+
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: false, 'error-codes': ['timeout-or-duplicate'] }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_INVALID_TOKEN');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: false, 'error-codes': ['invalid-input-secret'] }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: 'true', hostname: 'viikly.com' }) });
+  assert.equal(r.ok, false, 'success must be strictly boolean true');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: true, hostname: 'evil.example' }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_HOSTNAME_MISMATCH');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: true, hostname: 'viikly.com', action: 'login' }), expectedAction: 'guestbook' });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_ACTION_MISMATCH');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({}, 500) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: (async () => { throw new TypeError('network'); }) as typeof fetch });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+
+  // Timeout tolerance: a hanging siteverify is aborted and fails closed
+  const hanging = ((_u: string, init?: RequestInit) =>
+    new Promise((_res, rej) => init?.signal?.addEventListener('abort', () => rej(init.signal?.reason)))) as typeof fetch;
+  const started = Date.now();
+  // AbortSignal.timeout timers are unref'd in Node; keep the loop alive for the test.
+  const keepAlive = setTimeout(() => {}, 5000);
+  r = await verifyTurnstileToken({ ...base, timeoutMs: 50, fetchImpl: hanging });
+  clearTimeout(keepAlive);
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  assert.deepEqual(!r.ok && r.detail, ['timeout']);
+  assert.ok(Date.now() - started < 2000);
+
+  // Middleware wiring through Hono
+  const env = { TURNSTILE_SECRET_KEY: 'secret-x' } as unknown as AppEnv['Bindings'];
+  const makeApp = (reply: unknown) => {
+    const app = new Hono<AppEnv>();
+    app.post('/guarded', requireTurnstile({ action: 'guestbook', fetchImpl: mockFetch(reply) }), (c) => c.json({ ok: true }));
+    return app;
+  };
+  const okApp = makeApp({ success: true, hostname: 'me.viikly.com', action: 'guestbook' });
+  let res = await okApp.request('https://me.viikly.com/guarded', { method: 'POST' }, env);
+  assert.equal(res.status, 400);
+  assert.equal(((await res.json()) as { code: string }).code, 'TURNSTILE_MISSING_TOKEN');
+  res = await okApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 200);
+  const badApp = makeApp({ success: false, 'error-codes': ['invalid-input-response'] });
+  res = await badApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 403);
+  res = await okApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, {} as AppEnv['Bindings']);
+  assert.equal(res.status, 503, 'missing secret must fail closed');
+  // Dummy test keys report example.com; only accepted for local requests
+  const testKeyApp = makeApp({ success: true, hostname: 'example.com', action: 'guestbook' });
+  res = await testKeyApp.request('http://localhost:8787/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 200);
+  res = await testKeyApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 403);
+  console.log('[7/7] TURNSTILE_SITEVERIFY_OK');
+}
+
+async function runNoteEngagementAndFeedChecks(): Promise<void> {
+  const secret = 'engagement-secret-0123456789';
+  const h1 = await hashVisitor(secret, '203.0.113.9', 'a', 'view');
+  assert.match(h1, /^[0-9a-f]{64}$/);
+  assert.equal(h1, await hashVisitor(secret, '203.0.113.9', 'a', 'view'));
+  assert.notEqual(h1, await hashVisitor(secret, '203.0.113.9', 'a', 'like'));
+  assert.notEqual(h1, await hashVisitor(secret, '203.0.113.9', 'b', 'view'));
+  assert.notEqual(h1, await hashVisitor('other-secret-0123456789', '203.0.113.9', 'a', 'view'));
+  assert.ok(!h1.includes('203'), 'raw IP must not appear in the fingerprint');
+
+  const counts = { views_count: 0, likes_count: 0 };
+  const sqlSeen: string[] = [];
+  let missingColumns = false;
+  const mockDb = {
+    prepare(sql: string) {
+      sqlSeen.push(sql);
+      return {
+        bind(slug: string) {
+          return {
+            async first() {
+              if (missingColumns && /views_count|likes_count/.test(sql)) throw new Error('D1_ERROR: no such column: views_count');
+              if (slug !== 'known') return null;
+              if (sql.startsWith('UPDATE')) {
+                if (sql.includes('views_count = views_count + 1')) counts.views_count++;
+                if (sql.includes('likes_count = likes_count + 1')) counts.likes_count++;
+              }
+              return { ...counts, ok: 1 };
+            },
+          };
+        },
+      };
+    },
+  } as unknown as D1Database;
+  const seen = new Map<string, number>();
+  const dedupe: DedupeStore = {
+    async match(k) { return seen.has(k); },
+    async put(k, ttl) { seen.set(k, ttl); },
+  };
+  const base = { db: mockDb, secret, slug: 'known', ip: '203.0.113.9', dedupe } as const;
+
+  let r = await recordNoteEngagement({ ...base, action: 'view' });
+  assert.deepEqual(r, { slug: 'known', enabled: true, views: 1, likes: 0, counted: true });
+  r = await recordNoteEngagement({ ...base, action: 'view' });
+  assert.equal(r?.counted, false);
+  assert.equal(counts.views_count, 1, 'same visitor must be deduplicated');
+  r = await recordNoteEngagement({ ...base, action: 'view', ip: '198.51.100.7' });
+  assert.equal(r?.views, 2);
+  r = await recordNoteEngagement({ ...base, action: 'like' });
+  assert.equal(r?.likes, 1);
+  assert.ok([...seen.values()].includes(24 * 60 * 60));
+  assert.ok(sqlSeen.filter((q) => q.startsWith('UPDATE')).every((q) => q.includes('published = 1')));
+
+  assert.equal(await recordNoteEngagement({ ...base, slug: 'missing', action: 'view' }), null);
+  r = await recordNoteEngagement({ ...base, secret: null, action: 'view' });
+  assert.deepEqual(r, { slug: 'known', enabled: false, views: 0, likes: 0 });
+  missingColumns = true;
+  r = await recordNoteEngagement({ ...base, ip: '192.0.2.44', action: 'view' });
+  assert.equal(r?.enabled, false, 'missing migration must degrade, not throw');
+  missingColumns = false;
+
+  // Feeds: escaping, ordering, permalinks
+  assert.equal(escapeXml(`<a href="x">&'`), '&lt;a href=&quot;x&quot;&gt;&amp;&apos;');
+  assert.equal(escapeXml(`ok${String.fromCharCode(1)}`), 'ok', 'XML-illegal control chars are stripped');
+  assert.equal(parseD1Date('2026-12-01 08:00:00').toISOString(), '2026-12-01T08:00:00.000Z');
+  const note = (slug: string, createdAt: string, title = slug): NoteItem => ({
+    id: 1, slug, title, summary: 'S <b>', contentMd: 'x', category: 'Eng', tags: ['D1'], published: true,
+    sortOrder: 1, readingMinutes: 1, createdAt, updatedAt: createdAt,
+  });
+  const rss = buildNotesRss({ siteUrl: 'https://me.viikly.com/', title: 'T & T', description: 'D' }, [
+    note('older', '2026-01-01 00:00:00'),
+    note('newer', '2026-06-01 00:00:00', '</title><script>'),
+  ]);
+  assert.ok(rss.indexOf('/notes/newer') < rss.indexOf('/notes/older'), 'newest first');
+  assert.ok(rss.includes('<link>https://me.viikly.com/notes/older</link>'));
+  assert.ok(!rss.includes('<script>') && rss.includes('&lt;/title&gt;&lt;script&gt;'));
+  assert.ok(rss.includes('<title>T &amp; T</title>'));
+  const sitemap = buildSitemap('https://me.viikly.com', [note('older', '2026-01-01 00:00:00')]);
+  assert.ok(sitemap.includes('<loc>https://me.viikly.com/notes/older</loc><lastmod>2026-01-01</lastmod>'));
+  console.log('[8/8] NOTE_ENGAGEMENT_AND_FEEDS_OK');
+}
+
 async function runGitHubSnapshotChecks(): Promise<void> {
   const gqlBody = {
     data: {
@@ -429,6 +612,8 @@ async function main(): Promise<void> {
     runSqliteExporterChecks(tmpDir);
     await runLegacyConfigHydrationChecks();
     await runGitHubSnapshotChecks();
+    await runTurnstileChecks();
+    await runNoteEngagementAndFeedChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

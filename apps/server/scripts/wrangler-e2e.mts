@@ -236,6 +236,10 @@ function testD1SchemaSeedAndMigration(tmpRoot: string): string {
   ]);
   runWranglerSync(['d1', 'execute', 'viikly-db', '--local', '--persist-to', mainPersist, '--file=seed.sql']);
 
+  // Versioned migrations apply on top of existing data and are tracked (second run is a no-op)
+  runWranglerSync(['d1', 'migrations', 'apply', 'viikly-db', '--local', '--persist-to', mainPersist]);
+  runWranglerSync(['d1', 'migrations', 'apply', 'viikly-db', '--local', '--persist-to', mainPersist]);
+
   const verifyRaw = runWranglerSync([
     'd1',
     'execute',
@@ -245,16 +249,23 @@ function testD1SchemaSeedAndMigration(tmpRoot: string): string {
     mainPersist,
     '--json',
     '--command',
-    "SELECT (SELECT title FROM projects WHERE slug = 'aster') AS proj_title, (SELECT badge_text FROM skills WHERE name = 'TypeScript / JavaScript') AS skill_badge, (SELECT COUNT(*) FROM skills) AS skill_count, (SELECT COUNT(*) FROM timeline) AS timeline_count;",
+    "SELECT (SELECT title FROM projects WHERE slug = 'aster') AS proj_title, (SELECT badge_text FROM skills WHERE name = 'TypeScript / JavaScript') AS skill_badge, (SELECT COUNT(*) FROM skills) AS skill_count, (SELECT COUNT(*) FROM timeline) AS timeline_count, (SELECT SUM(views_count) + SUM(likes_count) FROM notes) AS engagement_total;",
   ]);
   const verifyJson = JSON.parse(verifyRaw) as Array<{
-    results: Array<{ proj_title: string; skill_badge: string; skill_count: number; timeline_count: number }>;
+    results: Array<{
+      proj_title: string;
+      skill_badge: string;
+      skill_count: number;
+      timeline_count: number;
+      engagement_total: number;
+    }>;
   }>;
   const row = verifyJson[0].results[0];
   assert.equal(row.proj_title, 'User Kept Title');
   assert.equal(row.skill_badge, 'USER_KEEP');
   assert.equal(row.skill_count, 10);
   assert.equal(row.timeline_count, 4);
+  assert.equal(row.engagement_total, 0);
   console.log('[1/7] WRANGLER_D1_IDEMPOTENCY_OK');
 
   // Test SQLite -> D1 migration export + import into a clean local D1 instance
@@ -325,7 +336,11 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
   const devVarsPath = path.join(SERVER_DIR, '.dev.vars');
   const hadDevVars = fs.existsSync(devVarsPath);
   const prevDevVars = hadDevVars ? fs.readFileSync(devVarsPath, 'utf8') : null;
-  fs.writeFileSync(devVarsPath, `ADMIN_SECRET=${TEST_SECRET}\n`, 'utf8');
+  fs.writeFileSync(
+    devVarsPath,
+    `ADMIN_SECRET=${TEST_SECRET}\nNOTES_ENGAGEMENT_SECRET=e2e-engagement-secret-0123456789\n`,
+    'utf8'
+  );
 
   const worker = spawnWrangler([
     'dev',
@@ -385,6 +400,52 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.equal(meData.skills.length, 10);
     assert.ok(meData.notes.length >= 2);
     assert.ok(meData.socials.some((s) => s.platform === 'Bilibili'));
+
+    // Turnstile public config stays disabled until both keys are configured
+    const turnstileRes = await workerRequest('/api/public/turnstile');
+    assert.equal(turnstileRes.status, 200);
+    assert.deepEqual(await turnstileRes.json(), { enabled: false, siteKey: '' });
+
+    // Field Notes engagement: atomic increments + per-visitor dedupe
+    const noteSlug = 'cloudflare-pages-workers-d1-r2-migration';
+    const visitor = { 'CF-Connecting-IP': '203.0.113.50' };
+    const engagement0 = (await (await workerRequest(`/api/public/notes/${noteSlug}/engagement`)).json()) as {
+      enabled: boolean;
+      views: number;
+      likes: number;
+    };
+    assert.equal(engagement0.enabled, true);
+    const view1 = await workerRequest(`/api/public/notes/${noteSlug}/view`, { method: 'POST', headers: visitor });
+    assert.equal(view1.status, 200);
+    const view1Json = (await view1.json()) as { views: number; counted: boolean };
+    assert.equal(view1Json.counted, true);
+    assert.equal(view1Json.views, engagement0.views + 1);
+    const view2Json = (await (
+      await workerRequest(`/api/public/notes/${noteSlug}/view`, { method: 'POST', headers: visitor })
+    ).json()) as { views: number; counted: boolean };
+    assert.equal(view2Json.counted, false);
+    assert.equal(view2Json.views, view1Json.views);
+    const likeJson = (await (
+      await workerRequest(`/api/public/notes/${noteSlug}/like`, { method: 'POST', headers: visitor })
+    ).json()) as { likes: number };
+    assert.equal(likeJson.likes, engagement0.likes + 1);
+    assert.equal((await workerRequest('/api/public/notes/no-such-note/view', { method: 'POST' })).status, 404);
+    assert.equal((await workerRequest('/api/public/notes/..%2Fx/view', { method: 'POST' })).status, 404);
+    const foreignOrigin = await workerRequest(`/api/public/notes/${noteSlug}/like`, {
+      method: 'POST',
+      headers: { Host: 'me.viikly.com', Origin: 'https://evil.example' },
+    });
+    assert.equal(foreignOrigin.status, 403);
+
+    // Dynamic feeds (served once me.viikly.com routes are enabled)
+    const rssRes = await workerRequest('/rss.xml');
+    assert.equal(rssRes.status, 200);
+    assert.match(rssRes.headers.get('content-type') || '', /application\/rss\+xml/);
+    assert.ok((await rssRes.text()).includes(`/notes/${noteSlug}</link>`));
+    const sitemapRes = await workerRequest('/sitemap.xml');
+    assert.equal(sitemapRes.status, 200);
+    assert.ok((await sitemapRes.text()).includes(`/notes/${noteSlug}</loc>`));
+    assert.equal((await workerRequest('/rss.xml', { headers: { Host: 'viikly.com' } })).status, 404);
 
     // Probe anti-recursion header check
     const recRes = await workerRequest('/api/public/probe', {
@@ -818,6 +879,13 @@ async function testPagesSpaAndHeaders(tmpRoot: string): Promise<void> {
     assert.equal(portalHome.status, 200);
     assert.equal(portalHome.headers.get('cache-control'), 'no-cache');
     assert.equal(portalHome.headers.get('x-content-type-options'), 'nosniff');
+
+    // viikly.com is a single page: unknown paths must be a real 404 (noindex), not a soft-200 SPA fallback
+    const portalMissing = await fetch(`http://127.0.0.1:${PORTAL_PAGES_PORT}/definitely-missing-route`);
+    assert.equal(portalMissing.status, 404);
+    const portalMissingHtml = await portalMissing.text();
+    assert.ok(portalMissingHtml.includes('<div id="root">'));
+    assert.ok(portalMissingHtml.includes('name="robots" content="noindex"'));
 
     const portalImg = await fetch(`http://127.0.0.1:${PORTAL_PAGES_PORT}/images/sky-mirror-bg.webp`);
     assert.equal(portalImg.status, 200);

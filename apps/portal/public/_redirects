@@ -1,1 +1,2 @@
-/* /index.html 200
+# viikly.com is a single page. Unknown paths are not rewritten to index.html:
+# Cloudflare Pages serves the top-level 404.html with a real 404 status instead.

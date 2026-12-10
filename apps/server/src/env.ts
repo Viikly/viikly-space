@@ -6,6 +6,16 @@ export interface AppBindings extends Cloudflare.Env {
   GITHUB_TOKEN?: string;
   /** Public GitHub login whose contribution calendar is snapshotted. */
   GITHUB_LOGIN?: string;
+  /** Worker Secret: `wrangler secret put TURNSTILE_SECRET_KEY` */
+  TURNSTILE_SECRET_KEY?: string;
+  /** Public widget site key (safe to expose), set as a Worker var. */
+  TURNSTILE_SITE_KEY?: string;
+  /** Comma-separated hostnames a solved widget may report. */
+  TURNSTILE_ALLOWED_HOSTNAMES?: string;
+  /** Worker Secret (>= 16 chars) keying the HMAC visitor fingerprint for note views/likes. */
+  NOTES_ENGAGEMENT_SECRET?: string;
+  /** Set to "false" to switch note view/like counting off without a deploy of code. */
+  NOTES_ENGAGEMENT_ENABLED?: string;
 }
 
 export type AppEnv = {
@@ -69,4 +79,25 @@ export function isAdminHostAllowed(c: Context<AppEnv>): boolean {
 
 function envListOrDefault(raw: string | undefined): string {
   return raw || 'me.viikly.com,localhost,127.0.0.1';
+}
+
+export function getTurnstileSecret(env: AppBindings): string | null {
+  const secret = env.TURNSTILE_SECRET_KEY?.trim();
+  return secret ? secret : null;
+}
+
+export function getTurnstileSiteKey(env: AppBindings): string {
+  return env.TURNSTILE_SITE_KEY?.trim() || '';
+}
+
+export function getTurnstileAllowedHostnames(env: AppBindings, requestHostname: string): string[] {
+  const configured = String(env.TURNSTILE_ALLOWED_HOSTNAMES || 'viikly.com,me.viikly.com')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  // Local dev: Cloudflare's dummy test keys report `example.com`.
+  if (isLocalRequestHost(requestHostname)) {
+    configured.push('localhost', '127.0.0.1', 'example.com');
+  }
+  return configured;
 }

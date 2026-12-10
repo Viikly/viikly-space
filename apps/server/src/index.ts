@@ -1,3 +1,4 @@
+import { TURNSTILE_TOKEN_HEADER } from '@viikly/shared';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import {
@@ -13,6 +14,7 @@ import {
   requireTrustedAdminOrigin,
 } from './middleware/auth.js';
 import { adminRoutes, handleR2Upload } from './routes/admin.js';
+import { feedRoutes } from './routes/feeds.js';
 import { publicRoutes } from './routes/public.js';
 import { syncGitHubActivity } from './services/github.js';
 
@@ -46,7 +48,7 @@ app.use(
     },
     credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', TURNSTILE_TOKEN_HEADER],
   })
 );
 
@@ -63,6 +65,9 @@ app.post(
 );
 app.use('/api/admin/*', enforceAdminHostPolicy);
 app.route('/api/admin', adminRoutes);
+
+// me.viikly.com feeds (needs explicit Worker routes, see routes/feeds.ts)
+app.route('/', feedRoutes);
 
 app.notFound((c) => c.json({ error: 'Not Found' }, 404));
 

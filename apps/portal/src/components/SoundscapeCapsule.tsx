@@ -1,5 +1,5 @@
 import { Music, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LakesideSoundscape } from '../audio/lakesideSynth';
 import type { SkyTheme } from './SkyWaterCanvas';
 
@@ -49,7 +49,6 @@ export function SoundscapeCapsule({ skyTheme }: SoundscapeCapsuleProps) {
       type="button"
       onClick={handleToggle}
       aria-pressed={active}
-      aria-label={active ? `关闭音景（当前：${moodLabel}）` : `开启${moodLabel}与湖畔微风`}
       title={active ? `正在播放：${moodLabel} · 点击静音` : `点击开启：${moodLabel} & 湖畔微风`}
       className={`font-mono-tech inline-flex h-[34px] min-w-[60px] shrink-0 items-center justify-center gap-2 rounded-full border px-3 text-[11px] font-medium whitespace-nowrap shadow-xs backdrop-blur-md transition-all lg:min-w-[114px] ${
         active
@@ -63,7 +62,8 @@ export function SoundscapeCapsule({ skyTheme }: SoundscapeCapsuleProps) {
         <VolumeX className="h-3.5 w-3.5 shrink-0 text-sky-600/65" />
       )}
 
-      <span className="hidden whitespace-nowrap lg:inline">{active ? 'ON AIR' : 'SOUND'}</span>
+      <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">{active ? 'ON AIR' : 'SOUND'}</span>
+      <span className="sr-only">{` 湖畔音景 · ${moodLabel}`}</span>
 
       {/* Live / Stepped 4-bar equalizer wave */}
       <span aria-hidden="true" className="inline-flex h-3 items-end gap-[2.5px]">
@@ -71,14 +71,15 @@ export function SoundscapeCapsule({ skyTheme }: SoundscapeCapsuleProps) {
           <span
             key={bar}
             className={`w-[2px] rounded-full transition-all duration-300 ${
-              active ? 'bg-sky-500' : 'bg-sky-400/55'
+              active ? 'eq-bar-live bg-sky-500' : 'bg-sky-400/55'
             }`}
             style={
               active
-                ? {
-                    animation: `eq-pulse ${0.75 + bar * 0.16}s ease-in-out ${bar * 0.12}s infinite alternate`,
+                ? ({
+                    '--eq-duration': `${0.75 + bar * 0.16}s`,
+                    '--eq-delay': `${bar * 0.12}s`,
                     height: `${6 + (bar % 2) * 5}px`,
-                  }
+                  } as CSSProperties)
                 : { height: `${mutedHeight}px` }
             }
           />
