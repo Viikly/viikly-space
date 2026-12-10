@@ -1,81 +1,195 @@
-import { motion, useScroll, useSpring } from 'framer-motion';
-import { ArrowLeft, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MePublicPayload, SpotlightPublicPayload } from '@viikly/shared';
-import { AmbientSkyBackdrop } from '../components/anime/AmbientSkyBackdrop';
 import { BackToTopButton } from '../components/anime/BackToTopButton';
 import { SpotlightModal } from '../components/anime/SpotlightModal';
-import { ChronicleTimeline } from '../components/bento/ChronicleTimeline';
-import { CommLinkBar } from '../components/bento/CommLinkBar';
-import { ComplianceFooter } from '../components/bento/ComplianceFooter';
-import { HeroIdentityCard } from '../components/bento/HeroIdentityCard';
-import { ProjectsMatrix } from '../components/bento/ProjectsMatrix';
-import { SkillsMatrix } from '../components/bento/SkillsMatrix';
-import { StudyNotesSection } from '../components/bento/StudyNotesSection';
-import { SPRING_SNAPPY } from '../components/fui/MotionTokens';
+import { LobbyDeck } from '../components/decks/LobbyDeck';
+import { LogDeck } from '../components/decks/LogDeck';
+import { NotesDeck } from '../components/decks/NotesDeck';
+import { RadarDeck } from '../components/decks/RadarDeck';
+import { WorksDeck } from '../components/decks/WorksDeck';
+import { MobileRouteBar } from '../components/line/MobileRouteBar';
+import { RouteBar } from '../components/line/RouteBar';
+import { RouteMapOverlay } from '../components/line/RouteMapOverlay';
+import { StationSignFooter } from '../components/line/StationSignFooter';
+import { STATION_TRANSITION_TIMING, StationTransition } from '../components/line/StationTransition';
+import { SkyStage } from '../components/sky/SkyStage';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 import { apiUrl } from '../lib/api';
+import {
+  playArrivalChime,
+  playDepartureMelody,
+  playTicketPunch,
+} from '../lib/lineAudio';
+import { STATIONS } from '../lib/lineConfig';
+import { getAdjacentStations, type ObservatoryDeck, useObservatoryRouter } from '../lib/router';
+import {
+  getLocalHour,
+  persistWeather,
+  readInitialWeather,
+  readSkyOverrideFromUrl,
+  type Weather,
+} from '../lib/skyClock';
 
-const NAV_SECTIONS = [
-  { id: 'identity', label: '档案' },
-  { id: 'works', label: '作品' },
-  { id: 'notes', label: '手记' },
-  { id: 'skills', label: '技能' },
-  { id: 'chronicle', label: '物语' },
-  { id: 'comm', label: '联系' },
-] as const;
+const STATION_CONTENT_TRANSITION = {
+  duration: 0.2,
+  ease: [0.22, 1, 0.36, 1] as const,
+};
 
-function parseHashNoteSlug(): string | null {
-  if (typeof window === 'undefined') return null;
-  const hash = window.location.hash;
-  if (hash.startsWith('#note-')) {
-    return decodeURIComponent(hash.slice('#note-'.length)) || null;
+function readInitialSoundEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem('viikly_me_sound') === '1';
+  } catch {
+    return false;
   }
-  return null;
 }
 
 export function HomePage() {
   const [data, setData] = useState<MePublicPayload>(DEFAULT_ME_PAYLOAD);
-  const [activeSection, setActiveSection] = useState<string>('identity');
+  const [spotlightExtraNotes, setSpotlightExtraNotes] = useState<SpotlightPublicPayload['notes']>(
+    []
+  );
+
+  const [overrideHour, setOverrideHour] = useState<number | null>(readSkyOverrideFromUrl);
+  const [liveHour, setLiveHour] = useState<number>(() => getLocalHour());
+  const [weather, setWeather] = useState<Weather>(readInitialWeather);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(readInitialSoundEnabled);
+
+  const [routeMapOpen, setRouteMapOpen] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
-  const [spotlightExtraNotes, setSpotlightExtraNotes] = useState<SpotlightPublicPayload['notes']>([]);
-  const [activeNoteSlug, setActiveNoteSlug] = useState<string | null>(parseHashNoteSlug);
+  const [transition, setTransition] = useState<{
+    key: number;
+    to: ObservatoryDeck;
+  } | null>(null);
+
+  const timersRef = useRef<number[]>([]);
+  const { route, navigateDeck, navigateNote } = useObservatoryRouter();
+  const hour = overrideHour ?? liveHour;
+  const isLive = overrideHour === null;
 
   useEffect(() => {
-    const syncHash = () => {
-      const slug = parseHashNoteSlug();
-      if (slug) setActiveNoteSlug(slug);
-    };
-    window.addEventListener('hashchange', syncHash);
-    return () => window.removeEventListener('hashchange', syncHash);
+    const timer = window.setInterval(() => {
+      setLiveHour(getLocalHour());
+    }, 30_000);
+    return () => window.clearInterval(timer);
   }, []);
 
-  const handleActiveNoteChange = (slug: string | null) => {
-    setActiveNoteSlug(slug);
-    if (slug) {
-      window.history.replaceState(null, '', `#note-${encodeURIComponent(slug)}`);
-    } else if (window.location.hash.startsWith('#note-')) {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-    }
-  };
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current = [];
+    };
+  }, []);
 
-  const { scrollYProgress } = useScroll();
-  const scrollBarScale = useSpring(scrollYProgress, {
-    stiffness: 240,
-    damping: 30,
-    restDelta: 0.001,
-  });
+  const handleSelectWeather = useCallback((nextWeather: Weather) => {
+    setWeather(nextWeather);
+    persistWeather(nextWeather);
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('viikly_me_sound', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      if (next) {
+        playArrivalChime(true);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSelectDeck = useCallback(
+    (targetDeck: ObservatoryDeck) => {
+      if (targetDeck === route.deck || transition !== null) return;
+
+      const key = Date.now();
+      setTransition({ key, to: targetDeck });
+      playDepartureMelody(soundEnabled);
+
+      const reduced =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const timing = reduced ? STATION_TRANSITION_TIMING.reduced : STATION_TRANSITION_TIMING.full;
+
+      const navTimer = window.setTimeout(() => {
+        navigateDeck(targetDeck);
+        window.scrollTo({ top: 0 });
+      }, timing.navigateMs);
+
+      const clearTimer = window.setTimeout(() => {
+        setTransition(null);
+        playArrivalChime(soundEnabled);
+      }, timing.doneMs);
+
+      timersRef.current.push(navTimer, clearTimer);
+    },
+    [route.deck, transition, soundEnabled, navigateDeck]
+  );
+
+  const handleOpenRouteMap = useCallback(() => {
+    setRouteMapOpen((prev) => {
+      const next = !prev;
+      if (next) playArrivalChime(soundEnabled);
+      return next;
+    });
+  }, [soundEnabled]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setRouteMapOpen(false);
         setSpotlightOpen((prev) => !prev);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+
+      // Ignore single-key shortcuts while typing, searching, or reading a note drawer
+      if (isTyping || spotlightOpen || route.noteSlug) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'm') {
+        e.preventDefault();
+        handleOpenRouteMap();
+        return;
+      }
+
+      if (e.key >= '1' && e.key <= '5') {
+        const station = STATIONS[Number(e.key) - 1];
+        if (station) {
+          e.preventDefault();
+          setRouteMapOpen(false);
+          handleSelectDeck(station.deck);
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const { prev, next } = getAdjacentStations(route.deck);
+        const dest = e.key === 'ArrowLeft' ? prev : next;
+        if (dest) {
+          e.preventDefault();
+          setRouteMapOpen(false);
+          handleSelectDeck(dest.deck);
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [spotlightOpen, route.noteSlug, route.deck, handleOpenRouteMap, handleSelectDeck]);
 
   useEffect(() => {
     let active = true;
@@ -96,159 +210,121 @@ export function HomePage() {
         }
       })
       .catch(() => undefined);
+
     return () => {
       active = false;
     };
   }, []);
 
   useEffect(() => {
-    document.title = `${data.profile.name} // ${data.compliance.siteName}`;
-  }, [data.profile.name, data.compliance.siteName]);
-
-  useEffect(() => {
-    const elements = NAV_SECTIONS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => Boolean(el)
-    );
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target.id) {
-          setActiveSection(visible[0].target.id);
-        }
-      },
-      { rootMargin: '-20% 0px -55% 0px', threshold: [0.1, 0.35, 0.65] }
-    );
-
-    const onScrollEdge = () => {
-      if (window.scrollY < 90) {
-        setActiveSection('identity');
-      } else if (
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 40
-      ) {
-        setActiveSection('comm');
-      }
-    };
-
-    for (const el of elements) observer.observe(el);
-    window.addEventListener('scroll', onScrollEdge, { passive: true });
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', onScrollEdge);
-    };
-  }, [data]);
+    const station = STATIONS.find((s) => s.deck === route.deck);
+    const prefix = station && station.deck !== 'lobby' ? `${station.code} ${station.zh} · ` : '';
+    document.title = `${prefix}${data.profile.name} // ${data.compliance.siteName}`;
+  }, [route.deck, data.profile.name, data.compliance.siteName]);
 
   const emailSocial = data.socials.find(
     (s) => s.actionType === 'COPY' && (s.iconKey === 'mail' || s.urlOrValue.includes('@'))
   );
+  const openSourceUrl = data.compliance.showOpenSourceLinks ? data.compliance.openSourceUrl : '';
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between overflow-x-clip">
-      <AmbientSkyBackdrop />
+      <SkyStage hour={hour} weather={weather} soundEnabled={soundEnabled} />
 
-      {/* Top Luminous Daylight Navigation Bar (z-40 so scrolling cleanly glides above pop-out character) */}
-      <nav className="sticky top-0 z-40 border-b border-sky-100/90 bg-white/88 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <a href="#identity" className="flex items-center gap-2.5">
-            <span className="anime-skew flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-cyan-400 text-xs font-bold text-white shadow-xs">
-              <span className="anime-unskew">{data.profile.name.slice(0, 1).toUpperCase()}</span>
-            </span>
-            <div className="leading-tight">
-              <p className="text-sm font-bold tracking-tight text-slate-900">
-                {data.profile.name}
-              </p>
-              <p className="font-mono-tech text-[10px] text-sky-600/80">ME.VIIKLY.COM</p>
-            </div>
-          </a>
+      <RouteBar
+        activeDeck={route.deck}
+        onSelectDeck={handleSelectDeck}
+        hour={hour}
+        weather={weather}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
+        onOpenSearch={() => setSpotlightOpen(true)}
+        onOpenRouteMap={handleOpenRouteMap}
+      />
 
-          <div className="hidden items-center gap-1 rounded-full border border-sky-100 bg-sky-50/70 p-1 md:flex">
-            {NAV_SECTIONS.map((sec) => {
-              const isActive = activeSection === sec.id;
-              return (
-                <a
-                  key={sec.id}
-                  href={`#${sec.id}`}
-                  onClick={() => setActiveSection(sec.id)}
-                  className={`relative rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-                    isActive ? 'text-sky-700' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {isActive ? (
-                    <motion.span
-                      layoutId="nav-active-pill"
-                      transition={SPRING_SNAPPY}
-                      className="absolute inset-0 rounded-full bg-white shadow-xs ring-1 ring-sky-100"
-                    />
-                  ) : null}
-                  <span className="relative z-10">{sec.label}</span>
-                </a>
-              );
-            })}
-          </div>
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-5 pb-6 sm:px-6 sm:pt-7 sm:pb-10 lg:px-8">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={route.deck}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={STATION_CONTENT_TRANSITION}
+          >
+            {route.deck === 'lobby' ? (
+              <LobbyDeck
+                data={data}
+                emailAddress={emailSocial?.urlOrValue}
+                hour={hour}
+                isLive={isLive}
+                onChangeHour={(h) => setOverrideHour(h)}
+                onRestoreLive={() => setOverrideHour(null)}
+                weather={weather}
+                onSelectWeather={handleSelectWeather}
+                onSelectDeck={handleSelectDeck}
+                onOpenNote={(slug) => navigateNote(slug)}
+                onPunchTicket={() => playTicketPunch(soundEnabled)}
+              />
+            ) : null}
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSpotlightOpen(true)}
-              aria-label="打开快捷指令搜索"
-              className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-sky-200/90 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-sky-800 shadow-2xs transition-colors hover:border-sky-400 hover:bg-sky-50"
-            >
-              <Search className="h-3.5 w-3.5 text-sky-600" />
-              <span className="hidden sm:inline">搜索</span>
-              <kbd className="hidden rounded border border-sky-200 bg-sky-50 px-1.5 text-[9px] text-sky-700 sm:inline-block">
-                ⌘K
-              </kbd>
-            </button>
+            {route.deck === 'works' ? (
+              <WorksDeck projects={data.projects} onSelectDeck={handleSelectDeck} />
+            ) : null}
 
-            <a
-              href="https://viikly.com"
-              className="anime-btn-sweep anime-skew inline-flex items-center rounded-xl border border-sky-200 bg-sky-50/75 px-3.5 py-1.5 text-xs font-semibold text-sky-700"
-            >
-              <span className="anime-unskew inline-flex items-center gap-1.5">
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>viikly.com</span>
-              </span>
-            </a>
-          </div>
-        </div>
+            {route.deck === 'notes' ? (
+              <NotesDeck
+                notes={data.notes}
+                activeSlug={route.noteSlug}
+                onActiveSlugChange={(slug) => navigateNote(slug)}
+                onSelectDeck={handleSelectDeck}
+              />
+            ) : null}
 
-        <motion.div
-          aria-hidden="true"
-          style={{ scaleX: scrollBarScale }}
-          className="h-0.5 w-full origin-left bg-gradient-to-r from-sky-400 via-sky-500 to-cyan-400"
-        />
-      </nav>
+            {route.deck === 'radar' ? (
+              <RadarDeck skills={data.skills} onSelectDeck={handleSelectDeck} />
+            ) : null}
 
-      {/* Clean Japanese Anime Official-Site Vertical Rhythm across all viewports */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-9 px-4 pt-6 pb-8 sm:gap-11 sm:px-6 sm:pt-8 sm:pb-12 lg:gap-12 lg:px-8">
-        <HeroIdentityCard profile={data.profile} emailAddress={emailSocial?.urlOrValue} />
-
-        <ProjectsMatrix projects={data.projects} />
-
-        <StudyNotesSection
-          notes={data.notes}
-          activeSlug={activeNoteSlug}
-          onActiveSlugChange={handleActiveNoteChange}
-        />
-
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
-          <SkillsMatrix skills={data.skills} />
-          <ChronicleTimeline timeline={data.timeline} />
-        </div>
-
-        <CommLinkBar
-          socials={data.socials}
-          openSourceUrl={data.compliance.showOpenSourceLinks ? data.compliance.openSourceUrl : ''}
-        />
+            {route.deck === 'log' ? (
+              <LogDeck
+                timeline={data.timeline}
+                socials={data.socials}
+                openSourceUrl={openSourceUrl}
+                hour={hour}
+                onSelectDeck={handleSelectDeck}
+              />
+            ) : null}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
-      <ComplianceFooter compliance={data.compliance} />
+      <StationSignFooter profileName={data.profile.name} compliance={data.compliance} hour={hour} />
 
-      <BackToTopButton />
+      <MobileRouteBar activeDeck={route.deck} onSelectDeck={handleSelectDeck} />
+
+      <StationTransition transition={transition} />
+
+      <RouteMapOverlay
+        open={routeMapOpen}
+        onClose={() => setRouteMapOpen(false)}
+        activeDeck={route.deck}
+        onSelectDeck={handleSelectDeck}
+        hour={hour}
+        isLive={isLive}
+        onChangeHour={(h) => setOverrideHour(h)}
+        onRestoreLive={() => setOverrideHour(null)}
+        weather={weather}
+        onSelectWeather={handleSelectWeather}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
+        showOpenSourceLinks={Boolean(data.compliance.showOpenSourceLinks)}
+        openSourceUrl={data.compliance.openSourceUrl}
+        counts={{
+          projects: data.projects.length,
+          notes: data.notes.length,
+          skills: data.skills.length,
+          timeline: data.timeline.length,
+        }}
+      />
 
       <SpotlightModal
         open={spotlightOpen}
@@ -270,8 +346,14 @@ export function HomePage() {
                 })),
           socials: data.socials,
         }}
-        onOpenNote={(slug) => handleActiveNoteChange(slug)}
+        hour={hour}
+        onOpenNote={(slug) => navigateNote(slug)}
+        onSelectDeck={handleSelectDeck}
+        onSelectWeather={handleSelectWeather}
+        onSelectHour={(h) => setOverrideHour(h)}
       />
+
+      <BackToTopButton />
     </div>
   );
 }

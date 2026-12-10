@@ -25,7 +25,7 @@
     line-height: 1.68;
     letter-spacing: 0.01em;
     color: #0f172a;
-    background-color: #f4f8fc;
+    background-color: #f2f5f9;
   }
 }
 
@@ -43,6 +43,81 @@
 .font-mono-tech {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Seiku Line Daylight FUI Panel (wrapper carries drop-shadow so clip-path chamfer never clips shadow) */
+.line-panel-wrap {
+  filter: drop-shadow(0 18px 40px rgba(15, 23, 42, 0.14));
+}
+
+.line-panel {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid #e2e8f0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    0 100%
+  );
+}
+
+/* Daylight LED Dot-Matrix Typography */
+.dot-matrix {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #0369a1;
+}
+
+.dot-matrix::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.55) 35%, transparent 36%);
+  background-size: 3px 3px;
+}
+
+/* JR-Inspired Ticket Paper Texture */
+.ticket-paper {
+  background-color: #e0f2fe;
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(14, 165, 233, 0.07) 0 2px,
+      transparent 2px 6px
+    ),
+    radial-gradient(circle at 20% 50%, rgba(56, 189, 248, 0.09) 0%, transparent 45%),
+    radial-gradient(circle at 80% 50%, rgba(14, 165, 233, 0.08) 0%, transparent 45%);
+}
+
+/* Station Platform Tactile Paving Strip */
+.tactile-strip {
+  background-color: #facc15;
+  background-image: radial-gradient(#eab308 30%, transparent 32%);
+  background-size: 10px 10px;
+}
+
+/* Steel Rail + Wooden Sleepers */
+.rail-track {
+  position: relative;
+  height: 12px;
+  border-top: 2px solid #94a3b8;
+  border-bottom: 2px solid #94a3b8;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #cbd5e1 0 6px,
+    transparent 6px 22px
+  );
+}
+
+/* Vertical Kana Rail Accent */
+.writing-vertical {
+  writing-mode: vertical-rl;
 }
 
 /* Blue Archive inspired crisp skewed accent pill & button sweep */
@@ -101,8 +176,77 @@
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translateY(-8px);
   }
+}
+
+/* 看板娘氛围层：音符飘出、闪光、轨道环流动 */
+@keyframes aura-note {
+  0% {
+    transform: translate(0, 0) scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(1.05) rotate(14deg);
+    opacity: 0;
+  }
+}
+.aura-note {
+  opacity: 0;
+  animation: aura-note 7s ease-out infinite;
+}
+@keyframes aura-spark {
+  0%,
+  100% {
+    transform: scale(0.3) rotate(0deg);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1) rotate(45deg);
+    opacity: 1;
+  }
+}
+.aura-spark {
+  opacity: 0;
+  animation: aura-spark 5s ease-in-out infinite;
+}
+@keyframes aura-orbit {
+  to {
+    stroke-dashoffset: -90;
+  }
+}
+.aura-orbit {
+  animation: aura-orbit 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aura-note,
+  .aura-spark {
+    animation: none;
+    opacity: 0.85;
+  }
+  .aura-orbit {
+    animation: none;
+  }
+}
+
+/* 跳跃中的立绘：脚下投影随上浮缩小变淡 */
+@keyframes tachie-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.7;
+  }
+}
+
+.animate-tachie-shadow {
+  animation: tachie-shadow 5.5s ease-in-out infinite;
 }
 
 @keyframes halo-spin {
@@ -114,12 +258,67 @@
   }
 }
 
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes node-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
 .animate-tachie-breathe {
   animation: tachie-breathe 5.5s ease-in-out infinite;
 }
 
 .animate-halo-spin {
   animation: halo-spin 42s linear infinite;
+}
+
+.animate-marquee {
+  animation: marquee 22s linear infinite;
+}
+
+@keyframes colon-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.2;
+  }
+}
+
+.animate-colon-blink {
+  animation: colon-blink 1s steps(1) infinite;
+}
+
+.animate-node-pulse {
+  animation: node-pulse 2.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-colon-blink,
+  .animate-marquee,
+  .animate-node-pulse,
+  .animate-tachie-breathe,
+  .animate-tachie-shadow,
+  .animate-halo-spin {
+    animation: none !important;
+  }
 }
 
 /* Daylight Study Notes Markdown Prose & Syntax Highlighting */
@@ -307,4 +506,21 @@ a:focus-visible,
 input:focus-visible {
   outline: 2px solid rgba(14, 165, 233, 0.72);
   outline-offset: 2px;
+}
+
+/* 晴空线电车车轮转动 */
+@keyframes train-wheel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.train-wheel-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: train-wheel-spin 0.32s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .train-wheel-spin {
+    animation: none;
+  }
 }

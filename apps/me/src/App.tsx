@@ -1,17 +1,14 @@
 import { Suspense, lazy } from 'react';
 import { NotFoundPage } from './components/anime/NotFoundPage';
+import { normalizePathname, parseObservatoryRoute } from './lib/router';
 import { HomePage } from './pages/HomePage';
 
-const ADMIN_PATH = (import.meta.env.VITE_ADMIN_PATH || '/manage-portal').replace(/\/+$/, '') || '/manage-portal';
+const ADMIN_PATH =
+  (import.meta.env.VITE_ADMIN_PATH || '/manage-portal').replace(/\/+$/, '') || '/manage-portal';
 const LazyManagePortal = lazy(() => import('./pages/ManagePortal'));
 
-function normalizePath(pathname: string): string {
-  const trimmed = pathname.replace(/\/+$/, '');
-  return trimmed || '/';
-}
-
 export default function App() {
-  const currentPath = normalizePath(window.location.pathname);
+  const currentPath = normalizePathname(window.location.pathname);
 
   if (currentPath === ADMIN_PATH) {
     return (
@@ -27,7 +24,8 @@ export default function App() {
     );
   }
 
-  if (currentPath !== '/') {
+  const parsedRoute = parseObservatoryRoute(currentPath);
+  if (!parsedRoute.valid) {
     return <NotFoundPage />;
   }
 

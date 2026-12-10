@@ -9,11 +9,13 @@ import {
   type PointerEvent,
 } from 'react';
 import type { ProbeState, ProjectItem, SubdomainProbeItem } from '@viikly/shared';
+import type { SkyTheme } from './SkyWaterCanvas';
 
 interface PortalCardProps {
   project: ProjectItem;
   index: number;
   probe?: SubdomainProbeItem;
+  skyTheme?: SkyTheme;
 }
 
 interface ProbePresentation {
@@ -137,7 +139,21 @@ function formatCheckedTime(iso: string | undefined): string {
   }
 }
 
-export function PortalCard({ project, index, probe }: PortalCardProps) {
+function resolveLaunchUrl(rawUrl: string, skyTheme?: SkyTheme): string {
+  if (!skyTheme) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname === 'me.viikly.com') {
+      parsed.searchParams.set('sky', skyTheme);
+      return parsed.toString();
+    }
+  } catch {
+    // ignore URL parse errors
+  }
+  return rawUrl;
+}
+
+export function PortalCard({ project, index, probe, skyTheme }: PortalCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const [isShutterOpen, setIsShutterOpen] = useState(false);
@@ -147,6 +163,7 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
   const isLaunchable = project.status === 'LIVE';
+  const launchUrl = resolveLaunchUrl(project.subdomainUrl, skyTheme);
   const statusMeta = resolveProbePresentation(project, probe, isLocalPreview);
 
   useEffect(() => {
@@ -371,7 +388,7 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
       >
         {isLaunchable ? (
           <a
-            href={project.subdomainUrl}
+            href={launchUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={handleAnchorClick}

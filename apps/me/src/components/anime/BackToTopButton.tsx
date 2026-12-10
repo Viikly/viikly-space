@@ -35,7 +35,7 @@ export function BackToTopButton() {
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="回到页面顶部"
           title="回到顶部"
-          className="fixed right-5 bottom-16 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-sky-200/90 bg-white/90 text-sky-600 shadow-[0_12px_28px_-10px_rgba(14,165,233,0.4)] backdrop-blur-md transition-colors hover:border-sky-400 hover:bg-sky-50"
+          className="fixed right-4 bottom-24 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-sky-200/90 bg-white/90 text-sky-600 shadow-[0_12px_28px_-10px_rgba(14,165,233,0.4)] backdrop-blur-md transition-colors hover:border-sky-400 hover:bg-sky-50 md:right-5 md:bottom-16"
         >
           <svg
             aria-hidden="true"

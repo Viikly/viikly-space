@@ -1,0 +1,73 @@
+import type { MePublicPayload } from '@viikly/shared';
+import type { ObservatoryDeck } from '../../lib/router';
+import type { Weather } from '../../lib/skyClock';
+import { DailyTicket } from '../lobby/DailyTicket';
+import { PlatformHero } from '../lobby/PlatformHero';
+import { StopsGuide } from '../lobby/StopsGuide';
+import { TodayOperations } from '../lobby/TodayOperations';
+
+interface LobbyDeckProps {
+  data: MePublicPayload;
+  emailAddress?: string;
+  hour: number;
+  isLive: boolean;
+  onChangeHour: (hour: number) => void;
+  onRestoreLive: () => void;
+  weather: Weather;
+  onSelectWeather: (weather: Weather) => void;
+  onSelectDeck: (deck: ObservatoryDeck) => void;
+  onOpenNote: (slug: string) => void;
+  onMascotReact?: () => void;
+  onPunchTicket: () => void;
+}
+
+export function LobbyDeck({
+  data,
+  emailAddress,
+  hour,
+  isLive,
+  onChangeHour,
+  onRestoreLive,
+  weather,
+  onSelectWeather,
+  onSelectDeck,
+  onOpenNote,
+  onMascotReact,
+  onPunchTicket,
+}: LobbyDeckProps) {
+  return (
+    <div className="flex flex-col gap-10 sm:gap-12">
+      {/* Screen 1: Platform Hero Direct on Living Sky */}
+      <PlatformHero
+        profile={data.profile}
+        emailAddress={emailAddress}
+        onExploreWorks={() => onSelectDeck('works')}
+        onMascotReact={onMascotReact}
+        hour={hour}
+      />
+
+      {/* Row 2: Daily Ticket (7 cols) + Today's Operations (5 cols) */}
+      <section aria-label="今日切符与运行状态" className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+        <div className="flex items-center lg:col-span-7">
+          <div className="w-full">
+            <DailyTicket onPunchSound={onPunchTicket} />
+          </div>
+        </div>
+
+        <div className="lg:col-span-5">
+          <TodayOperations
+            hour={hour}
+            isLive={isLive}
+            onChangeHour={onChangeHour}
+            onRestoreLive={onRestoreLive}
+            weather={weather}
+            onSelectWeather={onSelectWeather}
+          />
+        </div>
+      </section>
+
+      {/* Row 3: Stops Guide (VK01 - VK04) */}
+      <StopsGuide data={data} onSelectDeck={onSelectDeck} onOpenNote={onOpenNote} />
+    </div>
+  );
+}
