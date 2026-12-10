@@ -30,9 +30,19 @@ interface BulletTrainProps {
  * 宽高比约 300:68（如 2200×500），不含受电弓（受电弓仍由 SVG 画，保证贴合接触网）。
  * 图片加载失败时自动回退到下面的 SVG 赛璐璐版。
  */
-export const TRAIN_SPRITES: { head: string; mid: string; tail?: string } | null = null;
+export const TRAIN_SPRITES: { head: string; mid: string; tail?: string } | null = {
+  head: '/images/train/head.webp',
+  mid: '/images/train/mid.webp',
+};
 
 const SPRITE_TOP = 12;
+
+/** 插画里车窗左缘的位置（车厢坐标，0–300），夜间在这些位置叠暖光 */
+function spriteWindows(head: boolean): number[] {
+  const px = head ? [678, 9, 74] : [225, 12, 75.6];
+  const scale = CAR_W / 1324;
+  return Array.from({ length: px[1] }, (_, i) => (px[0] + i * px[2]) * scale);
+}
 const SPRITE_H = TRAIN_H - SPRITE_TOP;
 
 type SpriteState = 'idle' | 'loading' | 'ready' | 'failed';
@@ -132,11 +142,23 @@ export function BulletTrain({
             width={CAR_W}
             height={SPRITE_H}
             preserveAspectRatio="none"
-            style={lit ? { filter: 'brightness(0.72) saturate(0.9)' } : undefined}
+            style={lit ? { filter: 'brightness(0.7) saturate(0.85) hue-rotate(-6deg)' } : undefined}
           />
-          {lit ? (
-            <rect x={kind === 'head' ? 150 : 30} y={24} width={CAR_W - (kind === 'head' ? 180 : 60)} height={8} rx={2} fill="#FCD87A" opacity={0.28} />
-          ) : null}
+          {lit
+            ? spriteWindows(kind === 'head' && !(mirrored && sprites.tail)).map((x) => (
+                <rect
+                  key={x}
+                  x={x}
+                  y={31.4}
+                  width={9.4}
+                  height={9.6}
+                  rx={2.4}
+                  fill="#FFD98A"
+                  opacity={0.55}
+                  style={{ mixBlendMode: 'screen' }}
+                />
+              ))
+            : null}
         </g>
       );
     }
@@ -280,7 +302,7 @@ export function BulletTrain({
         {i < cars - 1 ? (
           <rect x={CAR_W - 1} y={15} width={CAR_GAP + 2} height={46} rx={1.5} fill="#B8C4D2" />
         ) : null}
-        {isTail ? <ellipse cx={CAR_W - 18} cy={50} rx={4} ry={1.6} fill="#F87171" /> : null}
+        {isTail && !sprites ? <ellipse cx={CAR_W - 18} cy={50} rx={4} ry={1.6} fill="#F87171" /> : null}
       </g>
     );
   });
