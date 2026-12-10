@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
-import type { NoteInput, NoteItem } from '@viikly/shared';
+import type { NoteGrowthStage, NoteInput, NoteItem } from '@viikly/shared';
 import { apiRequest, uploadImageAsset } from './adminApi';
 
 const INPUT_CLASS =
@@ -20,6 +20,7 @@ const EMPTY_NOTE: NoteInput = {
   tags: [],
   published: true,
   sortOrder: 50,
+  growthStage: 'evergreen',
 };
 
 interface NotesEditorProps {
@@ -61,6 +62,7 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
       tags: item.tags,
       published: item.published,
       sortOrder: item.sortOrder,
+      growthStage: item.growthStage ?? 'evergreen',
     });
     setTagsRaw(item.tags.join(', '));
   };
@@ -288,7 +290,7 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div>
             <label className={LABEL_CLASS}>标签 (英文逗号分隔)</label>
             <input
@@ -297,6 +299,18 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
               onChange={(e) => setTagsRaw(e.target.value)}
               placeholder="Cloudflare, Workers, D1, R2"
             />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>生长阶段</label>
+            <select
+              className={INPUT_CLASS}
+              value={form.growthStage ?? 'evergreen'}
+              onChange={(e) => setForm({ ...form, growthStage: e.target.value as NoteGrowthStage })}
+            >
+              <option value="seedling">🌱 种子（草稿想法）</option>
+              <option value="budding">🌿 生长中</option>
+              <option value="evergreen">🌳 常青（已完善）</option>
+            </select>
           </div>
           <div>
             <label className={LABEL_CLASS}>排序权重</label>
@@ -312,7 +326,7 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
         <div>
           <div className="mb-1 flex items-center justify-between">
             <label className="text-xs font-medium text-slate-600">
-              Markdown 正文（支持直接粘贴或拖拽图片上传至 R2）
+              Markdown 正文（支持直接粘贴或拖拽图片上传至 R2；用 [[slug]] 链接到另一篇手记）
             </label>
           </div>
           {previewMode ? (
