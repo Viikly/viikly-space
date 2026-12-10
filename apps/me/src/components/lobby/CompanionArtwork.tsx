@@ -167,9 +167,12 @@ export function ObservatoryCompanionArtwork({
         />
       </svg>
 
-      <div className="font-mono-tech pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-sky-200/90 bg-white/92 px-3 py-1 text-[10px] font-semibold tracking-widest text-sky-700 shadow-xs backdrop-blur-sm">
-        {label} // STANDBY
-      </div>
+      {/* 外层已有车内广播信息栏显示名字时，不再重复显示铭牌 */}
+      {withOrbit ? (
+        <div className="font-mono-tech pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-sky-200/90 bg-white/92 px-3 py-1 text-[10px] font-semibold tracking-widest text-sky-700 shadow-xs backdrop-blur-sm">
+          {label} // STANDBY
+        </div>
+      ) : null}
     </div>
   );
 }
