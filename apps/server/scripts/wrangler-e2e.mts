@@ -647,6 +647,28 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.equal(insights.guestbook.available, true);
     assert.deepEqual(insights.friends, { available: true, total: 1, enabled: 0 });
     assert.equal(insights.github.configured, false);
+
+    // 晴空環状線 webring (#46, migration 0004): only curated members are redirect targets
+    const ringOn = await workerRequest(`/api/admin/friends/${friend.id}`, {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Orbit Friend', url: 'https://friend.example/', inRing: true, ringOrder: 1 }),
+    });
+    assert.equal(ringOn.status, 200);
+    assert.equal(((await ringOn.json()) as { inRing: boolean; ringStatus: string }).ringStatus, 'unknown');
+    const ringNext = await workerRequest('/api/ring/next?from=https://evil.example/');
+    assert.equal(ringNext.status, 302);
+    assert.equal(ringNext.headers.get('location'), 'https://friend.example/');
+    const ringAlone = await workerRequest('/api/ring/next?from=friend.example');
+    assert.equal(ringAlone.headers.get('location'), 'https://me.viikly.com/', 'alone on the ring falls back home');
+    const ringPub = (await (await workerRequest('/api/public/ring')).json()) as {
+      enabled: boolean;
+      members: Array<{ name: string; online: boolean }>;
+    };
+    assert.equal(ringPub.enabled, true);
+    assert.deepEqual(ringPub.members, [
+      { name: 'Orbit Friend', url: 'https://friend.example/', description: '', avatarUrl: '', online: true },
+    ]);
     assert.equal(
       (await workerRequest(`/api/admin/friends/${friend.id}`, { method: 'DELETE', headers: authHeaders })).status,
       200

@@ -548,13 +548,37 @@ export const FriendLinkInputSchema = z.object({
   avatarUrl: optionalImageUrlSchema,
   enabled: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(9999).default(100),
+  /** #46: member of the 晴空環状線 webring (owner-curated, never self-service). */
+  inRing: z.boolean().default(false),
+  ringOrder: z.number().int().min(0).max(9999).default(100),
 });
 export type FriendLinkInput = z.infer<typeof FriendLinkInputSchema>;
 
+export const RING_STATUSES = ['unknown', 'up', 'down'] as const;
+export type RingStatus = (typeof RING_STATUSES)[number];
+
 export interface FriendLinkItem extends FriendLinkInput {
   id: number;
+  /** Cron probe result; a member is skipped by the ring only once it is `down`. */
+  ringStatus: RingStatus;
+  ringFailCount: number;
+  ringCheckedAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RingMember {
+  name: string;
+  url: string;
+  description: string;
+  avatarUrl: string;
+  online: boolean;
+}
+
+export interface RingPublicPayload {
+  enabled: boolean;
+  name: string;
+  members: RingMember[];
 }
 
 export interface NoteEngagementRankItem {

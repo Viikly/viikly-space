@@ -28,6 +28,7 @@ import { requireTurnstile } from '../middleware/turnstile.js';
 import { getVisitorHashSecret, hmacHex } from '../services/engagement.js';
 import { getGitHubSyncStatus } from '../services/github.js';
 import { getAiUsageInsights, getGuideDailyLimit } from '../services/guide.js';
+import { type RingDirection, getRingPublic, probeRing, resolveRingRedirect } from '../services/ring.js';
 
 const SCHEMA_PENDING = { error: 'Feature not initialised: run D1 migrations' } as const;
 
@@ -118,6 +119,22 @@ communityPublicRoutes.get('/public/friends', async (c) => {
   c.header('Cache-Control', 'public, max-age=300');
   return c.json({ items });
 });
+
+// ---------- 晴空環状線 webring (#46) ----------
+communityPublicRoutes.get('/public/ring', async (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(await getRingPublic(c.env.DB));
+});
+
+// Member sites link to https://viikly.com/api/ring/next?from=<their host>
+for (const direction of ['next', 'prev', 'random'] as const satisfies readonly RingDirection[]) {
+  communityPublicRoutes.get(`/ring/${direction}`, async (c) => {
+    const from = (c.req.query('from') ?? '').slice(0, 300);
+    const target = await resolveRingRedirect(c.env.DB, direction, from);
+    c.header('Cache-Control', 'no-store');
+    return c.redirect(target, 302);
+  });
+}
 
 // ================= Admin (mounted inside adminRoutes, after its auth guard) =================
 export const communityAdminRoutes = new Hono<AppEnv>();
@@ -215,4 +232,8 @@ communityAdminRoutes.get('/insights', async (c) => {
     if (!isMissingSchemaError(err)) throw err;
   }
   return c.json(insights);
+});
+
+communityAdminRoutes.post('/ring/probe', async (c) => {
+  return c.json(await probeRing(c.env.DB));
 });

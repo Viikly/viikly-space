@@ -20,6 +20,7 @@ import { guideRoutes } from './routes/guide.js';
 import { publicRoutes } from './routes/public.js';
 import { GITHUB_CRON, syncGitHubActivity } from './services/github.js';
 import { syncWeather } from './services/weather.js';
+import { probeRing } from './services/ring.js';
 
 const app = new Hono<AppEnv>();
 
@@ -95,10 +96,17 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Cron Triggers (wrangler.jsonc): GitHub snapshot every 6h (#4), weather every 30 min (#36).
+  // Cron Triggers (wrangler.jsonc): GitHub snapshot + webring probe every 6h (#4/#46), weather every 30 min (#36).
   async scheduled(controller, env, ctx) {
     if (controller.cron === GITHUB_CRON) {
       ctx.waitUntil(syncGitHubActivity(env.DB, env, 'cron').then(() => undefined));
+      // #46: webring liveness rides on the same 6-hourly trigger (no extra cron slot)
+      ctx.waitUntil(
+        probeRing(env.DB).then(
+          (r) => console.log(JSON.stringify({ message: 'ring probe', ...r })),
+          (err: unknown) => console.warn(JSON.stringify({ message: 'ring probe failed', error: String(err) }))
+        )
+      );
     } else {
       ctx.waitUntil(syncWeather(env.DB).then(() => undefined));
     }

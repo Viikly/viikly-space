@@ -94,6 +94,14 @@ npx wrangler r2 bucket create viikly-assets
 
 - **发车标 DEPARTURES（#34）**：`GET /api/public/departures` 把已发布手记、GitHub 公开仓库快照（#4）、NOW 状态与 `LIVE` 项目合并成一张按时间倒序的时刻表（最多 12 条），在边缘缓存 5 分钟。无需迁移、密钥或配置；后台改动最多 5 分钟后出现在发车标上。
 
+- **晴空環状線 WEBRING（#46）**：迁移 `0004` 给 `friend_links` 增加 `in_ring`、`ring_order` 与探测状态列（**先跑迁移再部署**，否则后台友链增改会返回 `503`）。在后台友链里把成员的 `inRing` 设为 `true`、用 `ringOrder` 排顺序（本站也可以作为一个成员加入）。成员站在页脚放纯链接即可，无需任何脚本：
+  ```html
+  <a href="https://viikly.com/api/ring/prev?from=成员域名">← 上一站</a>
+  <a href="https://me.viikly.com/">晴空環状線</a>
+  <a href="https://viikly.com/api/ring/next?from=成员域名">下一站 →</a>
+  ```
+  跳转目标只会是后台登记的 https 成员，`from` 只用来定位当前站，从不作为跳转地址（防开放重定向）。6 小时一次的 Cron 顺带探测成员站，连续 2 次失败标记为 `down` 并在跳转时跳过，恢复后自动回到环上；后台可 `POST /api/admin/ring/probe` 立即探测。公开成员列表：`GET /api/public/ring`。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash
