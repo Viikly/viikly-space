@@ -10,7 +10,13 @@ import {
   listSocials,
   listTimeline,
 } from '../db/database.js';
-import type { AppEnv } from '../env.js';
+import { type AppEnv, getCorsOrigins, getRequestHostname, isLocalRequestHost } from '../env.js';
+import {
+  createCacheDedupeStore,
+  getEngagementSecret,
+  readNoteEngagement,
+  recordNoteEngagement,
+} from '../services/engagement.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -76,6 +82,48 @@ publicRoutes.get('/public/notes/:slug', async (c) => {
   c.header('Cache-Control', 'no-store');
   return c.json(note);
 });
+
+const NOTE_SLUG_RE = /^[a-z0-9-]{1,80}$/;
+
+publicRoutes.get('/public/notes/:slug/engagement', async (c) => {
+  const slug = c.req.param('slug');
+  if (!NOTE_SLUG_RE.test(slug)) return c.json({ error: 'Note not found' }, 404);
+  const payload = await readNoteEngagement(c.env.DB, slug);
+  if (!payload) return c.json({ error: 'Note not found' }, 404);
+  c.header('Cache-Control', 'no-store');
+  return c.json(getEngagementSecret(c.env) ? payload : { ...payload, enabled: false, views: 0, likes: 0 });
+});
+
+for (const action of ['view', 'like'] as const) {
+  publicRoutes.post(`/public/notes/:slug/${action}`, async (c) => {
+    const slug = c.req.param('slug');
+    if (!NOTE_SLUG_RE.test(slug)) return c.json({ error: 'Note not found' }, 404);
+
+    // Browsers always send Origin on POST: only our own sites may count.
+    const origin = c.req.header('origin');
+    if (origin && !getCorsOrigins(c.env).includes(origin) && !isLocalRequestHost(getRequestHostname(c))) {
+      return c.json({ error: 'Forbidden origin' }, 403);
+    }
+
+    let cache: Cache | undefined;
+    try {
+      cache = (globalThis.caches as CacheStorage & { default?: Cache } | undefined)?.default;
+    } catch {
+      cache = undefined;
+    }
+    const payload = await recordNoteEngagement({
+      db: c.env.DB,
+      secret: getEngagementSecret(c.env),
+      slug,
+      action,
+      ip: c.req.header('cf-connecting-ip')?.trim() || 'local',
+      dedupe: createCacheDedupeStore(cache),
+    });
+    if (!payload) return c.json({ error: 'Note not found' }, 404);
+    c.header('Cache-Control', 'no-store');
+    return c.json(payload);
+  });
+}
 
 publicRoutes.get('/public/probe', async (c) => {
   if (c.req.header(PROBE_HEADER) === '1') {

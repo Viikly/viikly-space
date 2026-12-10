@@ -2,6 +2,10 @@ import type { Context } from 'hono';
 
 export interface AppBindings extends Cloudflare.Env {
   ADMIN_SECRET?: string;
+  /** Worker Secret (>= 16 chars) keying the HMAC visitor fingerprint for note views/likes. */
+  NOTES_ENGAGEMENT_SECRET?: string;
+  /** Set to "false" to switch note view/like counting off without a deploy of code. */
+  NOTES_ENGAGEMENT_ENABLED?: string;
 }
 
 export type AppEnv = {

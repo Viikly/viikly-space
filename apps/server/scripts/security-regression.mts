@@ -9,6 +9,9 @@ import { getComplianceConfig, getProfileConfig } from '../src/db/database.js';
 import { detectImageType, uploadToR2WithRollback } from '../src/routes/admin.js';
 import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/probe.js';
 import { exportSqliteFile } from './export-sqlite-to-d1.mts';
+import type { NoteItem } from '@viikly/shared';
+import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
+import { buildNotesRss, buildSitemap, escapeXml, parseD1Date } from '../src/services/feeds.js';
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as typeof NodeSqlite;
@@ -334,6 +337,87 @@ async function runLegacyConfigHydrationChecks(): Promise<void> {
   console.log('[6/6] LEGACY_CONFIG_HYDRATION_OK');
 }
 
+async function runNoteEngagementAndFeedChecks(): Promise<void> {
+  const secret = 'engagement-secret-0123456789';
+  const h1 = await hashVisitor(secret, '203.0.113.9', 'a', 'view');
+  assert.match(h1, /^[0-9a-f]{64}$/);
+  assert.equal(h1, await hashVisitor(secret, '203.0.113.9', 'a', 'view'));
+  assert.notEqual(h1, await hashVisitor(secret, '203.0.113.9', 'a', 'like'));
+  assert.notEqual(h1, await hashVisitor(secret, '203.0.113.9', 'b', 'view'));
+  assert.notEqual(h1, await hashVisitor('other-secret-0123456789', '203.0.113.9', 'a', 'view'));
+  assert.ok(!h1.includes('203'), 'raw IP must not appear in the fingerprint');
+
+  const counts = { views_count: 0, likes_count: 0 };
+  const sqlSeen: string[] = [];
+  let missingColumns = false;
+  const mockDb = {
+    prepare(sql: string) {
+      sqlSeen.push(sql);
+      return {
+        bind(slug: string) {
+          return {
+            async first() {
+              if (missingColumns && /views_count|likes_count/.test(sql)) throw new Error('D1_ERROR: no such column: views_count');
+              if (slug !== 'known') return null;
+              if (sql.startsWith('UPDATE')) {
+                if (sql.includes('views_count = views_count + 1')) counts.views_count++;
+                if (sql.includes('likes_count = likes_count + 1')) counts.likes_count++;
+              }
+              return { ...counts, ok: 1 };
+            },
+          };
+        },
+      };
+    },
+  } as unknown as D1Database;
+  const seen = new Map<string, number>();
+  const dedupe: DedupeStore = {
+    async match(k) { return seen.has(k); },
+    async put(k, ttl) { seen.set(k, ttl); },
+  };
+  const base = { db: mockDb, secret, slug: 'known', ip: '203.0.113.9', dedupe } as const;
+
+  let r = await recordNoteEngagement({ ...base, action: 'view' });
+  assert.deepEqual(r, { slug: 'known', enabled: true, views: 1, likes: 0, counted: true });
+  r = await recordNoteEngagement({ ...base, action: 'view' });
+  assert.equal(r?.counted, false);
+  assert.equal(counts.views_count, 1, 'same visitor must be deduplicated');
+  r = await recordNoteEngagement({ ...base, action: 'view', ip: '198.51.100.7' });
+  assert.equal(r?.views, 2);
+  r = await recordNoteEngagement({ ...base, action: 'like' });
+  assert.equal(r?.likes, 1);
+  assert.ok([...seen.values()].includes(24 * 60 * 60));
+  assert.ok(sqlSeen.filter((q) => q.startsWith('UPDATE')).every((q) => q.includes('published = 1')));
+
+  assert.equal(await recordNoteEngagement({ ...base, slug: 'missing', action: 'view' }), null);
+  r = await recordNoteEngagement({ ...base, secret: null, action: 'view' });
+  assert.deepEqual(r, { slug: 'known', enabled: false, views: 0, likes: 0 });
+  missingColumns = true;
+  r = await recordNoteEngagement({ ...base, ip: '192.0.2.44', action: 'view' });
+  assert.equal(r?.enabled, false, 'missing migration must degrade, not throw');
+  missingColumns = false;
+
+  // Feeds: escaping, ordering, permalinks
+  assert.equal(escapeXml(`<a href="x">&'`), '&lt;a href=&quot;x&quot;&gt;&amp;&apos;');
+  assert.equal(escapeXml(`ok${String.fromCharCode(1)}`), 'ok', 'XML-illegal control chars are stripped');
+  assert.equal(parseD1Date('2026-12-01 08:00:00').toISOString(), '2026-12-01T08:00:00.000Z');
+  const note = (slug: string, createdAt: string, title = slug): NoteItem => ({
+    id: 1, slug, title, summary: 'S <b>', contentMd: 'x', category: 'Eng', tags: ['D1'], published: true,
+    sortOrder: 1, readingMinutes: 1, createdAt, updatedAt: createdAt,
+  });
+  const rss = buildNotesRss({ siteUrl: 'https://me.viikly.com/', title: 'T & T', description: 'D' }, [
+    note('older', '2026-01-01 00:00:00'),
+    note('newer', '2026-06-01 00:00:00', '</title><script>'),
+  ]);
+  assert.ok(rss.indexOf('/notes/newer') < rss.indexOf('/notes/older'), 'newest first');
+  assert.ok(rss.includes('<link>https://me.viikly.com/notes/older</link>'));
+  assert.ok(!rss.includes('<script>') && rss.includes('&lt;/title&gt;&lt;script&gt;'));
+  assert.ok(rss.includes('<title>T &amp; T</title>'));
+  const sitemap = buildSitemap('https://me.viikly.com', [note('older', '2026-01-01 00:00:00')]);
+  assert.ok(sitemap.includes('<loc>https://me.viikly.com/notes/older</loc><lastmod>2026-01-01</lastmod>'));
+  console.log('[8/8] NOTE_ENGAGEMENT_AND_FEEDS_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -343,6 +427,7 @@ async function main(): Promise<void> {
     runFrontendPagesArtifactsChecks();
     runSqliteExporterChecks(tmpDir);
     await runLegacyConfigHydrationChecks();
+    await runNoteEngagementAndFeedChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

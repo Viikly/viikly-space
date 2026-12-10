@@ -62,11 +62,22 @@ npx wrangler r2 bucket create viikly-assets
      npx wrangler d1 execute viikly-db --remote --file=./migration-out/d1-import.sql
      ```
 
+- **版本化迁移（`apps/server/migrations/`，只增不删、零覆盖）**：初始化或升级后执行一次，Wrangler 会在 `d1_migrations` 表记录已执行版本，重复执行自动跳过：
+  ```bash
+  npx wrangler d1 migrations apply viikly-db --remote
+  ```
+  生产升级顺序：**先执行迁移，再部署 Worker**（新 Worker 在迁移未执行时会自动降级，不影响正文阅读）。CI/CD 流水线不会自动执行迁移。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash
    npx wrangler secret put ADMIN_SECRET
    ```
+   手记阅读/点赞计数（#3）需要独立的 HMAC 访客指纹密钥（至少 16 位随机字符，与 `ADMIN_SECRET` 不同；未配置时计数功能自动关闭）：
+   ```bash
+   npx wrangler secret put NOTES_ENGAGEMENT_SECRET
+   ```
+   需要临时停用时，在 `wrangler.jsonc` 的 `vars` 中设置 `"NOTES_ENGAGEMENT_ENABLED": "false"`。
 2. 启用生产路由并关闭默认 `workers.dev` 与预览 URL：
    在 `apps/server/wrangler.jsonc` 中设置 `"workers_dev": false`、`"preview_urls": false`，并启用 `"routes"`：
    ```jsonc
