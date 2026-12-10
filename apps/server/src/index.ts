@@ -1,3 +1,4 @@
+import { TURNSTILE_TOKEN_HEADER } from '@viikly/shared';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import {
@@ -45,7 +46,7 @@ app.use(
     },
     credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', TURNSTILE_TOKEN_HEADER],
   })
 );
 

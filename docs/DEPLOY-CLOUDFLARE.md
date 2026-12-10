@@ -67,6 +67,11 @@ npx wrangler r2 bucket create viikly-assets
    ```bash
    npx wrangler secret put ADMIN_SECRET
    ```
+   可选（Phase 2 访客互动功能上线前配置）：在 Dashboard → **Turnstile** 创建免费 Widget（主机名填 `viikly.com`、`me.viikly.com`），然后
+   ```bash
+   npx wrangler secret put TURNSTILE_SECRET_KEY
+   ```
+   并将公开的 Site Key 写入 `wrangler.jsonc` 的 `vars.TURNSTILE_SITE_KEY`（可选 `vars.TURNSTILE_ALLOWED_HOSTNAMES`，默认 `viikly.com,me.viikly.com`）。未配置时 `GET /api/public/turnstile` 返回 `enabled: false`，所有受保护接口一律返回 `503`（失败即拒绝）。本地开发可使用 Cloudflare 官方测试密钥。
 2. 启用生产路由并关闭默认 `workers.dev` 与预览 URL：
    在 `apps/server/wrangler.jsonc` 中设置 `"workers_dev": false`、`"preview_urls": false`，并启用 `"routes"`：
    ```jsonc
