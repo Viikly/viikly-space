@@ -386,6 +386,11 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.ok(meData.notes.length >= 2);
     assert.ok(meData.socials.some((s) => s.platform === 'Bilibili'));
 
+    // Turnstile public config stays disabled until both keys are configured
+    const turnstileRes = await workerRequest('/api/public/turnstile');
+    assert.equal(turnstileRes.status, 200);
+    assert.deepEqual(await turnstileRes.json(), { enabled: false, siteKey: '' });
+
     // Probe anti-recursion header check
     const recRes = await workerRequest('/api/public/probe', {
       headers: { 'x-viikly-probe': '1' },
