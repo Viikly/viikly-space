@@ -342,3 +342,76 @@ export interface AdminSnapshotPayload {
   socials: SocialLinkItem[];
   media: MediaAssetItem[];
 }
+
+// ==========================================
+// NOW status & GitHub activity snapshot (Phase 1, #4)
+// ==========================================
+
+export const NowStatusItemSchema = z.object({
+  label: z.string().trim().min(1).max(24),
+  value: z.string().trim().min(1).max(80),
+  url: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => !v || isHttpOrHttpsUrl(v), 'URL must use http:// or https:// protocol')
+    .default(''),
+});
+export type NowStatusItem = z.infer<typeof NowStatusItemSchema>;
+
+export const NowStatusSchema = z.object({
+  enabled: z.boolean().default(false),
+  headline: z.string().trim().max(80).default(''),
+  body: z.string().trim().max(600).default(''),
+  /** e.g. Reading / Listening / Building / Watching */
+  items: z.array(NowStatusItemSchema).max(8).default([]),
+  /** ISO date the owner last touched the status; set by the server. */
+  updatedAt: z.string().default(''),
+});
+export type NowStatus = z.infer<typeof NowStatusSchema>;
+export const NowStatusInputSchema = NowStatusSchema.omit({ updatedAt: true });
+export type NowStatusInput = z.infer<typeof NowStatusInputSchema>;
+
+export const GitHubContributionDaySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  count: z.number().int().min(0),
+  /** 0 (none) – 4 (highest quartile), mapped from GitHub's contributionLevel. */
+  level: z.number().int().min(0).max(4),
+});
+export type GitHubContributionDay = z.infer<typeof GitHubContributionDaySchema>;
+
+export const GitHubRepoSummarySchema = z.object({
+  name: z.string(),
+  url: httpUrlSchema,
+  description: z.string().default(''),
+  language: z.string().default(''),
+  languageColor: z.string().default(''),
+  stars: z.number().int().min(0).default(0),
+  pushedAt: z.string(),
+});
+export type GitHubRepoSummary = z.infer<typeof GitHubRepoSummarySchema>;
+
+export const GitHubActivitySnapshotSchema = z.object({
+  login: z.string(),
+  fetchedAt: z.string(),
+  totalContributions: z.number().int().min(0),
+  /** Calendar weeks, oldest first; each week holds up to 7 days starting Sunday. */
+  weeks: z.array(z.array(GitHubContributionDaySchema)),
+  recentRepos: z.array(GitHubRepoSummarySchema).max(10),
+});
+export type GitHubActivitySnapshot = z.infer<typeof GitHubActivitySnapshotSchema>;
+
+export interface GitHubSyncStatus {
+  /** Whether GITHUB_TOKEN and GITHUB_LOGIN are configured on the Worker. */
+  configured: boolean;
+  lastAttemptAt: string;
+  lastSuccessAt: string;
+  /** Sanitized error message of the latest failed attempt, '' after a success. */
+  lastError: string;
+  trigger: 'cron' | 'manual' | '';
+}
+
+export interface NowPublicPayload {
+  now: NowStatus;
+  github: GitHubActivitySnapshot | null;
+}

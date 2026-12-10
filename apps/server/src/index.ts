@@ -14,6 +14,7 @@ import {
 } from './middleware/auth.js';
 import { adminRoutes, handleR2Upload } from './routes/admin.js';
 import { publicRoutes } from './routes/public.js';
+import { syncGitHubActivity } from './services/github.js';
 
 const app = new Hono<AppEnv>();
 
@@ -82,4 +83,10 @@ app.onError((err, c) => {
   return c.json({ error: 'Internal Server Error' }, 500);
 });
 
-export default app satisfies ExportedHandler<AppBindings>;
+export default {
+  fetch: app.fetch,
+  // Cron Trigger (every 6h, see wrangler.jsonc): persist the GitHub activity snapshot to D1.
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(syncGitHubActivity(env.DB, env, 'cron').then(() => undefined));
+  },
+} satisfies ExportedHandler<AppBindings>;

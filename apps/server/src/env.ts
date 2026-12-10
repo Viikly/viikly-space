@@ -2,6 +2,10 @@ import type { Context } from 'hono';
 
 export interface AppBindings extends Cloudflare.Env {
   ADMIN_SECRET?: string;
+  /** Worker Secret: read-only fine-grained PAT (no repository permissions needed). */
+  GITHUB_TOKEN?: string;
+  /** Public GitHub login whose contribution calendar is snapshotted. */
+  GITHUB_LOGIN?: string;
 }
 
 export type AppEnv = {

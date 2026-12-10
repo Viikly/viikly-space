@@ -18,6 +18,10 @@
       "head_sampling_rate": 0.05
     }
   },
+  // #4: GitHub activity snapshot every 6 hours (needs GITHUB_TOKEN secret + GITHUB_LOGIN var)
+  "triggers": {
+    "crons": ["17 */6 * * *"]
+  },
   "routes": [
     { "pattern": "viikly.com/api/*", "zone_name": "viikly.com" },
     { "pattern": "me.viikly.com/api/*", "zone_name": "viikly.com" }

@@ -1,5 +1,10 @@
 import { Hono } from 'hono';
-import type { MePublicPayload, PortalPublicPayload, SpotlightPublicPayload } from '@viikly/shared';
+import type {
+  MePublicPayload,
+  NowPublicPayload,
+  PortalPublicPayload,
+  SpotlightPublicPayload,
+} from '@viikly/shared';
 import {
   getComplianceConfig,
   getPortalConfig,
@@ -11,6 +16,7 @@ import {
   listTimeline,
 } from '../db/database.js';
 import type { AppEnv } from '../env.js';
+import { getGitHubSnapshot, getNowStatus } from '../services/github.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -75,6 +81,16 @@ publicRoutes.get('/public/notes/:slug', async (c) => {
   if (!note) return c.json({ error: 'Note not found' }, 404);
   c.header('Cache-Control', 'no-store');
   return c.json(note);
+});
+
+publicRoutes.get('/public/now', async (c) => {
+  const [now, github] = await Promise.all([getNowStatus(c.env.DB), getGitHubSnapshot(c.env.DB)]);
+  const payload: NowPublicPayload = {
+    now: now.enabled ? now : { ...now, headline: '', body: '', items: [] },
+    github,
+  };
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(payload);
 });
 
 publicRoutes.get('/public/probe', async (c) => {
