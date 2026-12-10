@@ -91,7 +91,7 @@ function resolveProbePresentation(
       return {
         label: 'LOCAL PREVIEW',
         popoverPill: 'LOCAL · READY',
-        dotClass: 'bg-sky-500 animate-pulse shadow-[0_0_8px_rgba(14,165,233,0.6)]',
+        dotClass: 'bg-sky-500 motion-safe:animate-pulse shadow-[0_0_8px_rgba(14,165,233,0.6)]',
         pillClass: 'border-sky-300/90 bg-sky-50 text-sky-800',
         footerHint: '本地预览 · 线上自动探测延迟',
       };
@@ -105,7 +105,7 @@ function resolveProbePresentation(
     };
   }
 
-  // Initial static state prior to async /api/public/probe completion
+  // Initial neutral state prior to async /api/public/probe completion (never claim ONLINE early)
   return isLocalPreview
     ? {
         label: 'LOCAL PREVIEW',
@@ -115,10 +115,10 @@ function resolveProbePresentation(
         footerHint: '本地预览 · 线上自动探测延迟',
       }
     : {
-        label: 'ONLINE',
-        popoverPill: 'ONLINE',
-        dotClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]',
-        pillClass: 'border-emerald-300/90 bg-emerald-50 text-emerald-800',
+        label: 'CHECKING',
+        popoverPill: 'CHECKING · 探测中',
+        dotClass: 'bg-sky-300',
+        pillClass: 'border-sky-200/90 bg-sky-50 text-sky-800',
         footerHint: project.category,
       };
 }
@@ -361,7 +361,6 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
         damping: 25,
         delay: 0.25 + index * 0.09,
       }}
-      whileTap={prefersReducedMotion || !isLaunchable ? undefined : { scale: 0.992 }}
       className="group relative z-10"
     >
       <div
@@ -378,7 +377,7 @@ export function PortalCard({ project, index, probe }: PortalCardProps) {
             onClick={handleAnchorClick}
             onFocus={handleFocus}
             onBlur={handleBlur}
-            className="portal-bookmark relative grid overflow-hidden rounded-2xl"
+            className="portal-bookmark relative grid overflow-hidden rounded-2xl motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-[0.992]"
           >
             {cardLayers}
           </a>

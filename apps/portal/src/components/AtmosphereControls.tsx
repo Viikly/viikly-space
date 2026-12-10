@@ -86,7 +86,7 @@ export function DualClockCapsule({ skyTheme }: DualClockCapsuleProps) {
         type="button"
         onClick={() => setShowCompare((prev) => !prev)}
         aria-expanded={showCompare}
-        aria-pressed={showCompare}
+        aria-controls="dual-timezone-panel"
         title={showCompare ? '收起双时区对比面板' : '点击展开双时区实时对比'}
         className={`font-mono-tech tabular-nums group inline-flex h-[34px] w-[162px] shrink-0 items-center justify-between gap-1.5 rounded-full border px-3 text-xs whitespace-nowrap shadow-xs backdrop-blur-md transition-colors sm:w-[172px] lg:w-[180px] lg:px-3.5 ${
           showCompare
@@ -97,7 +97,7 @@ export function DualClockCapsule({ skyTheme }: DualClockCapsuleProps) {
         <span className="inline-flex items-center gap-2">
           <span className="relative flex h-2 w-2 shrink-0">
             <span
-              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${dotStyle.ping}`}
+              className={`absolute inline-flex h-full w-full rounded-full motion-safe:animate-ping opacity-75 ${dotStyle.ping}`}
             />
             <span className={`relative inline-flex h-2 w-2 rounded-full ${dotStyle.dot}`} />
           </span>
@@ -118,7 +118,8 @@ export function DualClockCapsule({ skyTheme }: DualClockCapsuleProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            role="dialog"
+            id="dual-timezone-panel"
+            role="region"
             aria-label="双时区实时对比"
             className="absolute top-[calc(100%+10px)] right-0 z-50 w-64 rounded-2xl border border-white/95 bg-white/94 p-3.5 text-left shadow-[0_24px_48px_-16px_rgba(14,116,184,0.36)] backdrop-blur-xl"
           >
@@ -201,11 +202,12 @@ export function SkyThemeSwitcher({ value, onChange }: SkyThemeSwitcherProps) {
                 layoutId="sky-theme-pill"
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                 className={`absolute inset-0 rounded-full shadow-xs ${
+                  // Deeper stops keep white 10px labels at WCAG AA (≥4.5:1)
                   id === 'sunset'
-                    ? 'bg-gradient-to-r from-amber-500 to-rose-400'
+                    ? 'bg-gradient-to-r from-orange-700 to-rose-600'
                     : id === 'morning'
-                      ? 'bg-gradient-to-r from-cyan-500 to-sky-400'
-                      : 'bg-sky-500'
+                      ? 'bg-gradient-to-r from-cyan-700 to-sky-700'
+                      : 'bg-gradient-to-r from-sky-600 to-sky-700'
                 }`}
               />
             ) : null}

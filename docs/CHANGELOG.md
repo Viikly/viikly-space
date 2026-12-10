@@ -5,6 +5,13 @@ All notable changes to `viikly-space` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Portal (`viikly.com`) review pass (#28)**: reduced-motion visitors no longer get a black background after resize/rotation, and WebGL context loss/restore is handled; the sky-water shader prefers `highp` so long sessions stay smooth on phone GPUs; Spotlight (⌘K / Ctrl K) is a proper combobox with focus trap, focus return and Enter scoped to the search field; subdomain cards drop a stray tab stop and no longer show ONLINE before the probe answers.
+- **Loading & SEO**: render-blocking CSS cut by about half (variable Latin/serif fonts, three static CJK weights, no legacy `.woff`), background image preloaded; consistent title, Open Graph/Twitter cards, canonical, theme-color, apple-touch-icon and `<noscript>` content; unknown paths now return a real `404` (`noindex`) instead of a soft-200.
+- **Accessibility & polish**: animations follow `prefers-reduced-motion`, AA contrast on the active sky-theme pill, accessible names match visible labels, iOS silent-switch audio, probe polling pauses in hidden tabs, platform-aware shortcut hint and touch-specific interaction hint.
+
 ## [2.0.1] - 2026-11-28 — Open Source Edition
 
 ### Changed & Added

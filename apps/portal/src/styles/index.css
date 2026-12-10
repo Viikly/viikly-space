@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --font-serif: "Noto Serif SC", "Plus Jakarta Sans", "Songti SC", "STSong", serif;
-  --font-editorial: "Noto Serif SC", "Plus Jakarta Sans", "Songti SC", "STSong", serif;
-  --font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-serif: "Noto Serif SC Variable", "Plus Jakarta Sans Variable", "Songti SC", "STSong", serif;
+  --font-editorial: "Noto Serif SC Variable", "Plus Jakarta Sans Variable", "Songti SC", "STSong", serif;
+  --font-display: "Plus Jakarta Sans Variable", "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -138,6 +138,20 @@
     0 24px 50px -20px rgba(14, 116, 184, 0.38),
     0 8px 20px -8px rgba(56, 189, 248, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.eq-bar-live {
+  animation: eq-pulse var(--eq-duration, 0.8s) ease-in-out var(--eq-delay, 0s) infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar-live {
+    animation: none;
+  }
+
+  .portal-bookmark-sheen {
+    transition: none;
+  }
 }
 
 @keyframes eq-pulse {
