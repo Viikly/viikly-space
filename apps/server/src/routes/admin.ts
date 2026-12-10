@@ -57,13 +57,6 @@ import {
   syncGitHubActivity,
 } from '../services/github.js';
 import {
-  MANUAL_REFRESH_COOLDOWN_MS,
-  getGitHubSnapshot,
-  getGitHubSyncStatus,
-  getNowStatus,
-  syncGitHubActivity,
-} from '../services/github.js';
-import {
   clearAdminSessionCookie,
   clearLoginFailures,
   createSessionToken,
