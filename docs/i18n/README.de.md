@@ -260,6 +260,25 @@ viikly-space/
 
 ---
 
+## Danksagung
+
+Diese kleine Website wurde von einer Person und ein paar unermüdlichen Begleitern gebaut. Herzlichen Dank an:
+
+| Bereich | Dank an | Beitrag |
+| :--- | :--- | :--- |
+| KI-Bilder | **Gemini Nano Banana 3** | Himmels- und Wasserspiegel-Illustrationen, Shinkansen-Grafiken, Figurenergänzung &amp; Asset-Retusche |
+| KI-Programmierung | **Claude Opus 5.5** · **Gemini 4 Neon** | Architektur, Frontend- &amp; Backend-Umsetzung, Code-Review, Tests und unzählige Refactorings |
+| Hosting &amp; Edge | **[Cloudflare](https://www.cloudflare.com/)** | Pages / Workers / D1 / R2 im Free Tier – beide Websites und die API laufen ohne eigene Server am globalen Edge |
+| Frontend | [React](https://react.dev/) · [Vite](https://vite.dev/) · [Tailwind CSS](https://tailwindcss.com/) · [Framer Motion](https://motion.dev/) · [Lucide](https://lucide.dev/) | UI, Build, Styling, Animationen &amp; Icons |
+| Backend &amp; Verträge | [Hono](https://hono.dev/) · [Zod](https://zod.dev/) · [Wrangler](https://developers.cloudflare.com/workers/wrangler/) | Edge-API-Routing, gemeinsame Schema-Validierung &amp; lokale/entfernte Deployment-Werkzeuge |
+| Tests &amp; Typen | [Playwright](https://playwright.dev/) · [TypeScript](https://www.typescriptlang.org/) | E2E- &amp; visuelle Regressionstests, durchgängige Typsicherheit |
+| Offene Daten | [Open-Meteo](https://open-meteo.com/) | Offene Wetterdaten-API ohne API-Schlüssel |
+| Schriften | `Noto Sans SC` / `Noto Serif SC` · `Plus Jakarta Sans` · `JetBrains Mono` · [Fontsource](https://fontsource.org/) | CJK- &amp; Latein-Schriften (`SIL OFL 1.1`) und deren lokale Auslieferung |
+
+Und danke an alle Open-Source-Maintainer: Jede Zeile dieser Website steht auf euren Schultern.
+
+---
+
 ## Lizenz
 
 Der in diesem Repository enthaltene Original-Quellcode sowie eigene Projekt-SVGs stehen unter der **[MIT-Lizenz](../../LICENSE)**.
