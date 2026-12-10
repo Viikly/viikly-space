@@ -23,11 +23,22 @@ export async function hashVisitor(
   slug: string,
   action: NoteEngagementAction
 ): Promise<string> {
+  return hmacHex(secret, `${action}\n${slug}\n${ip}`);
+}
+
+/** HMAC-SHA256 hex digest; shared by note engagement and guestbook visitor fingerprints. */
+export async function hmacHex(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
     'sign',
   ]);
-  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(`${action}\n${slug}\n${ip}`));
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Raw visitor-hash secret, independent of the NOTES_ENGAGEMENT_ENABLED switch. */
+export function getVisitorHashSecret(env: AppBindings): string | null {
+  const secret = env.NOTES_ENGAGEMENT_SECRET?.trim();
+  return secret && secret.length >= 16 ? secret : null;
 }
 
 export interface DedupeStore {

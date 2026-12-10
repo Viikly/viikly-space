@@ -9,6 +9,8 @@ import { getComplianceConfig, getProfileConfig } from '../src/db/database.js';
 import { detectImageType, uploadToR2WithRollback } from '../src/routes/admin.js';
 import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/probe.js';
 import { exportSqliteFile } from './export-sqlite-to-d1.mts';
+import { GuestbookSubmitSchema, FriendLinkInputSchema } from '@viikly/shared';
+import { communityAdminRoutes, communityPublicRoutes } from '../src/routes/community.js';
 import type { AppBindings } from '../src/env.js';
 import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../src/services/github.js';
 import type { NoteItem } from '@viikly/shared';
@@ -602,6 +604,151 @@ async function runGitHubSnapshotChecks(): Promise<void> {
   console.log('[9/9] GITHUB_SNAPSHOT_SYNC_OK');
 }
 
+function createSqliteD1(): D1Database {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(fs.readFileSync(path.join(SERVER_DIR, 'schema.sql'), 'utf8'));
+  for (const f of fs.readdirSync(path.join(SERVER_DIR, 'migrations')).sort()) {
+    sqlite.exec(fs.readFileSync(path.join(SERVER_DIR, 'migrations', f), 'utf8'));
+  }
+  type Bindable = string | number | null;
+  const makeStmt = (sql: string, args: Bindable[] = []) => ({
+    bind: (...next: Bindable[]) => makeStmt(sql, next),
+    async first<T>() {
+      return (sqlite.prepare(sql).get(...args) as T | undefined) ?? null;
+    },
+    async all<T>() {
+      return { results: sqlite.prepare(sql).all(...args) as T[] };
+    },
+    async run() {
+      const r = sqlite.prepare(sql).run(...args);
+      return { success: true, meta: { changes: Number(r.changes) } };
+    },
+  });
+  return {
+    prepare: (sql: string) => makeStmt(sql),
+    batch: async (stmts: ReturnType<typeof makeStmt>[]) => Promise.all(stmts.map((st) => st.all())),
+  } as unknown as D1Database;
+}
+
+async function runGuestbookAndFriendsChecks(): Promise<void> {
+  // Plain-text validation
+  const ok = GuestbookSubmitSchema.safeParse({ nickname: ' 旅人\u200B ', content: '晴空真好看！\r\n\n\n\n下次再来' });
+  assert.ok(ok.success);
+  assert.equal(ok.success && ok.data.nickname, '旅人');
+  assert.equal(ok.success && ok.data.content, '晴空真好看！\n\n下次再来');
+  for (const content of [
+    '<script>alert(1)</script>',
+    '看看 https://spam.example',
+    '加我 www.spam',
+    '访问 cheap-pills.xyz 了解',
+    'javascript:alert(1)',
+    'x',
+    'a'.repeat(501),
+  ]) {
+    assert.equal(GuestbookSubmitSchema.safeParse({ nickname: 'n', content }).success, false, content);
+  }
+  assert.equal(GuestbookSubmitSchema.safeParse({ nickname: 'a\nb', content: 'hello there' }).success, false);
+  assert.equal(FriendLinkInputSchema.safeParse({ name: 'x', url: 'http://a.example' }).success, false);
+  assert.equal(FriendLinkInputSchema.safeParse({ name: 'x', url: 'https://u:p@a.example' }).success, false);
+  assert.equal(FriendLinkInputSchema.safeParse({ name: 'x', url: 'javascript:alert(1)' }).success, false);
+  assert.equal(FriendLinkInputSchema.safeParse({ name: 'x', url: 'https://friend.example/' }).success, true);
+
+  // Full submit -> moderate -> publish flow against a real SQLite schema + migrations
+  const db = createSqliteD1();
+  const env = {
+    DB: db,
+    NOTES_ENGAGEMENT_SECRET: 'visitor-hash-secret-0123456789',
+    TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  } as unknown as AppEnv['Bindings'];
+  const app = new Hono<AppEnv>();
+  app.route('/api', communityPublicRoutes);
+  app.route('/api/admin', communityAdminRoutes);
+
+  const originalFetch = globalThis.fetch;
+  let siteverifyCalls = 0;
+  globalThis.fetch = (async () => {
+    siteverifyCalls++;
+    return new Response(JSON.stringify({ success: true, hostname: 'me.viikly.com', action: 'guestbook' }));
+  }) as typeof fetch;
+  try {
+    const submit = (body: unknown, ip = '203.0.113.7', extra: Record<string, string> = {}) =>
+      app.request(
+        'https://me.viikly.com/api/public/guestbook',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Turnstile-Response': 'tok', 'CF-Connecting-IP': ip, ...extra },
+          body: JSON.stringify(body),
+        },
+        env
+      );
+
+    let res = await submit({ nickname: 'n', content: '<b>x</b>' });
+    assert.equal(res.status, 400);
+    assert.equal(siteverifyCalls, 0, 'invalid input must not spend a Turnstile token');
+    res = await submit({ nickname: 'n', content: 'hello world' }, '203.0.113.7', { Origin: 'https://evil.example' });
+    assert.equal(res.status, 403);
+    res = await app.request('https://viikly.com/api/public/guestbook', { method: 'POST' }, env);
+    assert.equal(res.status, 404, 'guestbook only lives on me.viikly.com');
+
+    res = await submit({ nickname: '旅人', content: '第一条留言' });
+    assert.equal(res.status, 201);
+    const { id } = (await res.json()) as { id: number; status: string };
+    assert.equal(siteverifyCalls, 1);
+    res = await submit({ nickname: '旅人', content: '第二条留言' });
+    assert.equal(res.status, 201);
+    res = await submit({ nickname: '旅人', content: '第三条太快了' });
+    assert.equal(res.status, 429, 'per-visitor D1 rate limit');
+    res = await submit({ nickname: '另一位', content: '换个访客可以' }, '198.51.100.9');
+    assert.equal(res.status, 201);
+
+    const stored = (await db.prepare('SELECT visitor_hash, status FROM guestbook_messages WHERE id = ?').bind(id).first()) as {
+      visitor_hash: string;
+      status: string;
+    };
+    assert.equal(stored.status, 'PENDING', 'messages default to PENDING');
+    assert.match(stored.visitor_hash, /^[0-9a-f]{64}$/);
+
+    let list = (await (await app.request('https://me.viikly.com/api/public/guestbook', {}, env)).json()) as {
+      items: unknown[];
+      total: number;
+    };
+    assert.equal(list.total, 0, 'pending messages are not public');
+
+    res = await app.request(
+      `https://me.viikly.com/api/admin/guestbook/${id}`,
+      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'APPROVED', reply: '谢谢！' }) },
+      env
+    );
+    assert.equal(res.status, 200);
+    list = (await (await app.request('https://me.viikly.com/api/public/guestbook', {}, env)).json()) as {
+      items: Array<{ id: number; reply: string; repliedAt: string } & Record<string, unknown>>;
+      total: number;
+    };
+    assert.equal(list.total, 1);
+    assert.equal(list.items[0].reply, '谢谢！');
+    assert.ok(list.items[0].repliedAt);
+    assert.equal('visitor_hash' in list.items[0] || 'visitorHash' in list.items[0], false, 'fingerprint never public');
+
+    res = await app.request(`https://me.viikly.com/api/admin/guestbook/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'BOGUS' }) }, env);
+    assert.equal(res.status, 400);
+    res = await app.request(`https://me.viikly.com/api/admin/guestbook/${id}`, { method: 'DELETE' }, env);
+    assert.equal(res.status, 200);
+    res = await app.request(`https://me.viikly.com/api/admin/guestbook/${id}`, { method: 'DELETE' }, env);
+    assert.equal(res.status, 404);
+
+    // Missing visitor-hash secret fails closed before Turnstile
+    res = await app.request(
+      'https://me.viikly.com/api/public/guestbook',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname: 'n', content: 'hello world' }) },
+      { ...env, NOTES_ENGAGEMENT_SECRET: '' } as AppEnv['Bindings']
+    );
+    assert.equal(res.status, 503);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  console.log('[10/10] GUESTBOOK_AND_FRIENDS_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -614,6 +761,7 @@ async function main(): Promise<void> {
     await runGitHubSnapshotChecks();
     await runTurnstileChecks();
     await runNoteEngagementAndFeedChecks();
+    await runGuestbookAndFriendsChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

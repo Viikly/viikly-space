@@ -48,6 +48,7 @@ import {
   updateTimeline,
 } from '../db/database.js';
 import { type AppEnv, getAdminSecret, getR2PublicBaseUrl } from '../env.js';
+import { communityAdminRoutes } from './community.js';
 import {
   MANUAL_REFRESH_COOLDOWN_MS,
   getGitHubSnapshot,
@@ -589,3 +590,6 @@ adminRoutes.post('/restore', async (c) => {
     },
   });
 });
+
+// Guestbook moderation, friend links & insights (#31 / #32); protected by the guard above
+adminRoutes.route('/', communityAdminRoutes);

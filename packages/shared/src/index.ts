@@ -462,3 +462,119 @@ export interface NowPublicPayload {
   now: NowStatus;
   github: GitHubActivitySnapshot | null;
 }
+
+// ==========================================
+// Guestbook (Phase 3, #31) & Orbital Links / Insights (#32)
+// ==========================================
+
+export const GUESTBOOK_STATUSES = ['PENDING', 'APPROVED', 'HIDDEN'] as const;
+export type GuestbookStatus = (typeof GUESTBOOK_STATUSES)[number];
+
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g;
+const LINK_LIKE = /(https?:|ftp:|mailto:|javascript:|data:|www\.|\b[a-z0-9-]+\.(?:com|cn|net|org|io|xyz|top|site|club|vip|me|cc|tk|ru|link|app|dev)\b)/i;
+
+/** Plain text only: strips invisible/control characters, rejects markup and anything link-like. */
+const guestbookText = (min: number, max: number) =>
+  z
+    .string()
+    .transform((v) => v.replace(CONTROL_CHARS, '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim())
+    .pipe(
+      z
+        .string()
+        .min(min)
+        .max(max)
+        .refine((v) => !/[<>]/.test(v), 'HTML is not allowed')
+        .refine((v) => !LINK_LIKE.test(v), 'Links are not allowed')
+    );
+
+export const GuestbookSubmitSchema = z.object({
+  nickname: guestbookText(1, 24).refine((v) => !v.includes('\n'), 'Nickname must be a single line'),
+  content: guestbookText(2, 500),
+});
+export type GuestbookSubmitInput = z.infer<typeof GuestbookSubmitSchema>;
+
+export interface GuestbookPublicItem {
+  id: number;
+  nickname: string;
+  content: string;
+  reply: string;
+  repliedAt: string;
+  createdAt: string;
+}
+
+export interface GuestbookPublicPayload {
+  enabled: boolean;
+  items: GuestbookPublicItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface GuestbookAdminItem extends GuestbookPublicItem {
+  status: GuestbookStatus;
+  updatedAt: string;
+}
+
+export const GuestbookModerateSchema = z
+  .object({
+    status: z.enum(GUESTBOOK_STATUSES).optional(),
+    /** Owner reply; '' removes it. Rendered as plain text like visitor content. */
+    reply: z
+      .string()
+      .transform((v) => v.replace(CONTROL_CHARS, '').trim())
+      .pipe(z.string().max(500))
+      .optional(),
+  })
+  .refine((v) => v.status !== undefined || v.reply !== undefined, 'Nothing to update');
+export type GuestbookModerateInput = z.infer<typeof GuestbookModerateSchema>;
+
+export const FriendLinkInputSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  url: z
+    .string()
+    .trim()
+    .max(300)
+    .url()
+    .refine((v) => {
+      try {
+        const u = new URL(v);
+        return u.protocol === 'https:' && !u.username && !u.password;
+      } catch {
+        return false;
+      }
+    }, 'Friend links must use https:// without credentials'),
+  description: z.string().trim().max(120).default(''),
+  avatarUrl: optionalImageUrlSchema,
+  enabled: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+});
+export type FriendLinkInput = z.infer<typeof FriendLinkInputSchema>;
+
+export interface FriendLinkItem extends FriendLinkInput {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteEngagementRankItem {
+  slug: string;
+  title: string;
+  views: number;
+  likes: number;
+}
+
+export interface AdminInsightsPayload {
+  notes: {
+    available: boolean;
+    totalViews: number;
+    totalLikes: number;
+    topByViews: NoteEngagementRankItem[];
+    topByLikes: NoteEngagementRankItem[];
+  };
+  guestbook: { available: boolean; pending: number; approved: number; hidden: number };
+  friends: { available: boolean; total: number; enabled: number };
+  github: GitHubSyncStatus;
+  /** Filled in once Yui Guide (#7) lands. */
+  ai: null;
+}

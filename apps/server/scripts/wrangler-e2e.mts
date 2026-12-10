@@ -587,6 +587,71 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
       body: JSON.stringify({ enabled: false }),
     });
     assert.equal(unauthNow.status, 401);
+    // Guestbook & friend links (#31 / #32): public reads, fail-closed submit, admin CRUD, insights
+    const gbList = (await (await workerRequest('/api/public/guestbook')).json()) as { enabled: boolean; total: number };
+    assert.equal(gbList.enabled, true);
+    assert.equal(gbList.total, 0);
+    const gbBad = await workerRequest('/api/public/guestbook', {
+      method: 'POST',
+      headers: { Host: 'me.viikly.com', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname: 'x', content: '<img src=x onerror=alert(1)>' }),
+    });
+    assert.equal(gbBad.status, 400);
+    const gbNoTurnstile = await workerRequest('/api/public/guestbook', {
+      method: 'POST',
+      headers: { Host: 'me.viikly.com', 'Content-Type': 'application/json', 'CF-Turnstile-Response': 'tok' },
+      body: JSON.stringify({ nickname: '旅人', content: '你好，晴空' }),
+    });
+    assert.equal(gbNoTurnstile.status, 503, 'guestbook must fail closed without Turnstile secret');
+    const unauthGb = await workerRequest('/api/admin/guestbook', { headers: { Host: 'me.viikly.com' } });
+    assert.equal(unauthGb.status, 401);
+    assert.equal((await workerRequest('/api/admin/insights', { headers: { Host: 'viikly.com' } })).status, 404);
+
+    const friendRes = await workerRequest('/api/admin/friends', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Orbit Friend', url: 'https://friend.example/', description: 'hi', sortOrder: 5 }),
+    });
+    assert.equal(friendRes.status, 201);
+    const friend = (await friendRes.json()) as { id: number };
+    const dupFriend = await workerRequest('/api/admin/friends', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Dup', url: 'https://friend.example/' }),
+    });
+    assert.equal(dupFriend.status, 409);
+    const badFriend = await workerRequest('/api/admin/friends', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Bad', url: 'javascript:alert(1)' }),
+    });
+    assert.equal(badFriend.status, 400);
+    let publicFriends = (await (await workerRequest('/api/public/friends')).json()) as { items: Array<{ name: string }> };
+    assert.deepEqual(publicFriends.items.map((f) => f.name), ['Orbit Friend']);
+    const hideFriend = await workerRequest(`/api/admin/friends/${friend.id}`, {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Orbit Friend', url: 'https://friend.example/', enabled: false }),
+    });
+    assert.equal(hideFriend.status, 200);
+    publicFriends = (await (await workerRequest('/api/public/friends')).json()) as { items: Array<{ name: string }> };
+    assert.equal(publicFriends.items.length, 0, 'disabled friend links are hidden');
+    const insights = (await (await workerRequest('/api/admin/insights', { headers: authHeaders })).json()) as {
+      notes: { available: boolean; totalViews: number };
+      guestbook: { available: boolean; pending: number };
+      friends: { total: number; enabled: number };
+      github: { configured: boolean };
+    };
+    assert.equal(insights.notes.available, true);
+    assert.ok(insights.notes.totalViews >= 1);
+    assert.equal(insights.guestbook.available, true);
+    assert.deepEqual(insights.friends, { available: true, total: 1, enabled: 0 });
+    assert.equal(insights.github.configured, false);
+    assert.equal(
+      (await workerRequest(`/api/admin/friends/${friend.id}`, { method: 'DELETE', headers: authHeaders })).status,
+      200
+    );
+
     const refresh = await workerRequest('/api/admin/github/refresh', { method: 'POST', headers: authHeaders });
     assert.equal(refresh.status, 503, 'refresh without GITHUB_TOKEN must report missing config');
     const ghStatus = (await (await workerRequest('/api/admin/github/status', { headers: authHeaders })).json()) as {
