@@ -128,7 +128,7 @@ export function ProjectsMatrix({ projects }: ProjectsMatrixProps) {
                         setSelected(project);
                       }
                     }}
-                    className={`obs-glass-strong group/work relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border transition-colors hover:border-sky-300 ${
+                    className={`line-panel group/work relative flex cursor-pointer flex-col overflow-hidden rounded-2xl transition-colors hover:border-sky-300 ${
                       isFeatured ? 'md:col-span-2 md:grid md:grid-cols-12' : ''
                     }`}
                   >

@@ -124,7 +124,7 @@ export function CommLinkBar({ socials, openSourceUrl }: CommLinkBarProps) {
                 whileHover={{ y: -3, transition: SPRING_SNAPPY }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => handleCopy(item)}
-                className="obs-glass-strong group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 text-left transition-colors hover:border-sky-300"
+                className="line-panel group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl p-4 text-left transition-colors hover:border-sky-300"
               >
                 {inner}
               </motion.button>
@@ -135,7 +135,7 @@ export function CommLinkBar({ socials, openSourceUrl }: CommLinkBarProps) {
                 href={item.urlOrValue}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="obs-glass-strong group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 transition-colors hover:border-sky-300"
+                className="line-panel group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-colors hover:border-sky-300"
               >
                 {inner}
               </motion.a>
@@ -148,7 +148,7 @@ export function CommLinkBar({ socials, openSourceUrl }: CommLinkBarProps) {
               href={trimmedRepoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="obs-glass-strong group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 transition-colors hover:border-sky-300"
+              className="line-panel group/social relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-colors hover:border-sky-300"
             >
               <div className="flex min-w-0 items-center gap-3.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100/80 text-sky-700 ring-1 ring-sky-200 transition-transform duration-200 group-hover/social:scale-105 group-hover/social:bg-sky-500 group-hover/social:text-white">

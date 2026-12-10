@@ -3,18 +3,19 @@ import { ArrowDown, Check, Copy, MapPin, MessageCircleHeart, Sparkles } from 'lu
 import type { MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
-import type { ObservatorySkyMode } from '../../lib/skyTheme';
 import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
+
+type HeroSkyTint = 'dawn' | 'clear' | 'sunset' | 'rain' | 'afterschool';
 
 interface HeroIdentityCardProps {
   profile: ProfileConfig;
   emailAddress?: string;
-  skyMode?: ObservatorySkyMode;
+  skyMode?: HeroSkyTint;
   onExploreWorks?: () => void;
   onMascotReact?: () => void;
 }
 
-const WEDGE_STOPS: Record<ObservatorySkyMode, [string, string, string]> = {
+const WEDGE_STOPS: Record<HeroSkyTint, [string, string, string]> = {
   dawn: ['rgba(224, 231, 255, 0.9)', 'rgba(238, 242, 255, 0.85)', 'rgba(250, 232, 255, 0.72)'],
   clear: ['rgba(224, 242, 254, 0.92)', 'rgba(240, 249, 255, 0.88)', 'rgba(236, 254, 255, 0.72)'],
   sunset: ['rgba(255, 237, 213, 0.9)', 'rgba(254, 243, 199, 0.85)', 'rgba(252, 231, 243, 0.72)'],
@@ -40,7 +41,7 @@ interface ParticleBurst {
 
 const BURST_GLYPHS = ['✦', '◇', '♪', '✧', '○'];
 
-function ObservatoryCompanionArtwork({ label }: { label: string }) {
+export function ObservatoryCompanionArtwork({ label }: { label: string }) {
   return (
     <div
       data-hero-mascot-placeholder="true"

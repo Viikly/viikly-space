@@ -1,58 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
+import { STATIONS, type StationMeta } from './lineConfig';
 
 export type ObservatoryDeck = 'lobby' | 'works' | 'notes' | 'radar' | 'log';
 
-export interface DeckMeta {
-  deck: ObservatoryDeck;
-  path: string;
+export interface DeckMeta extends StationMeta {
   index: string;
   zhLabel: string;
   enLabel: string;
-  tagline: string;
 }
 
-export const DECK_META: DeckMeta[] = [
-  {
-    deck: 'lobby',
-    path: '/',
-    index: '00',
-    zhLabel: '大厅',
-    enLabel: 'LOBBY',
-    tagline: '晴空观测站主甲板与核心档案',
-  },
-  {
-    deck: 'works',
-    path: '/works',
-    index: '01',
-    zhLabel: '造物',
-    enLabel: 'WORKS HANGAR',
-    tagline: '线上子域矩阵、开源工程与实验站',
-  },
-  {
-    deck: 'notes',
-    path: '/notes',
-    index: '02',
-    zhLabel: '手记',
-    enLabel: 'FIELD NOTES',
-    tagline: '技术折腾记录、踩坑笔记与构思手稿',
-  },
-  {
-    deck: 'radar',
-    path: '/radar',
-    index: '03',
-    zhLabel: '星盘',
-    enLabel: 'TELEMETRY',
-    tagline: '技术栈能力分布与观测站信号参数',
-  },
-  {
-    deck: 'log',
-    path: '/log',
-    index: '04',
-    zhLabel: '日志',
-    enLabel: 'STATION LOG',
-    tagline: '成长轨迹时间线与跨站联络信号塔',
-  },
-];
+export const DECK_META: DeckMeta[] = STATIONS.map((station) => ({
+  ...station,
+  index: station.number,
+  zhLabel: station.zh,
+  enLabel: station.romaji.toUpperCase(),
+}));
 
 export interface ParsedObservatoryRoute {
   valid: boolean;
@@ -112,6 +74,24 @@ function resolveLegacyHashPath(hash: string): string | null {
 
 export function getDeckMeta(deck: ObservatoryDeck): DeckMeta {
   return DECK_META.find((item) => item.deck === deck) ?? DECK_META[0];
+}
+
+export function getStationMeta(deck: ObservatoryDeck): StationMeta {
+  return STATIONS.find((item) => item.deck === deck) ?? STATIONS[0];
+}
+
+export function getAdjacentStations(deck: ObservatoryDeck): {
+  prev: StationMeta | null;
+  next: StationMeta | null;
+} {
+  const idx = STATIONS.findIndex((item) => item.deck === deck);
+  if (idx < 0) {
+    return { prev: null, next: STATIONS[1] ?? null };
+  }
+  return {
+    prev: idx > 0 ? STATIONS[idx - 1] : null,
+    next: idx < STATIONS.length - 1 ? STATIONS[idx + 1] : null,
+  };
 }
 
 export function useObservatoryRouter() {

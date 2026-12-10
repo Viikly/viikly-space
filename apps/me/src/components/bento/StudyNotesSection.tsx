@@ -199,7 +199,7 @@ export function StudyNotesSection({
                     onActiveSlugChange(note.slug);
                   }
                 }}
-                className="obs-glass-strong group/note relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-5 transition-colors hover:border-sky-300 sm:p-6"
+                className="line-panel group/note relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 transition-colors hover:border-sky-300 sm:p-6"
               >
                 <span
                   aria-hidden="true"

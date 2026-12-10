@@ -25,90 +25,8 @@
     line-height: 1.68;
     letter-spacing: 0.01em;
     color: #0f172a;
-    background-color: var(--obs-bg, #e0f2fe);
+    background-color: #f2f5f9;
   }
-}
-
-/* Observatory 5-Sky Luminous Optical Glass Tokens */
-[data-sky="clear"] {
-  --obs-bg: #dff2fe;
-  --obs-glass-bg: rgba(255, 255, 255, 0.72);
-  --obs-glass-strong: rgba(255, 255, 255, 0.84);
-  --obs-glass-border: rgba(186, 230, 253, 0.92);
-  --obs-accent: #0ea5e9;
-  --obs-accent-soft: rgba(14, 165, 233, 0.11);
-  --obs-accent-text: #0369a1;
-  --obs-shadow: rgba(14, 165, 233, 0.22);
-}
-
-[data-sky="dawn"] {
-  --obs-bg: #e4e9ff;
-  --obs-glass-bg: rgba(255, 255, 255, 0.72);
-  --obs-glass-strong: rgba(255, 255, 255, 0.85);
-  --obs-glass-border: rgba(199, 210, 254, 0.92);
-  --obs-accent: #6366f1;
-  --obs-accent-soft: rgba(99, 102, 241, 0.11);
-  --obs-accent-text: #4338ca;
-  --obs-shadow: rgba(99, 102, 241, 0.22);
-}
-
-[data-sky="sunset"] {
-  --obs-bg: #ffedd5;
-  --obs-glass-bg: rgba(255, 251, 245, 0.74);
-  --obs-glass-strong: rgba(255, 252, 247, 0.86);
-  --obs-glass-border: rgba(253, 186, 116, 0.78);
-  --obs-accent: #ea580c;
-  --obs-accent-soft: rgba(249, 115, 22, 0.12);
-  --obs-accent-text: #c2410c;
-  --obs-shadow: rgba(234, 88, 12, 0.2);
-}
-
-[data-sky="rain"] {
-  --obs-bg: #dcfafa;
-  --obs-glass-bg: rgba(255, 255, 255, 0.71);
-  --obs-glass-strong: rgba(255, 255, 255, 0.83);
-  --obs-glass-border: rgba(165, 243, 252, 0.92);
-  --obs-accent: #0891b2;
-  --obs-accent-soft: rgba(6, 182, 212, 0.12);
-  --obs-accent-text: #0e7490;
-  --obs-shadow: rgba(6, 182, 212, 0.22);
-}
-
-[data-sky="afterschool"] {
-  --obs-bg: #fef3c7;
-  --obs-glass-bg: rgba(255, 253, 247, 0.75);
-  --obs-glass-strong: rgba(255, 254, 249, 0.87);
-  --obs-glass-border: rgba(252, 211, 77, 0.78);
-  --obs-accent: #d97706;
-  --obs-accent-soft: rgba(245, 158, 11, 0.13);
-  --obs-accent-text: #b45309;
-  --obs-shadow: rgba(217, 119, 6, 0.2);
-}
-
-.obs-glass {
-  background-color: var(--obs-glass-bg, rgba(255, 255, 255, 0.72));
-  border-color: var(--obs-glass-border, rgba(186, 230, 253, 0.92));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 18px 44px -26px var(--obs-shadow, rgba(14, 165, 233, 0.22));
-  backdrop-filter: blur(18px) saturate(1.18);
-}
-
-.obs-glass-strong {
-  background-color: var(--obs-glass-strong, rgba(255, 255, 255, 0.84));
-  border-color: var(--obs-glass-border, rgba(186, 230, 253, 0.92));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 24px 58px -28px var(--obs-shadow, rgba(14, 165, 233, 0.26));
-  backdrop-filter: blur(22px) saturate(1.22);
-}
-
-.obs-accent-text {
-  color: var(--obs-accent-text, #0369a1);
-}
-
-.obs-accent-soft {
-  background-color: var(--obs-accent-soft, rgba(14, 165, 233, 0.11));
 }
 
 .font-editorial {
@@ -125,6 +43,81 @@
 .font-mono-tech {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Seiku Line Daylight FUI Panel (wrapper carries drop-shadow so clip-path chamfer never clips shadow) */
+.line-panel-wrap {
+  filter: drop-shadow(0 18px 40px rgba(15, 23, 42, 0.14));
+}
+
+.line-panel {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid #e2e8f0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    0 100%
+  );
+}
+
+/* Daylight LED Dot-Matrix Typography */
+.dot-matrix {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #0369a1;
+}
+
+.dot-matrix::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.55) 35%, transparent 36%);
+  background-size: 3px 3px;
+}
+
+/* JR-Inspired Ticket Paper Texture */
+.ticket-paper {
+  background-color: #e0f2fe;
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(14, 165, 233, 0.07) 0 2px,
+      transparent 2px 6px
+    ),
+    radial-gradient(circle at 20% 50%, rgba(56, 189, 248, 0.09) 0%, transparent 45%),
+    radial-gradient(circle at 80% 50%, rgba(14, 165, 233, 0.08) 0%, transparent 45%);
+}
+
+/* Station Platform Tactile Paving Strip */
+.tactile-strip {
+  background-color: #facc15;
+  background-image: radial-gradient(#eab308 30%, transparent 32%);
+  background-size: 10px 10px;
+}
+
+/* Steel Rail + Wooden Sleepers */
+.rail-track {
+  position: relative;
+  height: 12px;
+  border-top: 2px solid #94a3b8;
+  border-bottom: 2px solid #94a3b8;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #cbd5e1 0 6px,
+    transparent 6px 22px
+  );
+}
+
+/* Vertical Kana Rail Accent */
+.writing-vertical {
+  writing-mode: vertical-rl;
 }
 
 /* Blue Archive inspired crisp skewed accent pill & button sweep */
@@ -196,12 +189,50 @@
   }
 }
 
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes node-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
 .animate-tachie-breathe {
   animation: tachie-breathe 5.5s ease-in-out infinite;
 }
 
 .animate-halo-spin {
   animation: halo-spin 42s linear infinite;
+}
+
+.animate-marquee {
+  animation: marquee 22s linear infinite;
+}
+
+.animate-node-pulse {
+  animation: node-pulse 2.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-node-pulse,
+  .animate-tachie-breathe,
+  .animate-halo-spin {
+    animation: none !important;
+  }
 }
 
 /* Daylight Study Notes Markdown Prose & Syntax Highlighting */
