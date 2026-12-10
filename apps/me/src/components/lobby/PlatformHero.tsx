@@ -8,6 +8,7 @@ import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
 import { LedBoard } from '../line/LedBoard';
 import { StationBadge } from '../line/StationBadge';
 import { SkyViaduct } from './SkyViaduct';
+import { StationClock } from './StationClock';
 
 interface PlatformHeroProps {
   profile: ProfileConfig;
@@ -28,105 +29,6 @@ interface ParticleBurst {
 
 const BURST_GLYPHS = ['✦', '◇', '♪', '✧', '○'];
 const ROLE_SEG_COLORS = ['#0EA5E9', '#10B981', '#F59E0B', '#6366F1'];
-
-function StationClock() {
-  const [now, setNow] = useState<Date>(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const seconds = now.getSeconds();
-  const minutes = now.getMinutes() + seconds / 60;
-  const hours = (now.getHours() % 12) + minutes / 60;
-
-  const secDeg = seconds * 6;
-  const minDeg = minutes * 6;
-  const hourDeg = hours * 30;
-
-  return (
-    <div className="pointer-events-none flex flex-col items-center select-none">
-      <div className="relative h-[240px] w-[240px] rounded-full border-[6px] border-[#0EA5E9] bg-white/55 shadow-[0_18px_40px_-16px_rgba(14,165,233,0.28)] backdrop-blur-md md:h-[300px] md:w-[300px] lg:h-[380px] lg:w-[380px]">
-        <svg viewBox="0 0 200 200" className="h-full w-full" aria-hidden="true">
-          {/* 60 Minute/Hour Calibration Ticks */}
-          {Array.from({ length: 60 }, (_, idx) => {
-            const isHour = idx % 5 === 0;
-            return (
-              <line
-                key={idx}
-                x1="100"
-                y1={isHour ? 10 : 12}
-                x2="100"
-                y2={isHour ? 22 : 17}
-                stroke={isHour ? '#0F172A' : '#64748B'}
-                strokeWidth={isHour ? 2.4 : 1.1}
-                strokeLinecap="round"
-                transform={`rotate(${idx * 6} 100 100)`}
-              />
-            );
-          })}
-
-          {/* Inner Subtle Ring */}
-          <circle
-            cx="100"
-            cy="100"
-            r="68"
-            fill="none"
-            stroke="rgba(14, 165, 233, 0.2)"
-            strokeWidth="1"
-            strokeDasharray="4 4"
-          />
-
-          {/* Hour Hand */}
-          <line
-            x1="100"
-            y1="108"
-            x2="100"
-            y2="52"
-            stroke="#0F172A"
-            strokeWidth="5"
-            strokeLinecap="round"
-            transform={`rotate(${hourDeg} 100 100)`}
-          />
-
-          {/* Minute Hand */}
-          <line
-            x1="100"
-            y1="112"
-            x2="100"
-            y2="34"
-            stroke="#1E293B"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            transform={`rotate(${minDeg} 100 100)`}
-          />
-
-          {/* JR Station Red Second Hand */}
-          <g transform={`rotate(${secDeg} 100 100)`}>
-            <line
-              x1="100"
-              y1="118"
-              x2="100"
-              y2="28"
-              stroke="#EF4444"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-            <circle cx="100" cy="40" r="3" fill="#EF4444" />
-          </g>
-
-          {/* Center Pin */}
-          <circle cx="100" cy="100" r="5" fill="#0EA5E9" stroke="#FFFFFF" strokeWidth="2" />
-        </svg>
-
-        <span className="font-mono-tech absolute bottom-9 left-1/2 -translate-x-1/2 rounded-full bg-white/85 px-2.5 py-0.5 text-[9px] font-bold tracking-[0.2em] whitespace-nowrap text-slate-600 shadow-2xs sm:bottom-11 sm:text-[10px]">
-          VK00 晴空 STATION
-        </span>
-      </div>
-    </div>
-  );
-}
 
 export function PlatformHero({
   profile,
@@ -339,12 +241,29 @@ export function PlatformHero({
         transition={{ ...SPRING_GENTLE, delay: 0.1 }}
         className="relative order-1 flex h-[360px] flex-col items-center justify-end md:order-2 md:col-span-6 md:h-[min(78vh,640px)]"
       >
-        {/* JR Station Wall Clock Positioned Behind Character at ~55% x, 40% y */}
+        {/* 站台立柱钟：立柱一直落到高架桥面，被驶过的列车遮挡 */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-[40%] left-[55%] z-0 -translate-x-1/2 -translate-y-1/2"
+          className="pointer-events-none absolute top-[calc(4%+96px)] bottom-[-78px] left-[16%] z-0 hidden w-[7px] -translate-x-1/2 md:block lg:left-[14%]"
+          style={{
+            background:
+              'linear-gradient(90deg, #8A9AAE 0%, #E7EDF4 35%, #B4C1D0 60%, #7D8DA3 100%)',
+            boxShadow: '2px 0 6px rgba(15, 40, 80, 0.12)',
+          }}
         >
-          <StationClock />
+          {/* 乘车位置牌 */}
+          <div className="absolute top-[46%] left-1/2 w-[64px] -translate-x-1/2 rounded-[3px] border border-slate-300/80 bg-white/95 px-1 py-1 text-center shadow-sm">
+            <div className="text-[13px] leading-none font-extrabold text-slate-900">1</div>
+            <div className="font-mono-tech mt-0.5 text-[7px] font-bold tracking-[0.18em] text-sky-600">のりば</div>
+            <div className="mt-0.5 h-[2px] w-full bg-[#0EA5E9]" />
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[4%] left-[16%] z-0 hidden -translate-x-1/2 md:block lg:left-[14%]"
+        >
+          <div className="mx-auto h-3 w-5 rounded-t-sm bg-gradient-to-b from-slate-300 to-slate-400" />
+          <StationClock size={196} />
         </div>
 
         {/* Interactive Mascot Standing Directly on Concrete Platform Top */}

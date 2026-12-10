@@ -1,12 +1,12 @@
-import { CommuterTrain } from './CommuterTrain';
+import { BulletTrain } from './BulletTrain';
 
 export function TrainGlyph({ className = '' }: { className?: string }) {
   // 导航条上的小电车：复用正式车体（2 节编组），保证与 Hero 中的电车一致
   return (
-    <CommuterTrain
+    <BulletTrain
       cars={2}
       className={className}
-      style={{ width: 72, height: 13.4, overflow: 'visible', display: 'block' }}
+      style={{ width: 76, height: 11.9, overflow: 'visible', display: 'block' }}
     />
   );
 }

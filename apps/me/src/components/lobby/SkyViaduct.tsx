@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { CommuterTrain, PANTO_TOP, TRAIN_H, trainWidth } from '../line/CommuterTrain';
+import { BulletTrain, PANTO_TOP, TRAIN_H, trainWidth } from '../line/BulletTrain';
 
 /**
  * Hero 底部的晴空高架：接触网立柱 + 导线、轨道、箱梁与桥墩，
@@ -12,8 +12,8 @@ import { CommuterTrain, PANTO_TOP, TRAIN_H, trainWidth } from '../line/CommuterT
 const BOX_H = 150; // 组件总高（px）
 const RAIL_Y = 100; // 轨面距组件顶部（px）
 const POLE_SPACING = 300;
-const CARS = 6;
-const SPEED = 560; // px/s
+const CARS = 8;
+const SPEED = 760; // px/s
 
 function useTrainScale() {
   const [scale, setScale] = useState(0.85);
@@ -138,11 +138,11 @@ export function SkyViaduct({ lit = false }: { lit?: boolean }) {
           transition={{ duration: run.duration, ease: 'linear' }}
           onAnimationComplete={() => setRun(null)}
         >
-          <CommuterTrain cars={CARS} running lit={lit} style={{ width: '100%', height: '100%', display: 'block' }} />
+          <BulletTrain cars={CARS} running lit={lit} style={{ width: '100%', height: '100%', display: 'block' }} />
         </motion.div>
       ) : reduced ? (
-        <div className="absolute right-[-120px]" style={{ top: trainTop, width: trainPxW, height: trainPxH }}>
-          <CommuterTrain cars={CARS} lit={lit} style={{ width: '100%', height: '100%', display: 'block' }} />
+        <div className="absolute left-[58%]" style={{ top: trainTop, width: trainPxW, height: trainPxH }}>
+          <BulletTrain cars={CARS} lit={lit} style={{ width: '100%', height: '100%', display: 'block' }} />
         </div>
       ) : null}
     </div>
