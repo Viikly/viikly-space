@@ -652,6 +652,20 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
       200
     );
 
+    // Yui Guide (#48): off by default and fails closed
+    assert.deepEqual(await (await workerRequest('/api/public/guide')).json(), { enabled: false, remaining: 0, limit: 0 });
+    const guideRes = await workerRequest('/api/public/guide', {
+      method: 'POST',
+      headers: { Host: 'me.viikly.com', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: '你好' }),
+    });
+    assert.equal(guideRes.status, 503);
+    const insightsAi = (await (await workerRequest('/api/admin/insights', { headers: authHeaders })).json()) as {
+      ai: { today: number; last7Days: unknown[] } | null;
+    };
+    assert.equal(insightsAi.ai?.today, 0);
+    assert.equal(insightsAi.ai?.last7Days.length, 7);
+
     const refresh = await workerRequest('/api/admin/github/refresh', { method: 'POST', headers: authHeaders });
     assert.equal(refresh.status, 503, 'refresh without GITHUB_TOKEN must report missing config');
     const ghStatus = (await (await workerRequest('/api/admin/github/status', { headers: authHeaders })).json()) as {

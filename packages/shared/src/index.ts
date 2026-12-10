@@ -575,6 +575,46 @@ export interface AdminInsightsPayload {
   guestbook: { available: boolean; pending: number; approved: number; hidden: number };
   friends: { available: boolean; total: number; enabled: number };
   github: GitHubSyncStatus;
-  /** Filled in once Yui Guide (#7) lands. */
-  ai: null;
+  /** Yui Guide daily quota (#48); null before migration 0003 is applied. */
+  ai: AiUsageInsights | null;
+}
+
+// ==========================================
+// Yui Guide (Phase 2, #48)
+// ==========================================
+
+export const GuideQuestionSchema = z.object({
+  question: z
+    .string()
+    .transform((v) => v.replace(CONTROL_CHARS, '').replace(/\s+/g, ' ').trim())
+    .pipe(z.string().min(2).max(200).refine((v) => !/[<>]/.test(v), 'HTML is not allowed')),
+});
+export type GuideQuestionInput = z.infer<typeof GuideQuestionSchema>;
+
+export interface GuideRecommendation {
+  type: 'note' | 'project';
+  slug: string;
+  title: string;
+  summary: string;
+  /** Site-relative `/notes/:slug` or the project's public https URL from D1. */
+  href: string;
+}
+
+export interface GuideAnswerPayload {
+  /** Plain text; render as text, never as HTML. */
+  answer: string;
+  recommendations: GuideRecommendation[];
+  quota: { remaining: number; limit: number };
+}
+
+export interface GuidePublicConfig {
+  enabled: boolean;
+  remaining: number;
+  limit: number;
+}
+
+export interface AiUsageInsights {
+  today: number;
+  limit: number;
+  last7Days: Array<{ day: string; count: number }>;
 }

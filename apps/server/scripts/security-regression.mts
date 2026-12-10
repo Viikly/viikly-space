@@ -11,6 +11,14 @@ import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/pro
 import { exportSqliteFile } from './export-sqlite-to-d1.mts';
 import { GuestbookSubmitSchema, FriendLinkInputSchema } from '@viikly/shared';
 import { communityAdminRoutes, communityPublicRoutes } from '../src/routes/community.js';
+import { guideRoutes } from '../src/routes/guide.js';
+import {
+  getAiUsageInsights,
+  parseGuideOutput,
+  reserveGuideQuota,
+  resolveRecommendations,
+  sanitizeAnswer,
+} from '../src/services/guide.js';
 import type { AppBindings } from '../src/env.js';
 import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../src/services/github.js';
 import type { NoteItem } from '@viikly/shared';
@@ -749,6 +757,113 @@ async function runGuestbookAndFriendsChecks(): Promise<void> {
   console.log('[10/10] GUESTBOOK_AND_FRIENDS_OK');
 }
 
+async function runYuiGuideChecks(): Promise<void> {
+  // Output filtering
+  assert.equal(
+    sanitizeAnswer('<think>secret plan</think>你好<script>alert(1)</script> 看 https://evil.example/x 和 www.evil.cn ！'),
+    '你好alert(1) 看  和  ！'
+  );
+  assert.equal(sanitizeAnswer('a'.repeat(2000)).length, 600);
+  assert.deepEqual(parseGuideOutput('前言 {"answer":"嗨","recommend":["note:a", 3]} 尾巴'), { answer: '嗨', recommend: ['note:a'] });
+  assert.deepEqual(parseGuideOutput('just text'), { answer: 'just text', recommend: [] });
+
+  // Global quota: atomic conditional update never exceeds the limit
+  const db = createSqliteD1();
+  assert.equal(await reserveGuideQuota(db, 2, '2020-01-01'), 1);
+  assert.equal(await reserveGuideQuota(db, 2, '2020-01-01'), 0);
+  assert.equal(await reserveGuideQuota(db, 2, '2020-01-01'), null);
+  assert.equal(await reserveGuideQuota(db, 2, '2020-01-02'), 1, 'quota resets per UTC day');
+  const usage = await getAiUsageInsights(db, 2, new Date('2020-01-02T12:00:00Z'));
+  assert.equal(usage.today, 1);
+  assert.deepEqual(usage.last7Days.slice(-2), [
+    { day: '2020-01-01', count: 2 },
+    { day: '2020-01-02', count: 1 },
+  ]);
+
+  // Seed one published + one draft note and a LIVE + DEV project
+  await db
+    .prepare(
+      "INSERT INTO notes (slug, title, summary, content_md, published) VALUES ('pub', 'Public', 'S', 'x', 1), ('draft', 'Draft', 'S', 'x', 0)"
+    )
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO projects (slug, title, subdomain_url, subdomain_label, summary, category, status, show_on_me)
+       VALUES ('live', 'Live', 'https://live.viikly.com', 'live', 'S', 'Web', 'LIVE', 1),
+              ('wip', 'WIP', 'https://wip.viikly.com', 'wip', 'S', 'Web', 'DEV', 1)`
+    )
+    .run();
+
+  // Route flow with a fake Workers AI binding that tries to inject markup, links and drafts
+  let aiCalls = 0;
+  let lastPrompt = '';
+  const fakeAi = {
+    async run(_model: string, input: { messages: Array<{ content: string }> }) {
+      aiCalls++;
+      lastPrompt = input.messages.map((m) => m.content).join('\n');
+      return {
+        response:
+          '{"answer":"<b>推荐</b>看看 https://evil.example","recommend":["note:pub","note:draft","note:missing","project:live","project:wip","https://evil.example"]}',
+      };
+    },
+  };
+  const env = {
+    DB: db,
+    AI: fakeAi,
+    YUI_GUIDE_ENABLED: 'true',
+    YUI_GUIDE_DAILY_LIMIT: '3',
+    TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  } as unknown as AppEnv['Bindings'];
+  const app = new Hono<AppEnv>();
+  app.route('/api', guideRoutes);
+  const ask = (question: unknown, e = env) =>
+    app.request(
+      'https://me.viikly.com/api/public/guide',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Turnstile-Response': 'tok' },
+        body: JSON.stringify({ question }),
+      },
+      e
+    );
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ success: true, hostname: 'me.viikly.com', action: 'yui-guide' }))) as typeof fetch;
+  try {
+    let res = await ask('<script>');
+    assert.equal(res.status, 400);
+    assert.equal(aiCalls, 0);
+    res = await ask('你好', { ...env, YUI_GUIDE_ENABLED: 'false' } as AppEnv['Bindings']);
+    assert.equal(res.status, 503, 'off by default unless explicitly enabled');
+
+    res = await ask('有什么推荐的？');
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { answer: string; recommendations: Array<{ type: string; slug: string; href: string }>; quota: { remaining: number } };
+    assert.equal(body.answer, '推荐看看');
+    assert.deepEqual(
+      body.recommendations.map((r) => `${r.type}:${r.slug}:${r.href}`),
+      ['note:pub:/notes/pub', 'project:live:https://live.viikly.com']
+    );
+    assert.ok(!lastPrompt.includes('note:draft'), 'drafts never reach the model context');
+    assert.ok(!lastPrompt.includes('ADMIN_SECRET'));
+    assert.equal(body.quota.remaining, 2);
+
+    await ask('再来一个');
+    await ask('第三个');
+    res = await ask('第四个');
+    assert.equal(res.status, 429, 'daily quota exhausted degrades gracefully');
+    assert.equal(aiCalls, 3);
+
+    const cfg = (await (await app.request('https://me.viikly.com/api/public/guide', {}, env)).json()) as { enabled: boolean; remaining: number };
+    assert.deepEqual(cfg, { enabled: true, remaining: 0, limit: 3 });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(resolveRecommendations(['note:pub'], { notes: [], projects: [] }).length, 0);
+  console.log('[11/11] YUI_GUIDE_QUOTA_AND_FILTER_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -762,6 +877,7 @@ async function main(): Promise<void> {
     await runTurnstileChecks();
     await runNoteEngagementAndFeedChecks();
     await runGuestbookAndFriendsChecks();
+    await runYuiGuideChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -16,6 +16,14 @@ export interface AppBindings extends Cloudflare.Env {
   NOTES_ENGAGEMENT_SECRET?: string;
   /** Set to "false" to switch note view/like counting off without a deploy of code. */
   NOTES_ENGAGEMENT_ENABLED?: string;
+  /** Workers AI binding (add `"ai": { "binding": "AI" }` to wrangler.jsonc to enable Yui Guide). */
+  AI?: Ai;
+  /** "true" switches Yui Guide on; anything else keeps it off. */
+  YUI_GUIDE_ENABLED?: string;
+  /** Workers AI model id, e.g. `@cf/qwen/qwen3-30b-a3b-fp8`. */
+  YUI_GUIDE_MODEL?: string;
+  /** Global calls per UTC day (default 50). */
+  YUI_GUIDE_DAILY_LIMIT?: string;
 }
 
 export type AppEnv = {

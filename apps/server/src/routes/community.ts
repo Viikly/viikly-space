@@ -27,6 +27,7 @@ import { type AppEnv, getCorsOrigins, getRequestHostname, isLocalRequestHost } f
 import { requireTurnstile } from '../middleware/turnstile.js';
 import { getVisitorHashSecret, hmacHex } from '../services/engagement.js';
 import { getGitHubSyncStatus } from '../services/github.js';
+import { getAiUsageInsights, getGuideDailyLimit } from '../services/guide.js';
 
 const SCHEMA_PENDING = { error: 'Feature not initialised: run D1 migrations' } as const;
 
@@ -207,5 +208,11 @@ communityAdminRoutes.delete('/friends/:id', async (c) => {
 
 communityAdminRoutes.get('/insights', async (c) => {
   const github = await getGitHubSyncStatus(c.env.DB, c.env);
-  return c.json(await getAdminInsights(c.env.DB, github));
+  const insights = await getAdminInsights(c.env.DB, github);
+  try {
+    insights.ai = await getAiUsageInsights(c.env.DB, getGuideDailyLimit(c.env));
+  } catch (err) {
+    if (!isMissingSchemaError(err)) throw err;
+  }
+  return c.json(insights);
 });
