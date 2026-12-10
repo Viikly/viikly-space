@@ -38,6 +38,8 @@
   - 导出远端生产 D1 数据库（`viikly-db`）全量基线 SQL 快照（存入已忽略的 `backups/` 目录）；
   - 只读复核 Cloudflare 生产基线（Zone、DNS、Pages、Worker 路由与环境变量、R2、Access、WAF/Rate Limit/Cache Rules、月度 `$1` 预算告警及外部项目零影响）；
   - 完成全仓构建、类型检查、安全回归（`test:security`）、本地 Wrangler E2E（`test:e2e`）及高危依赖审计，形成独立分支本地基线提交。
+- **v3.0 晴空线 · Seikū Line（开发中 · 分支 `feat/seiku-line`，尚未合入 `main` 与上线）**
+  - 将 `me.viikly.com` 从传统滚动页彻底重构为「晴空线 · Seikū Line」日系晴空海岸线铁路站点隐喻 SPA 体验（连续 24h 物理天空与天气引擎、顶/底部路线图与移动地铁车票胶囊、电车擦屏换乘、站台切符/运行状況/看板娘广播大厅、车厢编组作品展、机场翻牌手记时刻表、45° 东京地铁风格能力路线网、纵向沿线轨迹与乘换案内），继续保持全白昼高可读性与 zero admin leak 隔离红线。
 
 ---
 

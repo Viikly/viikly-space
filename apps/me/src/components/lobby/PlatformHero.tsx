@@ -3,7 +3,7 @@ import { ArrowRight, Check, Copy, MapPin, Megaphone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
 import { LINE } from '../../lib/lineConfig';
-import { ObservatoryCompanionArtwork } from '../bento/HeroIdentityCard';
+import { ObservatoryCompanionArtwork } from './CompanionArtwork';
 import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
 import { LedBoard } from '../line/LedBoard';
 import { StationBadge } from '../line/StationBadge';

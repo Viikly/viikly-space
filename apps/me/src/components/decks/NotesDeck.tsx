@@ -1,7 +1,8 @@
 import type { NoteItem } from '@viikly/shared';
 import type { ObservatoryDeck } from '../../lib/router';
-import { StudyNotesSection } from '../bento/StudyNotesSection';
 import { StationHeader } from '../line/StationHeader';
+import { DepartureBoard } from '../notes/DepartureBoard';
+import { NoteReaderDrawer } from '../notes/NoteReaderDrawer';
 
 interface NotesDeckProps {
   notes: NoteItem[];
@@ -19,7 +20,8 @@ export function NotesDeck({
   return (
     <div className="flex flex-col gap-2">
       <StationHeader deck="notes" onSelectDeck={onSelectDeck} />
-      <StudyNotesSection
+      <DepartureBoard notes={notes} onOpenNote={(slug) => onActiveSlugChange(slug)} />
+      <NoteReaderDrawer
         notes={notes}
         activeSlug={activeSlug}
         onActiveSlugChange={onActiveSlugChange}

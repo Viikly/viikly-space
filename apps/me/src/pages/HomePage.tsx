@@ -289,6 +289,7 @@ export function HomePage() {
                 timeline={data.timeline}
                 socials={data.socials}
                 openSourceUrl={openSourceUrl}
+                hour={hour}
                 onSelectDeck={handleSelectDeck}
               />
             ) : null}
