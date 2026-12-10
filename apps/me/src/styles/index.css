@@ -176,8 +176,25 @@
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translateY(-8px);
   }
+}
+
+/* 跳跃中的立绘：脚下投影随上浮缩小变淡 */
+@keyframes tachie-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.7;
+  }
+}
+
+.animate-tachie-shadow {
+  animation: tachie-shadow 5.5s ease-in-out infinite;
 }
 
 @keyframes halo-spin {
@@ -230,6 +247,7 @@
   .animate-marquee,
   .animate-node-pulse,
   .animate-tachie-breathe,
+  .animate-tachie-shadow,
   .animate-halo-spin {
     animation: none !important;
   }

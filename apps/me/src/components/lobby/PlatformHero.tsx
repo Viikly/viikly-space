@@ -9,7 +9,6 @@ import { LedBoard } from '../line/LedBoard';
 import { StationBadge } from '../line/StationBadge';
 import { SkyViaduct } from './SkyViaduct';
 import { StationClock } from './StationClock';
-import { MascotPoster } from './MascotPoster';
 
 interface PlatformHeroProps {
   profile: ProfileConfig;
@@ -354,12 +353,19 @@ export function PlatformHero({
               className="relative z-10 flex h-full w-full items-end justify-center"
             >
               {hasValidCustomImage ? (
-                <div className="w-full pb-[40px]">
-                  <MascotPoster
+                <div className="relative flex h-full w-full items-end justify-end pr-[2%]">
+                  {/* 落在高架桥面上的柔和投影（角色处于跳跃中，投影略小且偏淡） */}
+                  <div
+                    aria-hidden="true"
+                    className="animate-tachie-shadow pointer-events-none absolute right-[14%] bottom-[-74px] h-[14px] w-[160px] rounded-[50%] bg-slate-900/25 blur-[6px]"
+                  />
+                  <img
+                    data-hero-tachie="true"
                     src={mascotImageSrc}
                     alt={`${mascotLabel} 立绘`}
-                    label={mascotLabel}
                     onError={() => setImageError(true)}
+                    draggable={false}
+                    className="animate-tachie-breathe relative max-h-[100%] w-auto max-w-[62%] shrink-0 object-contain object-bottom drop-shadow-[0_18px_28px_rgba(14,80,140,0.22)] select-none md:max-w-[70%]"
                   />
                 </div>
               ) : (
