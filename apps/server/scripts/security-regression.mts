@@ -145,8 +145,20 @@ function runFrontendPagesArtifactsChecks(): void {
       `${app}/dist/robots.txt must not expose admin paths`
     );
 
-    const redirects = fs.readFileSync(path.join(distDir, '_redirects'), 'utf8').trim();
-    assert.equal(redirects, '/* /index.html 200');
+    const redirects = fs.readFileSync(path.join(distDir, '_redirects'), 'utf8');
+    const redirectRules = redirects
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+    if (app === 'me') {
+      // me.viikly.com is a client-routed SPA (e.g. /manage-portal deep refresh)
+      assert.deepEqual(redirectRules, ['/* /index.html 200']);
+    } else {
+      // viikly.com is a single page: no catch-all rewrite, unknown paths get the real 404.html
+      assert.deepEqual(redirectRules, []);
+      const notFoundHtml = fs.readFileSync(path.join(distDir, '404.html'), 'utf8');
+      assert.ok(notFoundHtml.includes('name="robots" content="noindex"'));
+    }
 
     const headers = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
     assert.ok(headers.includes('/assets/\*\n') || headers.includes('/assets/*'));

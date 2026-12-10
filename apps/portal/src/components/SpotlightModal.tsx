@@ -13,7 +13,7 @@ import {
   Sunset,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { SpotlightPublicPayload } from '@viikly/shared';
 import type { SkyTheme } from './SkyWaterCanvas';
 
@@ -44,6 +44,26 @@ export function SpotlightModal({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [copiedBanner, setCopiedBanner] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const bannerTimerRef = useRef<number | null>(null);
+
+  const flashBanner = (text: string) => {
+    setCopiedBanner(text);
+    if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = window.setTimeout(() => {
+      setCopiedBanner(null);
+      bannerTimerRef.current = null;
+    }, 2200);
+  };
+
+  useEffect(
+    () => () => {
+      if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+    },
+    []
+  );
 
   const meOrigin =
     typeof window !== 'undefined' &&
@@ -65,8 +85,7 @@ export function SpotlightModal({
         actionKind: 'link',
         run: () => {
           if (!launchable) {
-            setCopiedBanner(`${p.title} 正在开发中，暂未开放外部访问`);
-            window.setTimeout(() => setCopiedBanner(null), 2200);
+            flashBanner(`${p.title} 正在开发中，暂未开放外部访问`);
             return;
           }
           window.open(p.subdomainUrl, '_blank', 'noopener,noreferrer');
@@ -100,13 +119,14 @@ export function SpotlightModal({
         actionKind: s.actionType === 'COPY' ? 'copy' : 'link',
         run: () => {
           if (s.actionType === 'COPY') {
+            if (!navigator.clipboard) {
+              flashBanner(`请复制: ${s.urlOrValue}`);
+              return;
+            }
             navigator.clipboard
-              ?.writeText(s.urlOrValue)
-              .then(() => setCopiedBanner(`已复制 ${s.platform}: ${s.urlOrValue}`))
-              .catch(() => setCopiedBanner(`请复制: ${s.urlOrValue}`));
-            window.setTimeout(() => {
-              setCopiedBanner(null);
-            }, 2200);
+              .writeText(s.urlOrValue)
+              .then(() => flashBanner(`已复制 ${s.platform}: ${s.urlOrValue}`))
+              .catch(() => flashBanner(`请复制: ${s.urlOrValue}`));
           } else {
             window.open(s.urlOrValue, '_blank', 'noopener,noreferrer');
             onClose();
@@ -170,12 +190,24 @@ export function SpotlightModal({
   }, [entries, query]);
 
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSelectedIndex(0);
-      setCopiedBanner(null);
-      window.setTimeout(() => inputRef.current?.focus(), 30);
-    }
+    if (!open) return;
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setQuery('');
+    setSelectedIndex(0);
+    setCopiedBanner(null);
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 30);
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = prevOverflow;
+      const target = returnFocusRef.current;
+      returnFocusRef.current = null;
+      if (target && document.contains(target)) target.focus({ preventScroll: true });
+    };
   }, [open]);
 
   useEffect(() => {
@@ -184,26 +216,64 @@ export function SpotlightModal({
 
   useEffect(() => {
     if (!open) return;
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-index="${selectedIndex}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [open, selectedIndex, filtered]);
+
+  // Escape closes from anywhere; Tab stays inside the dialog (focus trap).
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowDown') {
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'input, button, a[href], [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => !el.hasAttribute('disabled'));
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const current = document.activeElement;
+      if (!dialogRef.current.contains(current)) {
         e.preventDefault();
-        setSelectedIndex((prev) => (filtered.length ? (prev + 1) % filtered.length : 0));
-      } else if (e.key === 'ArrowUp') {
+        first.focus();
+      } else if (e.shiftKey && current === first) {
         e.preventDefault();
-        setSelectedIndex((prev) =>
-          filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0
-        );
-      } else if (e.key === 'Enter' && filtered[selectedIndex]) {
+        last.focus();
+      } else if (!e.shiftKey && current === last) {
         e.preventDefault();
-        filtered[selectedIndex].run();
+        first.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, filtered, selectedIndex, onClose]);
+  }, [open, onClose]);
+
+  // Arrow / Enter only act while the search field has focus, so Enter on the close button closes.
+  const handleInputKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex((prev) => (filtered.length ? (prev + 1) % filtered.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex((prev) =>
+        filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0
+      );
+    } else if (e.key === 'Enter' && filtered[selectedIndex]) {
+      e.preventDefault();
+      filtered[selectedIndex].run();
+    }
+  };
+
+  const optionId = (entry: CommandEntry) => `spotlight-option-${entry.id}`;
+  const activeEntry = filtered[selectedIndex];
 
   const renderIcon = (entry: CommandEntry) => {
     if (entry.group === '学习手记') return <BookOpen className="h-4 w-4 text-sky-600" />;
@@ -229,6 +299,7 @@ export function SpotlightModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -8 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            ref={dialogRef}
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -240,8 +311,17 @@ export function SpotlightModal({
               <input
                 ref={inputRef}
                 type="text"
+                role="combobox"
+                aria-label="检索航线、手记、联络或天光"
+                aria-expanded={filtered.length > 0}
+                aria-controls="spotlight-listbox"
+                aria-autocomplete="list"
+                aria-activedescendant={activeEntry ? optionId(activeEntry) : undefined}
+                autoComplete="off"
+                spellCheck={false}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={handleInputKeyDown}
                 placeholder="检索航线、手记、联络或天光..."
                 className="w-full bg-transparent text-sm text-slate-900 placeholder-slate-400 outline-none focus-visible:outline-none"
               />
@@ -256,7 +336,7 @@ export function SpotlightModal({
             </div>
 
             {copiedBanner ? (
-              <div className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50/90 px-5 py-2 text-xs font-medium text-emerald-700">
+              <div role="status" className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50/90 px-5 py-2 text-xs font-medium text-emerald-700">
                 <Check className="h-3.5 w-3.5" />
                 <span>{copiedBanner}</span>
               </div>
@@ -264,51 +344,61 @@ export function SpotlightModal({
 
             <div className="daylight-scroll max-h-[54vh] overflow-y-auto p-2.5 pr-2">
               {filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-xs text-slate-400">
+                <div role="status" className="flex flex-col items-center justify-center py-12 text-xs text-slate-500">
                   <Sparkles className="mb-2 h-5 w-5 text-sky-300" />
                   <span>未找到匹配的导航航线或手记</span>
                 </div>
               ) : (
-                <ul className="space-y-1">
+                <ul
+                  ref={listRef}
+                  id="spotlight-listbox"
+                  role="listbox"
+                  aria-label="检索结果"
+                  className="space-y-1"
+                >
                   {filtered.map((entry, idx) => {
                     const active = idx === selectedIndex;
                     return (
-                      <li key={entry.id}>
-                        <button
-                          type="button"
-                          onMouseEnter={() => setSelectedIndex(idx)}
-                          onClick={entry.run}
-                          className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors ${
-                            active
-                              ? 'bg-sky-50/95 ring-1 ring-sky-200/80'
-                              : 'hover:bg-sky-50/55'
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-100 bg-white shadow-2xs">
-                              {renderIcon(entry)}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="truncate text-sm font-semibold text-slate-900">
-                                  {entry.title}
-                                </span>
-                                <span className="shrink-0 rounded-full bg-sky-100/75 px-2 py-0.5 text-[10px] font-medium text-sky-800">
-                                  {entry.group}
-                                </span>
-                              </div>
-                              <p className="truncate text-xs text-slate-500">{entry.subtitle}</p>
-                            </div>
-                          </div>
-
-                          <span className="shrink-0 text-slate-400">
-                            {entry.actionKind === 'copy' ? (
-                              <Copy className="h-3.5 w-3.5" />
-                            ) : (
-                              <ArrowUpRight className="h-4 w-4" />
-                            )}
+                      <li
+                        key={entry.id}
+                        id={optionId(entry)}
+                        role="option"
+                        aria-selected={active}
+                        data-index={idx}
+                        onMouseMove={() => {
+                          if (!active) setSelectedIndex(idx);
+                        }}
+                        onClick={entry.run}
+                        className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors ${
+                          active
+                            ? 'bg-sky-50/95 ring-1 ring-sky-200/80'
+                            : 'hover:bg-sky-50/55'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-100 bg-white shadow-2xs">
+                            {renderIcon(entry)}
                           </span>
-                        </button>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-slate-900">
+                                {entry.title}
+                              </span>
+                              <span className="shrink-0 rounded-full bg-sky-100/75 px-2 py-0.5 text-[10px] font-medium text-sky-800">
+                                {entry.group}
+                              </span>
+                            </div>
+                            <p className="truncate text-xs text-slate-500">{entry.subtitle}</p>
+                          </div>
+                        </div>
+
+                        <span aria-hidden="true" className="shrink-0 text-slate-400">
+                          {entry.actionKind === 'copy' ? (
+                            <Copy className="h-3.5 w-3.5" />
+                          ) : (
+                            <ArrowUpRight className="h-4 w-4" />
+                          )}
+                        </span>
                       </li>
                     );
                   })}

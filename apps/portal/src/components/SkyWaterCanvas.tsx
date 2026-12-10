@@ -22,8 +22,14 @@ const VERTEX_SHADER = `
 // Crisp full-frame 1920x1080 sky-mirror shader:
 // upper sky/clouds stay 100% razor-sharp with GPU micro-sharpening (zero water distortion above horizon),
 // lower lake renders perspective elliptical ripples, continuous segment wake, and shader-native horizontal glint foam.
+// highp where available: u_time and the ripple/wake timestamps grow without bound, and a
+// half-float mediump (common on phone GPUs) quantizes them to 0.5s steps after ~10 minutes.
 const FRAGMENT_SHADER = `
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+  precision highp float;
+  #else
   precision mediump float;
+  #endif
   varying vec2 v_uv;
 
   uniform sampler2D u_tex;
@@ -377,8 +383,29 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     let imgW = 1920;
     let imgH = 1080;
     let textureUploaded = false;
+    let contextLost = false;
+    let disposed = false;
+    let bgImage: HTMLImageElement | null = null;
 
-    if (gl) {
+    const uploadTexture = () => {
+      if (!gl || !texture || !bgImage || contextLost) return;
+      imgW = bgImage.naturalWidth || 1920;
+      imgH = bgImage.naturalHeight || 1080;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgImage);
+      textureUploaded = true;
+      setTexReady(true);
+      paintOnceIfIdle();
+    };
+
+    // Builds every GL resource; runs on mount and again after a webglcontextrestored event.
+    const initGl = (): boolean => {
+      if (!gl) return false;
       const compile = (type: number, src: string): WebGLShader | null => {
         const shader = gl.createShader(type);
         if (!shader) return null;
@@ -393,66 +420,49 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
 
       vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
       fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-      if (vs && fs) {
-        program = gl.createProgram();
-        if (program) {
-          gl.attachShader(program, vs);
-          gl.attachShader(program, fs);
-          gl.linkProgram(program);
-          if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
-            gl.useProgram(program);
-            buffer = gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-            gl.bufferData(
-              gl.ARRAY_BUFFER,
-              new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-              gl.STATIC_DRAW
-            );
-            const posLoc = gl.getAttribLocation(program, 'a_pos');
-            gl.enableVertexAttribArray(posLoc);
-            gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+      if (!vs || !fs) return false;
+      program = gl.createProgram();
+      if (!program) return false;
+      gl.attachShader(program, vs);
+      gl.attachShader(program, fs);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
 
-            uTime = gl.getUniformLocation(program, 'u_time');
-            uRes = gl.getUniformLocation(program, 'u_resolution');
-            uImgSize = gl.getUniformLocation(program, 'u_imgSize');
-            uPointer = gl.getUniformLocation(program, 'u_pointer');
-            uPointerActive = gl.getUniformLocation(program, 'u_pointer_active');
-            uRipples = gl.getUniformLocation(program, 'u_ripples');
-            uWake = gl.getUniformLocation(program, 'u_wake');
-            uThemeWeights = gl.getUniformLocation(program, 'u_themeWeights');
+      gl.useProgram(program);
+      buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      const posLoc = gl.getAttribLocation(program, 'a_pos');
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
-            texture = gl.createTexture();
-            const img = new Image();
-            img.onload = () => {
-              if (!gl || !texture) return;
-              imgW = img.naturalWidth || 1920;
-              imgH = img.naturalHeight || 1080;
-              gl.bindTexture(gl.TEXTURE_2D, texture);
-              gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-              textureUploaded = true;
-              setTexReady(true);
-              if (prefersReducedMotion) {
-                rafId = requestAnimationFrame(renderFrame);
-              }
-            };
-            img.src = '/images/sky-mirror-bg.webp';
-          } else {
-            setGlUnsupported(true);
-          }
-        } else {
-          setGlUnsupported(true);
-        }
-      } else {
-        setGlUnsupported(true);
+      uTime = gl.getUniformLocation(program, 'u_time');
+      uRes = gl.getUniformLocation(program, 'u_resolution');
+      uImgSize = gl.getUniformLocation(program, 'u_imgSize');
+      uPointer = gl.getUniformLocation(program, 'u_pointer');
+      uPointerActive = gl.getUniformLocation(program, 'u_pointer_active');
+      uRipples = gl.getUniformLocation(program, 'u_ripples');
+      uWake = gl.getUniformLocation(program, 'u_wake');
+      uThemeWeights = gl.getUniformLocation(program, 'u_themeWeights');
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+
+      texture = gl.createTexture();
+      if (bgImage?.complete && bgImage.naturalWidth > 0) {
+        uploadTexture();
+      } else if (!bgImage) {
+        bgImage = new Image();
+        bgImage.decoding = 'async';
+        bgImage.onload = () => {
+          if (!disposed) uploadTexture();
+        };
+        bgImage.src = '/images/sky-mirror-bg.webp';
       }
-    } else {
-      setGlUnsupported(true);
-    }
+      return true;
+    };
 
     const glRipples = new Float32Array(18);
     let glRippleIdx = 0;
@@ -673,6 +683,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       if (fgCtx) {
         fgCtx.setTransform(fgDpr, 0, 0, fgDpr, 0, 0);
       }
+      paintOnceIfIdle();
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -1006,7 +1017,7 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       themeWeights[1] += (targetWeights[1] - themeWeights[1]) * themeBlend;
       themeWeights[2] += (targetWeights[2] - themeWeights[2]) * themeBlend;
 
-      if (gl && program && textureUploaded) {
+      if (gl && program && textureUploaded && !contextLost) {
         gl.uniform1f(uTime, prefersReducedMotion ? 1.0 : t);
         gl.uniform2f(uRes, glCanvas.width, glCanvas.height);
         gl.uniform2f(uImgSize, imgW, imgH);
@@ -1027,6 +1038,39 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
       }
     };
 
+    // Reduced-motion mode renders on demand instead of looping, so anything that clears the
+    // canvas (resize, rotation, mobile URL bar, context restore) must repaint explicitly.
+    let pendingPaint = 0;
+    function paintOnceIfIdle() {
+      if (!prefersReducedMotion || disposed || pendingPaint) return;
+      pendingPaint = requestAnimationFrame((now) => {
+        pendingPaint = 0;
+        renderFrame(now);
+      });
+    }
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      textureUploaded = false;
+      program = null;
+      cancelAnimationFrame(rafId);
+      setTexReady(false);
+    };
+
+    const onContextRestored = () => {
+      contextLost = false;
+      if (!initGl()) {
+        setGlUnsupported(true);
+        return;
+      }
+      prevNow = performance.now();
+      if (!prefersReducedMotion && !document.hidden) {
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
     const onVisibility = () => {
       if (document.hidden || prefersReducedMotion) {
         if (document.hidden) pushWakeBreak();
@@ -1042,11 +1086,12 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     };
 
     resize();
-    requestPaintRef.current = () => {
-      if (prefersReducedMotion) {
-        rafId = requestAnimationFrame(renderFrame);
-      }
-    };
+    if (!initGl()) {
+      setGlUnsupported(true);
+    }
+    requestPaintRef.current = paintOnceIfIdle;
+    glCanvas.addEventListener('webglcontextlost', onContextLost);
+    glCanvas.addEventListener('webglcontextrestored', onContextRestored);
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
@@ -1056,15 +1101,20 @@ export function SkyWaterCanvas({ skyTheme = 'clear' }: SkyWaterCanvasProps) {
     rafId = requestAnimationFrame(renderFrame);
 
     return () => {
+      disposed = true;
       requestPaintRef.current = null;
       cancelAnimationFrame(rafId);
+      cancelAnimationFrame(pendingPaint);
+      glCanvas.removeEventListener('webglcontextlost', onContextLost);
+      glCanvas.removeEventListener('webglcontextrestored', onContextRestored);
+      if (bgImage) bgImage.onload = null;
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('blur', onPointerExit);
       document.documentElement.removeEventListener('mouseleave', onPointerExit);
       document.removeEventListener('visibilitychange', onVisibility);
-      if (gl) {
+      if (gl && !contextLost) {
         if (texture) gl.deleteTexture(texture);
         if (buffer) gl.deleteBuffer(buffer);
         if (program) gl.deleteProgram(program);
