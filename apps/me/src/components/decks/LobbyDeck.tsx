@@ -17,7 +17,7 @@ interface LobbyDeckProps {
   onSelectWeather: (weather: Weather) => void;
   onSelectDeck: (deck: ObservatoryDeck) => void;
   onOpenNote: (slug: string) => void;
-  onMascotReact: () => void;
+  onMascotReact?: () => void;
   onPunchTicket: () => void;
 }
 

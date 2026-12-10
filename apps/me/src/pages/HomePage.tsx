@@ -19,7 +19,6 @@ import { apiUrl } from '../lib/api';
 import {
   playArrivalChime,
   playDepartureMelody,
-  playGuitarChord,
   playTicketPunch,
 } from '../lib/lineAudio';
 import { STATIONS } from '../lib/lineConfig';
@@ -264,7 +263,6 @@ export function HomePage() {
                 onSelectWeather={handleSelectWeather}
                 onSelectDeck={handleSelectDeck}
                 onOpenNote={(slug) => navigateNote(slug)}
-                onMascotReact={() => playGuitarChord(soundEnabled)}
                 onPunchTicket={() => playTicketPunch(soundEnabled)}
               />
             ) : null}

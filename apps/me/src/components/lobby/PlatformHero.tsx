@@ -14,7 +14,8 @@ interface PlatformHeroProps {
   profile: ProfileConfig;
   emailAddress?: string;
   onExploreWorks: () => void;
-  onMascotReact: () => void;
+  /** 点击看板娘时的回调（目前不发声，预留给背景音乐等） */
+  onMascotReact?: () => void;
   /** 当前天空时刻，用于夜间车窗亮灯 */
   hour?: number;
 }
@@ -60,7 +61,7 @@ export function PlatformHero({
   }, [mascotImageSrc]);
 
   const triggerMascotReaction = () => {
-    onMascotReact();
+    onMascotReact?.();
     setBounceSeq((prev) => prev + 1);
     setDialogueIdx((prev) => (prev + 1) % dialogues.length);
 
