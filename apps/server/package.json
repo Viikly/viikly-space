@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8787",
-    "build": "wrangler deploy --dry-run --outdir=dist",
-    "deploy": "wrangler deploy",
+    "build": "pnpm --filter @viikly/shared build && wrangler deploy --dry-run --outdir=dist",
+    "deploy": "pnpm --filter @viikly/shared build && wrangler deploy",
     "types": "wrangler types",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:init:local": "wrangler d1 execute viikly-db --local --file=schema.sql && wrangler d1 execute viikly-db --local --file=seed.sql && wrangler d1 migrations apply viikly-db --local",
