@@ -12,6 +12,10 @@ import { exportSqliteFile } from './export-sqlite-to-d1.mts';
 import type { NoteItem } from '@viikly/shared';
 import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
 import { buildNotesRss, buildSitemap, escapeXml, parseD1Date } from '../src/services/feeds.js';
+import { Hono } from 'hono';
+import type { AppEnv } from '../src/env.js';
+import { requireTurnstile } from '../src/middleware/turnstile.js';
+import { TURNSTILE_SITEVERIFY_URL, verifyTurnstileToken } from '../src/services/turnstile.js';
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as typeof NodeSqlite;
@@ -148,8 +152,20 @@ function runFrontendPagesArtifactsChecks(): void {
       `${app}/dist/robots.txt must not expose admin paths`
     );
 
-    const redirects = fs.readFileSync(path.join(distDir, '_redirects'), 'utf8').trim();
-    assert.equal(redirects, '/* /index.html 200');
+    const redirects = fs.readFileSync(path.join(distDir, '_redirects'), 'utf8');
+    const redirectRules = redirects
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+    if (app === 'me') {
+      // me.viikly.com is a client-routed SPA (e.g. /manage-portal deep refresh)
+      assert.deepEqual(redirectRules, ['/* /index.html 200']);
+    } else {
+      // viikly.com is a single page: no catch-all rewrite, unknown paths get the real 404.html
+      assert.deepEqual(redirectRules, []);
+      const notFoundHtml = fs.readFileSync(path.join(distDir, '404.html'), 'utf8');
+      assert.ok(notFoundHtml.includes('name="robots" content="noindex"'));
+    }
 
     const headers = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
     assert.ok(headers.includes('/assets/\*\n') || headers.includes('/assets/*'));
@@ -337,6 +353,89 @@ async function runLegacyConfigHydrationChecks(): Promise<void> {
   console.log('[6/6] LEGACY_CONFIG_HYDRATION_OK');
 }
 
+async function runTurnstileChecks(): Promise<void> {
+  const calls: { url: string; form: FormData }[] = [];
+  const mockFetch = (reply: unknown, status = 200): typeof fetch =>
+    (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), form: init?.body as FormData });
+      return new Response(JSON.stringify(reply), { status });
+    }) as typeof fetch;
+  const hosts = ['viikly.com', 'me.viikly.com'];
+  const base = { secret: 'secret-x', token: 'tok', remoteIp: '203.0.113.9', allowedHostnames: hosts };
+
+  // Fails closed without a secret and never calls siteverify
+  let r = await verifyTurnstileToken({ ...base, secret: null, fetchImpl: mockFetch({ success: true }) });
+  assert.equal(r.ok, false);
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  assert.equal(calls.length, 0);
+
+  r = await verifyTurnstileToken({ ...base, token: '  ', fetchImpl: mockFetch({ success: true }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_MISSING_TOKEN');
+  r = await verifyTurnstileToken({ ...base, token: 'x'.repeat(2049), fetchImpl: mockFetch({ success: true }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_INVALID_TOKEN');
+  assert.equal(calls.length, 0);
+
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: true, hostname: 'me.viikly.com', action: 'guestbook' }), expectedAction: 'guestbook' });
+  assert.equal(r.ok, true);
+  assert.equal(calls.at(-1)?.url, TURNSTILE_SITEVERIFY_URL);
+  assert.equal(calls.at(-1)?.form.get('secret'), 'secret-x');
+  assert.equal(calls.at(-1)?.form.get('response'), 'tok');
+  assert.equal(calls.at(-1)?.form.get('remoteip'), '203.0.113.9');
+
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: false, 'error-codes': ['timeout-or-duplicate'] }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_INVALID_TOKEN');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: false, 'error-codes': ['invalid-input-secret'] }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: 'true', hostname: 'viikly.com' }) });
+  assert.equal(r.ok, false, 'success must be strictly boolean true');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: true, hostname: 'evil.example' }) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_HOSTNAME_MISMATCH');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({ success: true, hostname: 'viikly.com', action: 'login' }), expectedAction: 'guestbook' });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_ACTION_MISMATCH');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: mockFetch({}, 500) });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  r = await verifyTurnstileToken({ ...base, fetchImpl: (async () => { throw new TypeError('network'); }) as typeof fetch });
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+
+  // Timeout tolerance: a hanging siteverify is aborted and fails closed
+  const hanging = ((_u: string, init?: RequestInit) =>
+    new Promise((_res, rej) => init?.signal?.addEventListener('abort', () => rej(init.signal?.reason)))) as typeof fetch;
+  const started = Date.now();
+  // AbortSignal.timeout timers are unref'd in Node; keep the loop alive for the test.
+  const keepAlive = setTimeout(() => {}, 5000);
+  r = await verifyTurnstileToken({ ...base, timeoutMs: 50, fetchImpl: hanging });
+  clearTimeout(keepAlive);
+  assert.equal(!r.ok && r.code, 'TURNSTILE_UNAVAILABLE');
+  assert.deepEqual(!r.ok && r.detail, ['timeout']);
+  assert.ok(Date.now() - started < 2000);
+
+  // Middleware wiring through Hono
+  const env = { TURNSTILE_SECRET_KEY: 'secret-x' } as unknown as AppEnv['Bindings'];
+  const makeApp = (reply: unknown) => {
+    const app = new Hono<AppEnv>();
+    app.post('/guarded', requireTurnstile({ action: 'guestbook', fetchImpl: mockFetch(reply) }), (c) => c.json({ ok: true }));
+    return app;
+  };
+  const okApp = makeApp({ success: true, hostname: 'me.viikly.com', action: 'guestbook' });
+  let res = await okApp.request('https://me.viikly.com/guarded', { method: 'POST' }, env);
+  assert.equal(res.status, 400);
+  assert.equal(((await res.json()) as { code: string }).code, 'TURNSTILE_MISSING_TOKEN');
+  res = await okApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 200);
+  const badApp = makeApp({ success: false, 'error-codes': ['invalid-input-response'] });
+  res = await badApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 403);
+  res = await okApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, {} as AppEnv['Bindings']);
+  assert.equal(res.status, 503, 'missing secret must fail closed');
+  // Dummy test keys report example.com; only accepted for local requests
+  const testKeyApp = makeApp({ success: true, hostname: 'example.com', action: 'guestbook' });
+  res = await testKeyApp.request('http://localhost:8787/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 200);
+  res = await testKeyApp.request('https://me.viikly.com/guarded', { method: 'POST', headers: { 'CF-Turnstile-Response': 'tok' } }, env);
+  assert.equal(res.status, 403);
+  console.log('[7/7] TURNSTILE_SITEVERIFY_OK');
+}
+
 async function runNoteEngagementAndFeedChecks(): Promise<void> {
   const secret = 'engagement-secret-0123456789';
   const h1 = await hashVisitor(secret, '203.0.113.9', 'a', 'view');
@@ -427,6 +526,7 @@ async function main(): Promise<void> {
     runFrontendPagesArtifactsChecks();
     runSqliteExporterChecks(tmpDir);
     await runLegacyConfigHydrationChecks();
+    await runTurnstileChecks();
     await runNoteEngagementAndFeedChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

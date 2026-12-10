@@ -714,6 +714,11 @@ export class LakesideSoundscape {
       }
       if (this.ctx.state !== 'running') return;
 
+      // After a main-thread stall, skip missed steps instead of firing them all at once.
+      if (session.nextNoteTime < this.ctx.currentTime - 0.05) {
+        session.nextNoteTime = this.ctx.currentTime + 0.02;
+      }
+
       while (session.nextNoteTime < this.ctx.currentTime + scheduleAheadSec) {
         const step = session.stepIndex;
         const time = session.nextNoteTime;
@@ -773,6 +778,16 @@ export class LakesideSoundscape {
   }
 
   public async start(): Promise<boolean> {
+    // iOS Safari mutes Web Audio under the ring/silent switch unless the session is "playback".
+    const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (audioSession) {
+      try {
+        audioSession.type = 'playback';
+      } catch {
+        // ignore unsupported session types
+      }
+    }
+
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return false;
 

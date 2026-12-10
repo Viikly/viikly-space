@@ -4,7 +4,7 @@ import { SkyWaterCanvas } from './SkyWaterCanvas';
 
 export function NotFoundPage() {
   useEffect(() => {
-    document.title = '404 · 页面未找到 | Viikly的学习笔记';
+    document.title = '404 · 页面未找到 | Viikly Space';
   }, []);
 
   return (
@@ -29,7 +29,7 @@ export function NotFoundPage() {
           className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-full bg-sky-500 px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-sky-600"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>返回 Viikly的学习笔记</span>
+          <span>返回 Viikly Space 首页</span>
         </a>
       </main>
     </div>

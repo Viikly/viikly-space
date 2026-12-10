@@ -48,50 +48,10 @@ jobs:
           pnpm --filter @viikly/me build
 
       - name: Verify Pages artifacts, chunk isolation & domain guardrails
-        run: |
-          node - <<'EOF'
-          const fs = require('node:fs');
-          const path = require('node:path');
+        run: node scripts/verify-pages-artifacts.mjs
 
-          for (const app of ['portal', 'me']) {
-            for (const cfgFile of ['_redirects', '_headers', 'robots.txt']) {
-              const p = path.join('apps', app, 'dist', cfgFile);
-              if (!fs.existsSync(p)) {
-                throw new Error(`Missing required Cloudflare Pages file in dist: ${p}`);
-              }
-            }
-            const robots = fs.readFileSync(path.join('apps', app, 'dist', 'robots.txt'), 'utf8');
-            if (/manage-portal|\/api\/admin/i.test(robots)) {
-              throw new Error(`Security violation: ${app}/dist/robots.txt exposes admin paths`);
-            }
-          }
-
-          const assetsDir = path.join('apps', 'me', 'dist', 'assets');
-          const files = fs.readdirSync(assetsDir);
-          const manageChunks = files.filter((f) => /^ManagePortal-.*\.js$/.test(f));
-          const indexChunks = files.filter((f) => /^index-.*\.js$/.test(f));
-
-          if (manageChunks.length !== 1 || indexChunks.length !== 1) {
-            throw new Error(`Unexpected me chunks: manage=${manageChunks.join(',')}, index=${indexChunks.join(',')}`);
-          }
-
-          const indexCode = fs.readFileSync(path.join(assetsDir, indexChunks[0]), 'utf8');
-          if (indexCode.includes('STEALTH CONSOLE')) {
-            throw new Error('Guardrail violation in public me index chunk');
-          }
-
-          for (const app of ['portal', 'me']) {
-            const appAssets = path.join('apps', app, 'dist', 'assets');
-            for (const f of fs.readdirSync(appAssets).filter((x) => x.endsWith('.js'))) {
-              const content = fs.readFileSync(path.join(appAssets, f), 'utf8');
-              if (/\.(pages|workers|r2)\.dev/i.test(content)) {
-                throw new Error(`Forbidden default Cloudflare domain found in ${app}/dist/assets/${f}`);
-              }
-            }
-          }
-
-          console.log('CI Cloudflare Guardrails OK');
-          EOF
+      - name: Audit deploy pipeline never writes production D1
+        run: node scripts/audit-deploy-safety.mjs
 
       - name: Run server security regression tests
         run: pnpm --filter @viikly/server run test:security

@@ -401,6 +401,11 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.ok(meData.notes.length >= 2);
     assert.ok(meData.socials.some((s) => s.platform === 'Bilibili'));
 
+    // Turnstile public config stays disabled until both keys are configured
+    const turnstileRes = await workerRequest('/api/public/turnstile');
+    assert.equal(turnstileRes.status, 200);
+    assert.deepEqual(await turnstileRes.json(), { enabled: false, siteKey: '' });
+
     // Field Notes engagement: atomic increments + per-visitor dedupe
     const noteSlug = 'cloudflare-pages-workers-d1-r2-migration';
     const visitor = { 'CF-Connecting-IP': '203.0.113.50' };
@@ -836,6 +841,13 @@ async function testPagesSpaAndHeaders(tmpRoot: string): Promise<void> {
     assert.equal(portalHome.status, 200);
     assert.equal(portalHome.headers.get('cache-control'), 'no-cache');
     assert.equal(portalHome.headers.get('x-content-type-options'), 'nosniff');
+
+    // viikly.com is a single page: unknown paths must be a real 404 (noindex), not a soft-200 SPA fallback
+    const portalMissing = await fetch(`http://127.0.0.1:${PORTAL_PAGES_PORT}/definitely-missing-route`);
+    assert.equal(portalMissing.status, 404);
+    const portalMissingHtml = await portalMissing.text();
+    assert.ok(portalMissingHtml.includes('<div id="root">'));
+    assert.ok(portalMissingHtml.includes('name="robots" content="noindex"'));
 
     const portalImg = await fetch(`http://127.0.0.1:${PORTAL_PAGES_PORT}/images/sky-mirror-bg.webp`);
     assert.equal(portalImg.status, 200);

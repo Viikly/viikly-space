@@ -35,6 +35,27 @@ const THEME_EYEBROW_LABEL: Record<SkyTheme, string> = {
   sunset: 'VIIKLY // GOLDEN SUNSET',
 };
 
+const SITE_REGISTERED_NAME = 'Viikly的学习笔记';
+
+function composeDocumentTitle(siteName: string): string {
+  const name = siteName.trim();
+  if (!name || name.includes(SITE_REGISTERED_NAME)) return name || SITE_REGISTERED_NAME;
+  return `${name} · ${SITE_REGISTERED_NAME}`;
+}
+
+function detectShortcutLabel(): string {
+  if (typeof navigator === 'undefined') return 'Ctrl K';
+  const platform =
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
+    navigator.platform ||
+    navigator.userAgent;
+  return /mac|iphone|ipad|ipod/i.test(platform) ? '⌘K' : 'Ctrl K';
+}
+
+function detectCoarsePointer(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+
 function readInitialTheme(): SkyTheme {
   try {
     const saved = window.sessionStorage.getItem('viikly_sky_theme');
@@ -59,6 +80,8 @@ function PortalHome() {
   const [probesBySlug, setProbesBySlug] = useState<Record<string, SubdomainProbeItem>>({});
   const [skyTheme, setSkyTheme] = useState<SkyTheme>(readInitialTheme);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [shortcutLabel] = useState(detectShortcutLabel);
+  const [isCoarsePointer, setIsCoarsePointer] = useState(detectCoarsePointer);
   const [spotlightData, setSpotlightData] = useState<SpotlightPublicPayload>({
     projects: DEFAULT_PORTAL_PAYLOAD.projects,
     notes: [],
@@ -73,6 +96,13 @@ function PortalHome() {
       // ignore storage errors
     }
   };
+
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: none) and (pointer: coarse)');
+    const onChange = () => setIsCoarsePointer(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -119,19 +149,35 @@ function PortalHome() {
         .catch(() => undefined);
     };
 
-    loadProbes();
-    const probeTimer = window.setInterval(loadProbes, 60_000);
+    // Poll only while the tab is visible; refresh immediately when the visitor comes back.
+    let probeTimer: number | null = null;
+    const startProbePolling = () => {
+      if (probeTimer !== null) return;
+      loadProbes();
+      probeTimer = window.setInterval(loadProbes, 60_000);
+    };
+    const stopProbePolling = () => {
+      if (probeTimer === null) return;
+      window.clearInterval(probeTimer);
+      probeTimer = null;
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) stopProbePolling();
+      else startProbePolling();
+    };
+
+    if (!document.hidden) startProbePolling();
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       active = false;
-      window.clearInterval(probeTimer);
+      stopProbePolling();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
   useEffect(() => {
-    if (data.compliance.siteName) {
-      document.title = data.compliance.siteName;
-    }
+    document.title = composeDocumentTitle(data.compliance.siteName);
   }, [data.compliance.siteName]);
 
   return (
@@ -185,13 +231,18 @@ function PortalHome() {
           <button
             type="button"
             onClick={() => setSpotlightOpen(true)}
-            aria-label="打开快捷指令搜索"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            title={`打开快捷指令搜索（${shortcutLabel}）`}
             className="font-mono-tech inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-white/85 bg-white/78 px-3 text-[11px] font-medium whitespace-nowrap text-sky-950/80 shadow-xs backdrop-blur-md transition-colors hover:border-sky-200 hover:bg-white/92 hover:text-sky-800"
           >
             <Search className="h-3.5 w-3.5 text-sky-600" />
-            <span className="hidden xl:inline">搜索</span>
-            <kbd className="hidden rounded border border-sky-200/80 bg-white/90 px-1.5 py-0.2 text-[9px] text-sky-700 lg:inline-block">
-              ⌘K
+            <span className="sr-only xl:not-sr-only">搜索</span>
+            <kbd
+              aria-hidden="true"
+              className="hidden rounded border border-sky-200/80 bg-white/90 px-1.5 py-0.2 text-[9px] text-sky-700 lg:inline-block"
+            >
+              {shortcutLabel}
             </kbd>
           </button>
           {data.compliance.showOpenSourceLinks && data.compliance.openSourceUrl ? (
@@ -285,7 +336,11 @@ function PortalHome() {
               className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/78 px-3.5 py-1.5 text-[11px] tracking-wider text-sky-950/85 shadow-xs backdrop-blur-md"
             >
               <Waves className="h-3.5 w-3.5 text-sky-600" />
-              <span>轻拂晴空点亮微光星芒 · 掠过湖面漾起浪花航迹</span>
+              <span>
+                {isCoarsePointer
+                  ? '轻点晴空洒落微光星芒 · 轻触湖面漾起层层涟漪'
+                  : '轻拂晴空点亮微光星芒 · 掠过湖面漾起浪花航迹'}
+              </span>
             </motion.div>
           </div>
 

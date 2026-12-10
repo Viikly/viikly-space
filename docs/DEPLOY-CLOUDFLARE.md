@@ -78,6 +78,11 @@ npx wrangler r2 bucket create viikly-assets
    npx wrangler secret put NOTES_ENGAGEMENT_SECRET
    ```
    需要临时停用时，在 `wrangler.jsonc` 的 `vars` 中设置 `"NOTES_ENGAGEMENT_ENABLED": "false"`。
+   可选（Phase 2 访客互动功能上线前配置）：在 Dashboard → **Turnstile** 创建免费 Widget（主机名填 `viikly.com`、`me.viikly.com`），然后
+   ```bash
+   npx wrangler secret put TURNSTILE_SECRET_KEY
+   ```
+   并将公开的 Site Key 写入 `wrangler.jsonc` 的 `vars.TURNSTILE_SITE_KEY`（可选 `vars.TURNSTILE_ALLOWED_HOSTNAMES`，默认 `viikly.com,me.viikly.com`）。未配置时 `GET /api/public/turnstile` 返回 `enabled: false`，所有受保护接口一律返回 `503`（失败即拒绝）。本地开发可使用 Cloudflare 官方测试密钥。
 2. 启用生产路由并关闭默认 `workers.dev` 与预览 URL：
    在 `apps/server/wrangler.jsonc` 中设置 `"workers_dev": false`、`"preview_urls": false`，并启用 `"routes"`：
    ```jsonc
@@ -168,3 +173,31 @@ npx wrangler pages deploy apps/me/dist --project-name=viikly-me --branch=main
    - **生产平滑升级顺序**：若个人生产站点希望在升级后继续通过私有 R2 展示定制角色立绘，务必先部署新版 `@viikly/server` Worker，再通过新版 `/manage-portal`（或 `PUT /api/admin/config/profile`）上传立绘至 R2 并写入 `mascotImageUrl`，最后再发布新版 `apps/me` Pages（避免依赖旧版管理后台中尚不存在的看板娘表单字段）。
 3. **开启开源仓库入口**：
    - 在 `/manage-portal` → **「站点信息 & 主站文案」** 中设置 `openSourceUrl` 并勾选展示开关，即可在主门户顶栏/页脚与个人页联络区显示仓库入口。
+
+---
+
+## 7. GitHub Actions 自动部署与 Cloudflare Web Analytics
+
+### 7.1 最小权限部署凭据
+1. Cloudflare Dashboard → **My Profile → API Tokens → Create Custom Token**，仅勾选：
+   - Account → **Workers Scripts: Edit**
+   - Account → **Cloudflare Pages: Edit**
+   - Zone（仅 `viikly.com`）→ **Workers Routes: Edit**
+   - 流水线**不需要** D1 / R2 写权限；若 `wrangler deploy` 校验绑定时报 D1 权限错误，仅追加 Account → **D1: Read**。
+2. GitHub 仓库 → **Settings → Secrets and variables → Actions**：
+   - Secrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`
+   - Variables（可选）：`AUTO_DEPLOY=true` 开启「push 到 main 自动发布」；不设置时仅能在 Actions 页手动触发（可选 `all` / `api` / `pages`）。
+3. 推荐在 **Settings → Environments → production** 添加 Required reviewers，自动发布前仍需你点一次批准。
+
+### 7.2 流水线安全边界
+- `.github/workflows/deploy.yml` 发布前完整执行 typecheck、三端构建、产物护栏检查、`test:security` 与真实 Wrangler `test:e2e`，并在发布后探测 `viikly.com/api/health` 与 `me.viikly.com/api/health`。
+- `scripts/audit-deploy-safety.mjs` 在 CI 与部署流水线中静态审计：部署路径**禁止**出现 `seed.sql`、`wrangler d1 execute`、`d1 migrations apply`、`--remote` 等写生产 D1 的命令。表结构迁移与种子数据始终由站长手动执行。
+- 部署并发组 `cancel-in-progress: false`：不会中途取消正在进行的发布。
+
+### 7.3 Cloudflare Web Analytics（零 Cookie 访客与 Core Web Vitals）
+无需改代码，由 Pages 在边缘自动注入信标：
+1. Dashboard → **Workers & Pages → `viikly-portal` → Metrics → Web Analytics → Enable**；
+2. 对 `viikly-me` 重复一次；
+3. 下次部署后生效，在 **Analytics & Logs → Web Analytics** 查看 PV/UV 与 LCP / INP / CLS。
+
+注意：信标脚本来自 `static.cloudflareinsights.com` 并上报到 `cloudflareinsights.com`。当前 `_headers` 未设置 CSP；若将来添加 CSP，需在 `script-src` 与 `connect-src` 放行这两个域名。

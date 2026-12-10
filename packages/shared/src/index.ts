@@ -344,6 +344,36 @@ export interface AdminSnapshotPayload {
 }
 
 // ==========================================
+// Turnstile human verification (Phase 2 shared contract)
+// ==========================================
+
+/** Request header carrying the Turnstile widget token to protected endpoints. */
+export const TURNSTILE_TOKEN_HEADER = 'CF-Turnstile-Response';
+
+/** Turnstile tokens are at most 2048 characters (Cloudflare siteverify docs). */
+export const TurnstileTokenSchema = z.string().trim().min(1).max(2048);
+
+export const TurnstilePublicConfigSchema = z.object({
+  enabled: z.boolean(),
+  siteKey: z.string(),
+});
+export type TurnstilePublicConfig = z.infer<typeof TurnstilePublicConfigSchema>;
+
+export const TURNSTILE_ERROR_CODES = [
+  'TURNSTILE_MISSING_TOKEN',
+  'TURNSTILE_INVALID_TOKEN',
+  'TURNSTILE_HOSTNAME_MISMATCH',
+  'TURNSTILE_ACTION_MISMATCH',
+  'TURNSTILE_UNAVAILABLE',
+] as const;
+export type TurnstileErrorCode = (typeof TURNSTILE_ERROR_CODES)[number];
+
+export interface TurnstileErrorPayload {
+  error: string;
+  code: TurnstileErrorCode;
+}
+
+// ==========================================
 // Field Notes engagement (Phase 1, #3)
 // ==========================================
 

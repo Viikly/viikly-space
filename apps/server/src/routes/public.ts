@@ -1,5 +1,10 @@
 import { Hono } from 'hono';
-import type { MePublicPayload, PortalPublicPayload, SpotlightPublicPayload } from '@viikly/shared';
+import type {
+  MePublicPayload,
+  PortalPublicPayload,
+  SpotlightPublicPayload,
+  TurnstilePublicConfig,
+} from '@viikly/shared';
 import {
   getComplianceConfig,
   getPortalConfig,
@@ -10,7 +15,14 @@ import {
   listSocials,
   listTimeline,
 } from '../db/database.js';
-import { type AppEnv, getCorsOrigins, getRequestHostname, isLocalRequestHost } from '../env.js';
+import {
+  type AppEnv,
+  getCorsOrigins,
+  getRequestHostname,
+  getTurnstileSecret,
+  getTurnstileSiteKey,
+  isLocalRequestHost,
+} from '../env.js';
 import {
   createCacheDedupeStore,
   getEngagementSecret,
@@ -28,6 +40,17 @@ publicRoutes.get('/health', (c) => {
     runtime: 'cloudflare-workers',
     timestamp: new Date().toISOString(),
   });
+});
+
+// Site key is public by design; `enabled` is false until both keys are configured.
+publicRoutes.get('/public/turnstile', (c) => {
+  const siteKey = getTurnstileSiteKey(c.env);
+  const payload: TurnstilePublicConfig = {
+    enabled: Boolean(siteKey && getTurnstileSecret(c.env)),
+    siteKey,
+  };
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(payload);
 });
 
 publicRoutes.get('/public/portal', async (c) => {
