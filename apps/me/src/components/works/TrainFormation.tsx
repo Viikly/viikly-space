@@ -22,29 +22,83 @@ function resolveCarriageLed(project: ProjectItem): {
   return { label: '留置 · ARCHIVED', dotClass: 'bg-slate-400' };
 }
 
+/** 低矮导流罩受电弓（与 BulletTrain 同款），顶到车厢上方的接触网。 */
 function CarriagePantograph() {
   return (
-    <div aria-hidden="true" className="mb-[-1px] flex justify-center">
-      <svg viewBox="0 0 84 22" width="84" height="22" fill="none">
-        <path d="M18 20 L34 8 L50 8 L66 20" stroke="#0369A1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M26 20 L42 9 L58 20" stroke="#0EA5E9" strokeWidth="1.8" strokeLinecap="round" />
-        <line x1="26" y1="6" x2="58" y2="6" stroke="#0369A1" strokeWidth="2.6" strokeLinecap="round" />
-        <rect x="16" y="19" width="52" height="3" rx="1" fill="#64748B" />
-      </svg>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 96 30"
+      width="96"
+      height="30"
+      fill="none"
+      className="absolute -top-[29px] left-[22%] z-10"
+    >
+      <path d="M12 30 Q16 23 28 22 L68 22 Q80 23 84 30 Z" fill="#94A3B8" />
+      <path
+        d="M34 22 L56 12 L42 3"
+        stroke="#334155"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <circle cx="56" cy="12" r="2" fill="#334155" />
+      <rect x="28" y="0.5" width="30" height="3" rx="1.5" fill="#1E293B" />
+    </svg>
+  );
+}
+
+/** 小方窗带：沿车身上部一排，夜晚/白天都只是淡淡的玻璃色。 */
+function WindowBand() {
+  return (
+    <div aria-hidden="true" className="flex items-center gap-[5px] px-5 sm:px-6">
+      {Array.from({ length: 16 }, (_, i) => (
+        <span
+          key={i}
+          className="h-[7px] flex-1 rounded-[2px] bg-gradient-to-b from-sky-200/90 to-sky-400/70"
+        />
+      ))}
     </div>
   );
 }
 
-function CarriageBogie() {
+/** 车底：裙板遮住转向架，只露出车轮下沿。 */
+function CarriageUnderframe() {
   return (
-    <div className="flex items-start gap-2">
-      <div className="flex flex-col items-center">
-        <div className="h-2.5 w-16 rounded-md bg-slate-600" />
-        <div className="-mt-1 flex gap-4">
-          <span className="block h-[18px] w-[18px] rounded-full border-2 border-slate-400 bg-slate-800 shadow-xs" />
-          <span className="block h-[18px] w-[18px] rounded-full border-2 border-slate-400 bg-slate-800 shadow-xs" />
+    <div aria-hidden="true" className="relative h-[14px]">
+      {[0.17, 0.83].map((pos) => (
+        <div
+          key={pos}
+          className="absolute top-0 flex -translate-x-1/2 gap-[18px]"
+          style={{ left: `${pos * 100}%` }}
+        >
+          {[0, 1].map((w) => (
+            <span
+              key={w}
+              className="block h-[14px] w-[22px] overflow-hidden"
+              style={{ clipPath: 'inset(0 0 0 0)' }}
+            >
+              <span className="-mt-[8px] block h-[22px] w-[22px] rounded-full bg-slate-700 ring-[3px] ring-slate-500 ring-inset" />
+            </span>
+          ))}
         </div>
-      </div>
+      ))}
+    </div>
+  );
+}
+
+/** 车厢之间的贯通道风挡。 */
+function Gangway() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex w-3 shrink-0 flex-col justify-center self-stretch pb-[30px] sm:w-4"
+    >
+      <span
+        className="block h-[46%] w-full rounded-[3px] border-y border-slate-300"
+        style={{
+          background: 'repeating-linear-gradient(90deg, #E2E8F0 0 2px, #CBD5E1 2px 3px)',
+        }}
+      />
     </div>
   );
 }
@@ -145,34 +199,30 @@ export function TrainFormation({ projects }: TrainFormationProps) {
           <div className="relative">
             <div
               ref={trackRef}
-              className="daylight-scroll flex snap-x snap-mandatory overflow-x-auto pt-2 pb-4"
+              className="daylight-scroll flex snap-x snap-mandatory overflow-x-auto pt-10 pb-4"
             >
               <div className="relative inline-flex min-w-full flex-col">
-                <div className="flex items-end px-2 sm:px-4">
+                {/* 接触网 */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -top-[31px] h-px bg-slate-500/50"
+                />
+                <div className="flex items-stretch px-2 sm:px-4">
                   {filtered.map((project, idx) => {
                     const isLead = idx === 0;
+                    const isTail = idx === filtered.length - 1 && filtered.length > 1;
                     const led = resolveCarriageLed(project);
                     const carNum = String(idx + 1).padStart(2, '0');
 
                     return (
-                      <div key={project.id} className="flex shrink-0 snap-center items-end">
-                        {/* Coupler between adjacent carriages */}
-                        {idx > 0 ? (
-                          <div
-                            aria-hidden="true"
-                            className="mb-12 flex h-12 w-5 shrink-0 items-center justify-center sm:w-6"
-                          >
-                            <span className="block h-5 w-full rounded-xs border-y border-slate-400 bg-slate-500/80 shadow-inner" />
-                          </div>
-                        ) : null}
+                      <div key={project.id} className="flex shrink-0 snap-center items-stretch">
+                        {idx > 0 ? <Gangway /> : null}
 
-                        {/* Single Railway Carriage */}
-                        <div className="flex w-[82vw] max-w-[480px] shrink-0 flex-col md:w-[480px]">
-                          {/* Roof Pantograph ONLY on Carriage 1 */}
-                          {isLead ? <CarriagePantograph /> : <div className="h-[21px]" />}
+                        <div className="relative flex w-[82vw] max-w-[480px] shrink-0 flex-col md:w-[480px]">
+                          {idx % 3 === 0 ? <CarriagePantograph /> : null}
 
                           <motion.article
-                            whileHover={{ y: -4, transition: SPRING_SNAPPY }}
+                            whileHover={{ y: -3, transition: SPRING_SNAPPY }}
                             onClick={() => setSelected(project)}
                             role="button"
                             tabIndex={0}
@@ -182,77 +232,65 @@ export function TrainFormation({ projects }: TrainFormationProps) {
                                 setSelected(project);
                               }
                             }}
-                            className={`group relative flex cursor-pointer flex-col overflow-hidden border border-slate-300 bg-white/95 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] backdrop-blur-md transition-colors hover:border-sky-400 ${
+                            className={`group relative flex flex-1 cursor-pointer flex-col overflow-hidden bg-white shadow-[0_22px_44px_-26px_rgba(15,23,42,0.4)] ring-1 ring-slate-200 transition-shadow hover:ring-sky-300 ${
                               isLead
-                                ? 'rounded-tl-[44px] rounded-tr-xl rounded-b-lg'
-                                : 'rounded-t-xl rounded-b-lg'
+                                ? 'rounded-tl-[48px] rounded-tr-[14px] rounded-b-[10px]'
+                                : isTail
+                                  ? 'rounded-tl-[14px] rounded-tr-[48px] rounded-b-[10px]'
+                                  : 'rounded-t-[14px] rounded-b-[10px]'
                             }`}
                           >
-                            {/* Carriage Roofline */}
+                            {/* 车顶高光 */}
                             <div
                               aria-hidden="true"
-                              className="h-1.5 w-full border-b border-slate-200 bg-slate-100"
+                              className="h-2.5 w-full bg-gradient-to-b from-slate-100 to-white"
                             />
 
-                            {/* Lead Car Headlight */}
                             {isLead ? (
                               <span
                                 aria-hidden="true"
-                                title="先頭車ヘッドライト"
-                                className="absolute top-6 left-2.5 z-20 h-3.5 w-3.5 rounded-full border border-amber-500 bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.9)]"
+                                className="absolute top-5 left-4 z-20 h-2 w-5 -rotate-[24deg] rounded-full bg-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.85)]"
                               />
                             ) : null}
 
-                            {/* Top LED Destination Sign */}
-                            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/90 px-4 py-2 pl-7">
-                              <div className="flex min-w-0 items-center gap-2">
+                            {/* 行先 LED + 类别 */}
+                            <div
+                              className={`flex items-center justify-between gap-2 px-5 pt-1 pb-2 ${
+                                isLead ? 'pl-12' : ''
+                              } ${isTail ? 'pr-12' : ''}`}
+                            >
+                              <div className="flex min-w-0 items-center gap-2 rounded-md bg-slate-50 px-2 py-1 ring-1 ring-slate-200/80">
                                 <span
-                                  className={`h-2 w-2 shrink-0 rounded-full ${led.dotClass}`}
+                                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${led.dotClass}`}
                                 />
-                                <span className="dot-matrix truncate text-[11px]">
+                                <span className="dot-matrix truncate text-[10.5px]">
                                   {led.label}
                                 </span>
                               </div>
-                              <span className="font-mono-tech shrink-0 rounded bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                              <span className="font-mono-tech shrink-0 text-[10px] font-bold tracking-wider text-sky-600">
                                 {project.category}
                               </span>
                             </div>
 
-                            {/* Picture Window + Narrow Door Side Windows */}
-                            <div className="flex items-stretch gap-2 px-3 pt-3 sm:px-4">
-                              {/* Left Door Narrow Window */}
-                              <div
-                                aria-hidden="true"
-                                className="hidden w-5 shrink-0 flex-col items-center justify-center rounded-md border border-slate-200 bg-slate-100/80 sm:flex"
-                              >
-                                <span className="h-24 w-2.5 rounded-sm border border-sky-200 bg-sky-50/90" />
-                              </div>
+                            <WindowBand />
 
-                              {/* Main 16:9 Scenic Cover Window */}
-                              <div className="relative aspect-[16/9] flex-1 overflow-hidden rounded-xl border-2 border-sky-100 bg-sky-50">
+                            {/* 景观大窗 */}
+                            <div className="px-4 pt-3 sm:px-5">
+                              <div className="relative aspect-[16/9] overflow-hidden rounded-[10px] bg-sky-50 ring-1 ring-sky-100">
                                 <img
                                   src={resolveWorkCover(project)}
                                   alt={project.title}
                                   loading="lazy"
-                                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                                 />
                                 <div
                                   aria-hidden="true"
-                                  className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-white/30"
+                                  className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,rgba(255,255,255,0)_40%,rgba(255,255,255,0.35)_48%,rgba(255,255,255,0)_56%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
                                 />
-                              </div>
-
-                              {/* Right Door Narrow Window */}
-                              <div
-                                aria-hidden="true"
-                                className="hidden w-5 shrink-0 flex-col items-center justify-center rounded-md border border-slate-200 bg-slate-100/80 sm:flex"
-                              >
-                                <span className="h-24 w-2.5 rounded-sm border border-sky-200 bg-sky-50/90" />
                               </div>
                             </div>
 
-                            {/* Carriage Interior Copy */}
-                            <div className="flex flex-1 flex-col justify-between px-4 pt-3 pb-3.5 sm:px-5">
+                            <div className="flex flex-1 flex-col justify-between px-4 pt-3 pb-4 sm:px-5">
                               <div>
                                 <h2 className="font-editorial text-lg font-bold text-slate-900 transition-colors group-hover:text-sky-700 sm:text-xl">
                                   {project.title}
@@ -261,7 +299,6 @@ export function TrainFormation({ projects }: TrainFormationProps) {
                                   {project.summary}
                                 </p>
                               </div>
-
                               <div className="mt-3 flex flex-wrap gap-1.5">
                                 {project.techTags.slice(0, 3).map((tag) => (
                                   <span
@@ -274,32 +311,36 @@ export function TrainFormation({ projects }: TrainFormationProps) {
                               </div>
                             </div>
 
-                            {/* 8px Signature Sky-Blue Waist Stripe & Car Number */}
-                            <div className="flex h-2 w-full bg-[#0EA5E9]" />
-                            <div className="font-mono-tech flex items-center justify-between bg-slate-50/90 px-4 py-1.5 text-[10px] font-bold text-slate-600">
+                            {/* 涂装：金色细线 + 晴空青腰带 + 裙板 */}
+                            <div aria-hidden="true" className="h-[2px] w-full bg-amber-300/90" />
+                            <div className="font-mono-tech flex items-center justify-between bg-[#0EA5E9] px-4 py-1.5 text-[10px] font-bold tracking-wider text-white">
                               <span>
                                 CAR {carNum} · {idx + 1}号车
                               </span>
-                              <span className="inline-flex items-center gap-1 text-sky-600">
+                              <span className="inline-flex items-center gap-1 opacity-90 transition-opacity group-hover:opacity-100">
                                 <Sparkles className="h-3 w-3" />
-                                <span>查看设定 →</span>
+                                查看设定 →
                               </span>
                             </div>
+                            <div
+                              aria-hidden="true"
+                              className="h-3 w-full bg-gradient-to-b from-sky-100 to-slate-200"
+                            />
                           </motion.article>
 
-                          {/* Two Bogies Under Carriage */}
-                          <div className="flex justify-between px-10 sm:px-14">
-                            <CarriageBogie />
-                            <CarriageBogie />
-                          </div>
+                          <CarriageUnderframe />
                         </div>
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Steel Rail Track Running Across Full Formation Width */}
-                <div aria-hidden="true" className="rail-track w-full" />
+                {/* 高架轨道：钢轨 + 箱梁 */}
+                <div aria-hidden="true" className="w-full">
+                  <div className="h-[3px] w-full bg-slate-400" />
+                  <div className="h-[6px] w-full bg-[repeating-linear-gradient(90deg,#CBD5E1_0_6px,transparent_6px_14px)]" />
+                  <div className="h-4 w-full rounded-b-sm bg-gradient-to-b from-white/90 to-slate-200/80 ring-1 ring-slate-200/70" />
+                </div>
               </div>
             </div>
           </div>

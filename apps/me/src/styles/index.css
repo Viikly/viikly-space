@@ -291,11 +291,27 @@
   animation: marquee 22s linear infinite;
 }
 
+@keyframes colon-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.2;
+  }
+}
+
+.animate-colon-blink {
+  animation: colon-blink 1s steps(1) infinite;
+}
+
 .animate-node-pulse {
   animation: node-pulse 2.2s ease-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-colon-blink,
   .animate-marquee,
   .animate-node-pulse,
   .animate-tachie-breathe,

@@ -12,7 +12,7 @@ import { MobileRouteBar } from '../components/line/MobileRouteBar';
 import { RouteBar } from '../components/line/RouteBar';
 import { RouteMapOverlay } from '../components/line/RouteMapOverlay';
 import { StationSignFooter } from '../components/line/StationSignFooter';
-import { StationTransition } from '../components/line/StationTransition';
+import { STATION_TRANSITION_TIMING, StationTransition } from '../components/line/StationTransition';
 import { SkyStage } from '../components/sky/SkyStage';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 import { apiUrl } from '../lib/api';
@@ -113,14 +113,20 @@ export function HomePage() {
       setTransition({ key, to: targetDeck });
       playDepartureMelody(soundEnabled);
 
+      const reduced =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const timing = reduced ? STATION_TRANSITION_TIMING.reduced : STATION_TRANSITION_TIMING.full;
+
       const navTimer = window.setTimeout(() => {
         navigateDeck(targetDeck);
-      }, 300);
+        window.scrollTo({ top: 0 });
+      }, timing.navigateMs);
 
       const clearTimer = window.setTimeout(() => {
         setTransition(null);
         playArrivalChime(soundEnabled);
-      }, 900);
+      }, timing.doneMs);
 
       timersRef.current.push(navTimer, clearTimer);
     },

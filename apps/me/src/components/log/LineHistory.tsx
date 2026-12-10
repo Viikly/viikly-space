@@ -116,7 +116,7 @@ export function LineHistory({ timeline }: LineHistoryProps) {
                   <div className="rounded-xl border border-slate-200/85 bg-white/95 p-4 transition-colors hover:border-sky-300">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono-tech inline-flex items-center rounded bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
+                        <span className="font-mono-tech inline-flex items-center rounded bg-sky-600 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
                           {item.period}
                         </span>
                         <span

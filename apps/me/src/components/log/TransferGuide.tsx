@@ -248,7 +248,7 @@ export function TransferGuide({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             role="status"
-            className="fixed top-20 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-sky-400/50 bg-slate-900/95 px-4 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xl backdrop-blur-md"
+            className="fixed top-20 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-sky-200 bg-white/95 px-4 py-2 text-xs font-semibold whitespace-nowrap text-sky-800 shadow-xl backdrop-blur-md"
           >
             <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
             <span>{toastText}</span>

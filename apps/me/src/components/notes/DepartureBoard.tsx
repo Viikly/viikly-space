@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookOpen, Clock } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { NoteItem } from '@viikly/shared';
@@ -57,6 +57,7 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
   const prefersReducedMotion = useReducedMotion();
   const [activeCategory, setActiveCategory] = useState('All');
   const [clockText, setClockText] = useState(() => formatClockHHMM(new Date()));
+  const [langIdx, setLangIdx] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -64,6 +65,13 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
     }, 15_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // 真实发车标那样，日文 / 英文表头每隔几秒交替一次
+  useEffect(() => {
+    if (prefersReducedMotion) return;
+    const timer = window.setInterval(() => setLangIdx((v) => (v + 1) % 2), 4200);
+    return () => window.clearInterval(timer);
+  }, [prefersReducedMotion]);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(notes.map((n) => n.category)));
@@ -81,12 +89,36 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
         {/* Top Departure Board Title & Live Clock */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/85 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="dot-matrix text-sm sm:text-base">発車案内 · DEPARTURES</span>
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-1.5 flex-col overflow-hidden rounded-full"
+            >
+              <span className="flex-1 bg-[#0EA5E9]" />
+              <span className="h-1 bg-amber-300" />
+            </span>
+            <div className="relative h-7 w-[220px] overflow-hidden sm:w-[260px]">
+              <AnimatePresence initial={false}>
+                <motion.span
+                  key={langIdx}
+                  initial={{ y: '100%', opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: '-100%', opacity: 0 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className="dot-matrix absolute inset-0 flex items-center text-base sm:text-lg"
+                >
+                  {langIdx === 0 ? '発車案内 · 手记' : 'DEPARTURES · NOTES'}
+                </motion.span>
+              </AnimatePresence>
+            </div>
           </div>
 
-          <div className="font-mono-tech inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-3 py-1 text-xs font-bold text-sky-700">
+          <div className="font-mono-tech inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-sm font-bold text-sky-700 tabular-nums">
             <Clock className="h-3.5 w-3.5" />
-            <span>{clockText}</span>
+            <span>
+              {clockText.slice(0, 2)}
+              <span className={prefersReducedMotion ? '' : 'animate-colon-blink'}>:</span>
+              {clockText.slice(3)}
+            </span>
           </div>
         </div>
 
@@ -148,11 +180,7 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
                     key={note.id}
                     type="button"
                     onClick={() => onOpenNote(note.slug)}
-                    initial={
-                      prefersReducedMotion
-                        ? { opacity: 0 }
-                        : { opacity: 0, rotateX: -90 }
-                    }
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, rotateX: -90 }}
                     animate={{ opacity: 1, rotateX: 0 }}
                     transition={{
                       duration: prefersReducedMotion ? 0.18 : 0.36,
@@ -160,10 +188,25 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
                       ease: [0.22, 1, 0.36, 1],
                     }}
                     style={{ transformOrigin: 'top center' }}
-                    className="group grid w-full grid-cols-1 gap-2 px-5 py-4 text-left transition-colors hover:bg-sky-50/75 sm:px-6 md:grid-cols-12 md:items-center md:gap-3"
+                    className={`group relative grid w-full grid-cols-1 gap-2 px-5 py-4 text-left transition-colors hover:bg-sky-50/75 sm:px-6 md:grid-cols-12 md:items-center md:gap-3 ${
+                      idx === 0 ? 'bg-sky-50/40' : ''
+                    }`}
                   >
+                    {idx === 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-[#0EA5E9]"
+                      />
+                    ) : null}
                     {/* Mobile Compact Row 1 + Desktop Kind Col */}
                     <div className="flex items-center justify-between gap-2 md:col-span-2 md:justify-start">
+                      <span
+                        className={`font-mono-tech hidden w-7 shrink-0 text-[10px] font-bold md:inline ${
+                          idx === 0 ? 'text-sky-600' : 'text-slate-400'
+                        }`}
+                      >
+                        {idx === 0 ? '先発' : idx === 1 ? '次発' : '後発'}
+                      </span>
                       <span
                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${kind.badgeClass}`}
                       >
@@ -207,8 +250,9 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
                     </div>
 
                     {/* Desktop Departure Date */}
-                    <div className="font-mono-tech hidden text-xs font-semibold text-slate-600 md:col-span-2 md:block">
-                      {dateLabel} 発
+                    <div className="font-mono-tech hidden text-sm font-bold text-slate-700 tabular-nums md:col-span-2 md:block">
+                      {dateLabel}
+                      <span className="ml-1 text-[10px] font-semibold text-slate-400">発</span>
                     </div>
 
                     {/* Desktop Reading Duration */}
@@ -218,6 +262,28 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
                   </motion.button>
                 );
               })}
+            </div>
+
+            {/* 站内广播跑马灯 */}
+            <div className="flex items-center gap-3 border-t border-slate-200 bg-slate-50/80 px-5 py-2.5 sm:px-6">
+              <span className="font-mono-tech shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                まもなく
+              </span>
+              <div className="min-w-0 flex-1 overflow-hidden">
+                {prefersReducedMotion ? (
+                  <p className="dot-matrix truncate text-xs">
+                    {`${filtered[0].category} 番線に ${filtered[0].title} が参ります`}
+                  </p>
+                ) : (
+                  <div className="animate-marquee flex w-max whitespace-nowrap">
+                    {[0, 1].map((k) => (
+                      <span key={k} aria-hidden={k === 1} className="dot-matrix pr-16 text-xs">
+                        {`まもなく ${filtered[0].category} 番線に「${filtered[0].title}」が参ります · 黄色い線の内側でお待ちください · Now arriving: ${filtered[0].title}`}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

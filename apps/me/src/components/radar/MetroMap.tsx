@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import type { SkillItem } from '@viikly/shared';
 import { GitBranch, List, Sparkles } from 'lucide-react';
@@ -7,18 +8,11 @@ interface MetroMapProps {
   skills: SkillItem[];
 }
 
-const LINE_PALETTE = [
-  '#0EA5E9',
-  '#10B981',
-  '#F59E0B',
-  '#6366F1',
-  '#EF4444',
-  '#14B8A6',
-] as const;
+const LINE_PALETTE = ['#0EA5E9', '#10B981', '#F59E0B', '#6366F1', '#EF4444', '#14B8A6'] as const;
 
 const HUB_X = 88;
 const LANE_SPACING = 90;
-const STATION_SPACING = 98;
+const STATION_SPACING = 150;
 const TOP_PAD = 58;
 const BOTTOM_PAD = 58;
 
@@ -48,19 +42,20 @@ interface PositionedStation {
   category: string;
 }
 
-function truncateLabel(text: string, maxLen = 18): string {
+function truncateLabel(text: string, maxLen = 32): string {
   if (text.length <= maxLen) return text;
   return `${text.slice(0, maxLen - 1)}…`;
 }
 
 export function MetroMap({ skills }: MetroMapProps) {
   const [viewMode, setViewMode] = useState<'map' | 'list'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'list' : 'map',
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'list' : 'map'
   );
   const [selectedSkillId, setSelectedSkillId] = useState<number | null>(
-    () => skills[0]?.id ?? null,
+    () => skills[0]?.id ?? null
   );
   const [hoveredSkillId, setHoveredSkillId] = useState<number | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const lines = useMemo<MetroLineGroup[]>(() => {
     const grouped = new Map<string, SkillItem[]>();
@@ -86,10 +81,7 @@ export function MetroMap({ skills }: MetroMapProps) {
 
   const svgLayout = useMemo(() => {
     const count = lines.length;
-    const height = Math.max(
-      260,
-      TOP_PAD + Math.max(count - 1, 0) * LANE_SPACING + BOTTOM_PAD,
-    );
+    const height = Math.max(260, TOP_PAD + Math.max(count - 1, 0) * LANE_SPACING + BOTTOM_PAD);
     const yFirst = TOP_PAD;
     const yLast = TOP_PAD + Math.max(count - 1, 0) * LANE_SPACING;
     const centerY = count <= 1 ? height / 2 : (yFirst + yLast) / 2;
@@ -141,7 +133,7 @@ export function MetroMap({ skills }: MetroMapProps) {
 
     const widestEnd = positionedLines.reduce(
       (acc, l) => Math.max(acc, l.trackEndX + l.capsuleTextWidth + 28),
-      firstStationX + 220,
+      firstStationX + 220
     );
 
     return {
@@ -179,9 +171,7 @@ export function MetroMap({ skills }: MetroMapProps) {
           <p className="font-mono-tech text-xs tracking-[0.2em] text-slate-400">
             ROUTE MAP STANDBY
           </p>
-          <p className="mt-2 text-sm text-slate-600">
-            星盘路线图测绘中，暂未登记技术站点。
-          </p>
+          <p className="mt-2 text-sm text-slate-600">星盘路线图测绘中，暂未登记技术站点。</p>
         </div>
       </div>
     );
@@ -256,27 +246,16 @@ export function MetroMap({ skills }: MetroMapProps) {
 
               <div className="overflow-x-auto bg-white/95 px-2 py-3">
                 <svg
-                  width={svgLayout.width}
-                  height={svgLayout.height}
                   viewBox={`0 0 ${svgLayout.width} ${svgLayout.height}`}
-                  className="block h-auto select-none"
+                  style={{ minWidth: Math.min(svgLayout.width, 640) }}
+                  className="block h-auto w-full select-none"
                   role="img"
                   aria-label="晴空线能力图谱地铁线路图"
                 >
                   {/* Subtle Transit Grid Backdrop */}
                   <defs>
-                    <pattern
-                      id="metro-grid"
-                      width="36"
-                      height="36"
-                      patternUnits="userSpaceOnUse"
-                    >
-                      <path
-                        d="M 36 0 L 0 0 0 36"
-                        fill="none"
-                        stroke="#F1F5F9"
-                        strokeWidth="1"
-                      />
+                    <pattern id="metro-grid" width="36" height="36" patternUnits="userSpaceOnUse">
+                      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#F1F5F9" strokeWidth="1" />
                     </pattern>
                   </defs>
                   <rect width="100%" height="100%" fill="url(#metro-grid)" />
@@ -286,15 +265,58 @@ export function MetroMap({ skills }: MetroMapProps) {
                     const isActiveLine = activeDetail?.line.category === line.category;
                     return (
                       <g key={line.category}>
+                        {/* 白色描边衬底，让线路像印刷路线图一样干净 */}
+                        <path
+                          d={line.pathD}
+                          fill="none"
+                          stroke="#FFFFFF"
+                          strokeWidth={isActiveLine ? 12 : 10}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
                         <path
                           d={line.pathD}
                           fill="none"
                           stroke={line.color}
-                          strokeWidth={isActiveLine ? 6 : 4.5}
+                          strokeWidth={isActiveLine ? 6.5 : 5}
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          opacity={isActiveLine ? 0.96 : 0.72}
+                          opacity={isActiveLine ? 1 : 0.7}
+                          style={{ transition: 'opacity 240ms ease, stroke-width 240ms ease' }}
                         />
+                        {/* 沿线往返的小列车 */}
+                        {!reducedMotion ? (
+                          <g>
+                            <rect
+                              x={-9}
+                              y={-3.5}
+                              width={18}
+                              height={7}
+                              rx={3.5}
+                              fill="#FFFFFF"
+                              stroke={line.color}
+                              strokeWidth={1.6}
+                            />
+                            <rect
+                              x={-6}
+                              y={-1.2}
+                              width={9}
+                              height={2.4}
+                              rx={1.2}
+                              fill={line.color}
+                            />
+                            <animateMotion
+                              dur={`${6 + line.lineIndex * 1.3}s`}
+                              repeatCount="indefinite"
+                              rotate="auto"
+                              keyPoints="0;1;1;0;0"
+                              keyTimes="0;0.42;0.5;0.92;1"
+                              calcMode="spline"
+                              keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1;0 0 1 1"
+                              path={line.pathD}
+                            />
+                          </g>
+                        ) : null}
                         {/* End-of-line Category Capsule */}
                         <g transform={`translate(${line.trackEndX + 10}, ${line.y - 14})`}>
                           <rect
@@ -388,10 +410,19 @@ export function MetroMap({ skills }: MetroMapProps) {
                               cy={station.y}
                               r={16}
                               fill={station.lineColor}
-                              fillOpacity={0.18}
+                              fillOpacity={0.16}
                               stroke={station.lineColor}
                               strokeWidth={1.5}
-                            />
+                            >
+                              {!reducedMotion ? (
+                                <animate
+                                  attributeName="r"
+                                  values="14;19;14"
+                                  dur="2.4s"
+                                  repeatCount="indefinite"
+                                />
+                              ) : null}
+                            </circle>
                           ) : null}
 
                           {/* Station Ring(s) */}
@@ -433,13 +464,17 @@ export function MetroMap({ skills }: MetroMapProps) {
                             fontSize={isSelected ? '12.5' : '11.5'}
                             fontWeight={isSelected ? '800' : '600'}
                             fill={isSelected ? '#0F172A' : '#334155'}
+                            stroke="#FFFFFF"
+                            strokeWidth={4}
+                            strokeLinejoin="round"
+                            paintOrder="stroke"
                           >
                             <title>{`${station.skill.name} (Lv.${station.skill.level}/5)`}</title>
                             {truncateLabel(station.skill.name)}
                           </text>
                         </g>
                       );
-                    }),
+                    })
                   )}
                 </svg>
               </div>
@@ -528,7 +563,7 @@ export function MetroMap({ skills }: MetroMapProps) {
                           onClick={() => setSelectedSkillId(peer.skill.id)}
                           className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                             current
-                              ? 'border-slate-900 bg-slate-900 text-white'
+                              ? 'border-sky-600 bg-sky-600 text-white'
                               : 'border-slate-200 bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700'
                           }`}
                         >

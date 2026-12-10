@@ -64,6 +64,7 @@ export function StationSignFooter({
             </div>
 
             {/* 10px Full-Width Line Color Strip */}
+            <div aria-hidden="true" className="h-[2px] w-full bg-amber-300/90" />
             <div className="h-2.5 w-full" style={{ backgroundColor: LINE.color }} />
 
             {/* Previous / Next Station Row */}
@@ -100,8 +101,12 @@ export function StationSignFooter({
           aria-hidden="true"
           className="mx-auto flex max-w-4xl justify-between px-12 sm:px-24"
         >
-          <span className="block h-9 w-1.5 bg-[#94A3B8]" />
-          <span className="block h-9 w-1.5 bg-[#94A3B8]" />
+          {[0, 1].map((k) => (
+            <span key={k} className="flex flex-col items-center">
+              <span className="block h-9 w-2 rounded-b-[1px] bg-gradient-to-r from-slate-400 via-slate-200 to-slate-400" />
+              <span className="block h-1 w-5 rounded-t-sm bg-slate-400" />
+            </span>
+          ))}
         </div>
       </div>
 

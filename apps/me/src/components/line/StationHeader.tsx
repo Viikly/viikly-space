@@ -60,6 +60,7 @@ export function StationHeader({ deck, onSelectDeck }: StationHeaderProps) {
         </div>
 
         {/* Full-Width 6px Line Color Strip */}
+        <div aria-hidden="true" className="h-px w-full bg-amber-300/90" />
         <div className="h-1.5 w-full" style={{ backgroundColor: LINE.color }} />
       </div>
     </div>
