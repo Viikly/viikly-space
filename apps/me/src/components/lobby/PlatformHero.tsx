@@ -9,6 +9,7 @@ import { LedBoard } from '../line/LedBoard';
 import { StationBadge } from '../line/StationBadge';
 import { SkyViaduct } from './SkyViaduct';
 import { StationClock } from './StationClock';
+import { MascotPoster } from './MascotPoster';
 
 interface PlatformHeroProps {
   profile: ProfileConfig;
@@ -244,7 +245,7 @@ export function PlatformHero({
         {/* 站台立柱钟：立柱一直落到高架桥面，被驶过的列车遮挡 */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-[calc(4%+96px)] bottom-[-78px] left-[16%] z-0 hidden w-[7px] -translate-x-1/2 md:block lg:left-[14%]"
+          className="pointer-events-none absolute top-[calc(4%+90px)] bottom-[-78px] left-[9%] z-0 hidden w-[7px] -translate-x-1/2 md:block lg:left-[8%]"
           style={{
             background:
               'linear-gradient(90deg, #8A9AAE 0%, #E7EDF4 35%, #B4C1D0 60%, #7D8DA3 100%)',
@@ -260,10 +261,10 @@ export function PlatformHero({
         </div>
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-[4%] left-[16%] z-0 hidden -translate-x-1/2 md:block lg:left-[14%]"
+          className="pointer-events-none absolute top-[4%] left-[9%] z-0 hidden -translate-x-1/2 md:block lg:left-[8%]"
         >
           <div className="mx-auto h-3 w-5 rounded-t-sm bg-gradient-to-b from-slate-300 to-slate-400" />
-          <StationClock size={196} />
+          <StationClock size={180} />
         </div>
 
         {/* Interactive Mascot Standing Directly on Concrete Platform Top */}
@@ -353,17 +354,14 @@ export function PlatformHero({
               className="relative z-10 flex h-full w-full items-end justify-center"
             >
               {hasValidCustomImage ? (
-                <img
-                  data-hero-tachie="true"
-                  src={mascotImageSrc}
-                  alt={`${mascotLabel} 立绘`}
-                  onError={() => setImageError(true)}
-                  style={{
-                    WebkitMaskImage: 'linear-gradient(to right, #000 84%, transparent 100%)',
-                    maskImage: 'linear-gradient(to right, #000 84%, transparent 100%)',
-                  }}
-                  className="animate-tachie-breathe max-h-[92%] w-auto max-w-[92%] shrink-0 object-contain object-bottom drop-shadow-[0_18px_28px_rgba(14,116,184,0.22)] select-none"
-                />
+                <div className="w-full pb-[40px]">
+                  <MascotPoster
+                    src={mascotImageSrc}
+                    alt={`${mascotLabel} 立绘`}
+                    label={mascotLabel}
+                    onError={() => setImageError(true)}
+                  />
+                </div>
               ) : (
                 <div className="pb-2">
                   <ObservatoryCompanionArtwork label={mascotLabel.toUpperCase()} />
