@@ -19,8 +19,10 @@
     }
   },
   // #4: GitHub activity snapshot every 6 hours (needs GITHUB_TOKEN secret + GITHUB_LOGIN var)
+  // #36: live weather every 30 minutes (no-op until enabled in the admin weather config)
+  // The first entry must stay in sync with GITHUB_CRON in src/services/github.ts.
   "triggers": {
-    "crons": ["17 */6 * * *"]
+    "crons": ["17 */6 * * *", "7,37 * * * *"]
   },
   "routes": [
     { "pattern": "viikly.com/api/*", "zone_name": "viikly.com" },

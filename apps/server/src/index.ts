@@ -18,7 +18,8 @@ import { communityPublicRoutes } from './routes/community.js';
 import { feedRoutes } from './routes/feeds.js';
 import { guideRoutes } from './routes/guide.js';
 import { publicRoutes } from './routes/public.js';
-import { syncGitHubActivity } from './services/github.js';
+import { GITHUB_CRON, syncGitHubActivity } from './services/github.js';
+import { syncWeather } from './services/weather.js';
 
 const app = new Hono<AppEnv>();
 
@@ -94,8 +95,12 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Cron Trigger (every 6h, see wrangler.jsonc): persist the GitHub activity snapshot to D1.
-  async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(syncGitHubActivity(env.DB, env, 'cron').then(() => undefined));
+  // Cron Triggers (wrangler.jsonc): GitHub snapshot every 6h (#4), weather every 30 min (#36).
+  async scheduled(controller, env, ctx) {
+    if (controller.cron === GITHUB_CRON) {
+      ctx.waitUntil(syncGitHubActivity(env.DB, env, 'cron').then(() => undefined));
+    } else {
+      ctx.waitUntil(syncWeather(env.DB).then(() => undefined));
+    }
   },
 } satisfies ExportedHandler<AppBindings>;

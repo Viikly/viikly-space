@@ -83,6 +83,15 @@ npx wrangler r2 bucket create viikly-assets
 
   **上线前先实测 Neurons**：临时把日配额设为 `5`，在本地 `npx wrangler dev --remote` 或预览环境用真实中文问题请求 5 次，再到 Dashboard → **AI → Workers AI → Usage** 查看消耗，按「每日 10,000 Neurons 免费额度 ÷ 单次消耗 × 0.5」取整设置最终日配额。
 
+- **实况天气（#36）**：无需迁移、无需密钥（[Open-Meteo](https://open-meteo.com/) 免费接口，非商业使用免 Key）。默认关闭，Cron `7,37 * * * *` 在关闭时只读取配置、不发外部请求。开启方式（在已登录的后台域 `me.viikly.com` 调用，或等后台 UI 接入）：
+  ```bash
+  # PUT /api/admin/config/weather —— 只填城市级坐标，服务端会四舍五入到 2 位小数（约 1 km）
+  {"enabled": true, "label": "上海", "latitude": 31.23, "longitude": 121.47}
+  # 立即拉取一次（60 秒冷却）
+  POST /api/admin/weather/refresh
+  ```
+  公开接口 `GET /api/public/weather` 只返回天气状态、气温、风速与 `label`，**不返回坐标**；快照超过 3 小时视为未知（`weather: null`），前端回退到默认天空。数据许可为 CC BY 4.0，前端展示时须保留接口返回的 `attribution` 文案。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash

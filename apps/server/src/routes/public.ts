@@ -31,6 +31,7 @@ import {
   recordNoteEngagement,
 } from '../services/engagement.js';
 import { getGitHubSnapshot, getNowStatus } from '../services/github.js';
+import { getWeatherPublic } from '../services/weather.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -158,6 +159,11 @@ publicRoutes.get('/public/now', async (c) => {
   };
   c.header('Cache-Control', 'public, max-age=300');
   return c.json(payload);
+});
+
+publicRoutes.get('/public/weather', async (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(await getWeatherPublic(c.env.DB));
 });
 
 publicRoutes.get('/public/probe', async (c) => {

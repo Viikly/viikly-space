@@ -673,6 +673,33 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     };
     assert.equal(ghStatus.status.configured, false);
 
+    // Live weather (#36): off by default, never calls Open-Meteo until enabled
+    const weather0 = await workerRequest('/api/public/weather');
+    assert.equal(weather0.status, 200);
+    const weather0Json = (await weather0.json()) as { enabled: boolean; weather: unknown; attribution: string };
+    assert.equal(weather0Json.enabled, false);
+    assert.equal(weather0Json.weather, null);
+    assert.ok(weather0Json.attribution.includes('Open-Meteo'));
+    assert.equal((await workerRequest('/api/admin/config/weather', { headers: { Host: 'me.viikly.com' } })).status, 401);
+    const badWeather = await workerRequest('/api/admin/config/weather', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true, label: 'x', latitude: 120, longitude: 0 }),
+    });
+    assert.equal(badWeather.status, 400);
+    const putWeather = await workerRequest('/api/admin/config/weather', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false, label: '上海', latitude: 31.230416, longitude: 121.473701 }),
+    });
+    assert.equal(putWeather.status, 200);
+    const weatherCfg = (await (await workerRequest('/api/admin/config/weather', { headers: authHeaders })).json()) as {
+      config: { enabled: boolean; label: string; latitude: number; longitude: number };
+    };
+    assert.deepEqual(weatherCfg.config, { enabled: false, label: '上海', latitude: 31.23, longitude: 121.47 });
+    const weatherRefresh = await workerRequest('/api/admin/weather/refresh', { method: 'POST', headers: authHeaders });
+    assert.equal(weatherRefresh.status, 409, 'refresh while disabled must not reach Open-Meteo');
+
     // CRUD + Duplicate Slug Conflict + R2 Upload / Reconcile / Delete + Backup & Restore
     const createNoteRes = await workerRequest('/api/admin/notes', {
       method: 'POST',
