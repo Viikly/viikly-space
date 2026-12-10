@@ -250,7 +250,7 @@ export function PlatformHero({
                 triggerMascotReaction();
               }
             }}
-            className="group/mascot relative z-10 flex h-full w-full cursor-pointer items-end justify-center pb-[26px] select-none focus:outline-none sm:pb-[30px]"
+            className="group/mascot relative z-10 flex h-full w-full cursor-pointer flex-col items-stretch justify-end pb-[18px] select-none focus:outline-none sm:pb-[22px]"
           >
             {/* Floating Particle Burst */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
@@ -282,65 +282,16 @@ export function PlatformHero({
               </AnimatePresence>
             </div>
 
-            {/* 车内广播信息栏：固定显示，点击角色切换下一句 */}
-            <div className="line-panel-wrap pointer-events-none absolute right-0 bottom-[22px] z-30 w-[min(92%,300px)] sm:bottom-[30px] lg:right-[-3%]">
-              <div className="line-panel overflow-hidden rounded-xl text-left">
-                <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#0EA5E9] to-[#38BDF8] px-4 py-2 text-white">
-                  <span className="font-mono-tech inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-[0.16em]">
-                    <Megaphone className="h-3.5 w-3.5" />
-                    车内广播
-                  </span>
-                  <span className="truncate text-[11px] font-semibold text-white/90">
-                    {mascotLabel}
-                  </span>
-                </div>
-                <div className="min-h-[76px] px-4 pt-3 pb-2">
-                  <AnimatePresence mode="wait">
-                    <motion.p
-                      key={dialogueIdx}
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -10 }}
-                      transition={{ duration: 0.22, ease: 'easeOut' }}
-                      className="text-[14px] leading-relaxed font-medium text-slate-800"
-                    >
-                      「{dialogues[dialogueIdx]}」
-                    </motion.p>
-                  </AnimatePresence>
-                </div>
-                <div className="flex items-center justify-between gap-3 border-t border-slate-200/80 px-4 py-2">
-                  <div className="flex items-center gap-1">
-                    {dialogues.map((_, idx) => (
-                      <span
-                        key={idx}
-                        className={`h-1.5 rounded-full transition-all duration-300 ${
-                          idx === dialogueIdx ? 'w-5 bg-[#0EA5E9]' : 'w-1.5 bg-slate-300'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="font-mono-tech text-[10px] font-semibold tracking-wider text-slate-500">
-                    点击角色切换 ▸ {dialogueIdx + 1}/{dialogues.length}
-                  </span>
-                </div>
-              </div>
-            </div>
-
             {/* Character Image or Companion Artwork */}
             <motion.div
               key={bounceSeq}
               initial={bounceSeq > 0 ? { scale: 1.025, y: 0 } : false}
               animate={bounceSeq > 0 ? { scale: 1, y: 0 } : undefined}
               transition={SPRING_SNAPPY}
-              className="relative z-10 flex h-full w-full items-end justify-center"
+              className="relative z-10 flex min-h-0 w-full flex-1 items-end justify-center"
             >
               {hasValidCustomImage ? (
                 <div className="relative flex h-full w-full items-end justify-end pr-[2%]">
-                  {/* 落在高架桥面上的柔和投影（角色处于跳跃中，投影略小且偏淡） */}
-                  <div
-                    aria-hidden="true"
-                    className="animate-tachie-shadow pointer-events-none absolute right-[14%] bottom-[-74px] h-[14px] w-[160px] rounded-[50%] bg-slate-900/25 blur-[6px]"
-                  />
                   <div className="animate-tachie-breathe relative flex h-full max-w-[62%] items-end md:max-w-[70%]">
                     <MascotAuraBack tone={tone} />
                     <img
@@ -370,6 +321,52 @@ export function PlatformHero({
                 </div>
               )}
             </motion.div>
+
+            {/* 车内广播信息栏：与左侧信息面板同一套样式，固定在角色下方；点击角色切换下一句 */}
+            <div className="line-panel-wrap relative z-20 mt-3 w-full">
+              <div className="line-panel flex items-stretch overflow-hidden rounded-lg text-left">
+                <div className="flex shrink-0 flex-col justify-center gap-1 border-r border-slate-200 px-3 py-2.5">
+                  <span className="flex items-center gap-1.5">
+                    <Megaphone className="h-3.5 w-3.5 text-sky-600" />
+                    <span className="font-mono-tech text-[10px] font-bold tracking-wider text-slate-700">
+                      车内广播
+                    </span>
+                  </span>
+                  <span className="max-w-[120px] truncate text-[11px] font-semibold text-sky-700">
+                    {mascotLabel}
+                  </span>
+                </div>
+                <div className="flex min-w-0 flex-1 items-center px-3 py-2.5">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.p
+                      key={dialogueIdx}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.2, ease: 'easeOut' }}
+                      className="line-clamp-2 text-[13px] leading-snug font-medium text-slate-800 sm:text-sm"
+                    >
+                      「{dialogues[dialogueIdx]}」
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+                <div className="flex shrink-0 flex-col items-end justify-center gap-1.5 border-l border-slate-200 px-3 py-2.5">
+                  <div className="flex items-center gap-1">
+                    {dialogues.map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          idx === dialogueIdx ? 'w-4 bg-[#0EA5E9]' : 'w-1.5 bg-slate-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="font-mono-tech text-[10px] font-semibold tracking-wider text-slate-500">
+                    {dialogueIdx + 1}/{dialogues.length} ▸
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         ) : null}
       </motion.div>
