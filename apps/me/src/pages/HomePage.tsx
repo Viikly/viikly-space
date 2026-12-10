@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MePublicPayload, SpotlightPublicPayload } from '@viikly/shared';
+import type { MePublicPayload, NowPublicPayload, SpotlightPublicPayload } from '@viikly/shared';
 import { BackToTopButton } from '../components/anime/BackToTopButton';
 import { SpotlightModal } from '../components/anime/SpotlightModal';
 import { LobbyDeck } from '../components/decks/LobbyDeck';
@@ -15,6 +15,7 @@ import { StationSignFooter } from '../components/line/StationSignFooter';
 import { STATION_TRANSITION_TIMING, StationTransition } from '../components/line/StationTransition';
 import { SkyStage } from '../components/sky/SkyStage';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
+import { usePublicJson } from '../hooks/usePublicJson';
 import { apiUrl } from '../lib/api';
 import {
   playArrivalChime,
@@ -62,6 +63,8 @@ export function HomePage() {
     key: number;
     to: ObservatoryDeck;
   } | null>(null);
+
+  const nowPayload = usePublicJson<NowPublicPayload>('/api/public/now');
 
   const timersRef = useRef<number[]>([]);
   const { route, navigateDeck, navigateNote } = useObservatoryRouter();
@@ -264,6 +267,7 @@ export function HomePage() {
                 onSelectDeck={handleSelectDeck}
                 onOpenNote={(slug) => navigateNote(slug)}
                 onPunchTicket={() => playTicketPunch(soundEnabled)}
+                nowPayload={nowPayload}
               />
             ) : null}
 

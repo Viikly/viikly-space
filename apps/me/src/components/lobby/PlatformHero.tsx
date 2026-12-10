@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Copy, MapPin, Megaphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
+import { DEFAULT_MASCOT_DIALOGUES, type NowStatus, type ProfileConfig } from '@viikly/shared';
 import { LINE } from '../../lib/lineConfig';
 import { ObservatoryCompanionArtwork } from './CompanionArtwork';
 import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
@@ -18,6 +18,8 @@ interface PlatformHeroProps {
   onMascotReact?: () => void;
   /** 当前天空时刻，用于夜间车窗亮灯 */
   hour?: number;
+  /** 后台 NOW 状态，驱动「运行情报」跑马灯 */
+  now?: NowStatus | null;
 }
 
 interface ParticleBurst {
@@ -38,6 +40,7 @@ export function PlatformHero({
   onExploreWorks,
   onMascotReact,
   hour = 12,
+  now,
 }: PlatformHeroProps) {
   const [copied, setCopied] = useState(false);
   const [dialogueIdx, setDialogueIdx] = useState(0);
@@ -186,6 +189,7 @@ export function PlatformHero({
             statusState={profile.statusState}
             statusText={profile.statusText}
             motto={profile.motto}
+            now={now}
           />
         </div>
 
