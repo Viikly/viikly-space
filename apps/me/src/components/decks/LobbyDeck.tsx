@@ -1,7 +1,9 @@
-import type { MePublicPayload } from '@viikly/shared';
+import type { MePublicPayload, NowPublicPayload } from '@viikly/shared';
 import type { ObservatoryDeck } from '../../lib/router';
 import type { Weather } from '../../lib/skyClock';
 import { DailyTicket } from '../lobby/DailyTicket';
+import { LiveDepartures } from '../lobby/LiveDepartures';
+import { NowPanel } from '../lobby/NowPanel';
 import { PlatformHero } from '../lobby/PlatformHero';
 import { StopsGuide } from '../lobby/StopsGuide';
 import { TodayOperations } from '../lobby/TodayOperations';
@@ -19,6 +21,7 @@ interface LobbyDeckProps {
   onOpenNote: (slug: string) => void;
   onMascotReact?: () => void;
   onPunchTicket: () => void;
+  nowPayload: NowPublicPayload | null;
 }
 
 export function LobbyDeck({
@@ -34,6 +37,7 @@ export function LobbyDeck({
   onOpenNote,
   onMascotReact,
   onPunchTicket,
+  nowPayload,
 }: LobbyDeckProps) {
   return (
     <div className="flex flex-col gap-10 sm:gap-12">
@@ -44,6 +48,7 @@ export function LobbyDeck({
         onExploreWorks={() => onSelectDeck('works')}
         onMascotReact={onMascotReact}
         hour={hour}
+        now={nowPayload?.now}
       />
 
       {/* Row 2: Daily Ticket (7 cols) + Today's Operations (5 cols) */}
@@ -66,7 +71,11 @@ export function LobbyDeck({
         </div>
       </section>
 
-      {/* Row 3: Stops Guide (VK01 - VK04) */}
+      {/* Row 3: 発車標 Departures + NOW / GitHub (hidden when backends are off) */}
+      <LiveDepartures now={nowPayload?.now} onOpenNote={onOpenNote} />
+      <NowPanel payload={nowPayload} />
+
+      {/* Row 4: Stops Guide (VK01 - VK04) */}
       <StopsGuide data={data} onSelectDeck={onSelectDeck} onOpenNote={onOpenNote} />
     </div>
   );

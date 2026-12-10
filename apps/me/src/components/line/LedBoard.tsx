@@ -1,10 +1,12 @@
 import { useReducedMotion } from 'framer-motion';
-import type { ProfileConfig } from '@viikly/shared';
+import type { NowStatus, ProfileConfig } from '@viikly/shared';
 
 interface LedBoardProps {
   statusState: ProfileConfig['statusState'];
   statusText: string;
   motto?: string;
+  /** 后台「此刻状态 NOW」：启用且有标题时优先于个人档案的状态文本 */
+  now?: NowStatus | null;
 }
 
 const STATUS_META: Record<
@@ -16,10 +18,15 @@ const STATUS_META: Record<
   AWAY: { label: '回送休息中', dotClass: 'bg-slate-400' },
 };
 
-export function LedBoard({ statusState, statusText, motto }: LedBoardProps) {
+export function LedBoard({ statusState, statusText, motto, now }: LedBoardProps) {
   const prefersReducedMotion = useReducedMotion();
   const meta = STATUS_META[statusState] ?? STATUS_META.ONLINE;
-  const line = [statusText || '晴空线全线平稳运行中', motto]
+  const liveNow = now?.enabled && now.headline ? now : null;
+  const line = (
+    liveNow
+      ? [liveNow.headline, ...liveNow.items.map((item) => `${item.label}：${item.value}`)]
+      : [statusText || '晴空线全线平稳运行中', motto]
+  )
     .filter(Boolean)
     .join('   ◆   ');
 
