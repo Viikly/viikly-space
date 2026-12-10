@@ -15,3 +15,7 @@ backups/
 .DS_Store
 Thumbs.db
 *.log
+
+# Playwright visual regression output
+tests/visual/test-results/
+tests/visual/playwright-report/

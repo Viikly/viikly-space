@@ -1,0 +1,85 @@
+name: Visual, Performance & A11y Checks
+
+# #44: screenshot regression (portal for now; apps/me joins after the v3.0 rebuild #23),
+# bundle size budget and an axe quick check.
+# To refresh baselines after an intended visual change, add the `update-snapshots` label to
+# the PR: the job regenerates them and uploads `visual-snapshots` as an artifact to commit.
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    # A label event only matters when it is the snapshot label
+    if: github.event.action != 'labeled' || github.event.label.name == 'update-snapshots'
+    runs-on: ubuntu-latest
+    env:
+      UPDATE_SNAPSHOTS: ${{ contains(github.event.pull_request.labels.*.name, 'update-snapshots') }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared, portal and me
+        run: |
+          pnpm --filter @viikly/shared build
+          pnpm --filter @viikly/portal build
+          pnpm --filter @viikly/me build
+
+      - name: Bundle size budget
+        run: node scripts/check-bundle-budget.mjs
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Visual regression & axe quick check
+        working-directory: tests/visual
+        run: |
+          if [ "$UPDATE_SNAPSHOTS" = "true" ]; then
+            pnpm exec playwright test -c playwright.config.ts --update-snapshots
+          else
+            pnpm exec playwright test -c playwright.config.ts
+          fi
+
+      - name: Upload refreshed baselines
+        if: env.UPDATE_SNAPSHOTS == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-snapshots
+          path: tests/visual/__snapshots__/
+          retention-days: 7
+
+      - name: Upload diff report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-report
+          path: |
+            tests/visual/playwright-report/
+            tests/visual/test-results/
+          retention-days: 7
