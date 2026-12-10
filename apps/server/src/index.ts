@@ -14,6 +14,7 @@ import {
   requireTrustedAdminOrigin,
 } from './middleware/auth.js';
 import { adminRoutes, handleR2Upload } from './routes/admin.js';
+import { communityPublicRoutes } from './routes/community.js';
 import { feedRoutes } from './routes/feeds.js';
 import { publicRoutes } from './routes/public.js';
 import { syncGitHubActivity } from './services/github.js';
@@ -54,6 +55,7 @@ app.use(
 
 // Public read endpoints
 app.route('/api', publicRoutes);
+app.route('/api', communityPublicRoutes);
 
 // Unified R2 upload endpoint + admin routes (strictly 404 on viikly.com; guarded on me.viikly.com)
 app.post(

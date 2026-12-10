@@ -74,6 +74,8 @@ npx wrangler r2 bucket create viikly-assets
    ```
    Worker 通过 `wrangler.jsonc` 中的 Cron Trigger 每 6 小时拉取一次 GraphQL 并写入 D1 `site_config`；拉取失败时保留上一次快照，仅记录脱敏错误，可在后台手动刷新（`POST /api/admin/github/refresh`，60 秒冷却）。
 
+- **晴空留言 / 星轨友链（#31 / #32）**：同样通过上面的 `migrations apply` 创建 `guestbook_messages` 与 `friend_links` 表。留言提交依赖 `NOTES_ENGAGEMENT_SECRET`（访客指纹）与 Turnstile 两项配置，任一缺失时提交接口一律返回 `503`，公开读取不受影响。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash
