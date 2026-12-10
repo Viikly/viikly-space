@@ -306,7 +306,11 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
     const onPointerDown = (e: PointerEvent) => {
       if (!interactive || e.button !== 0) return;
       if (!reducedRef.current) trail.click(e.clientX, e.clientY, performance.now() / 1000);
-      playSkyRipple(weatherRef.current, soundRef.current);
+      // 点在按钮、链接或看板娘上时由它们自己发声，天空不再叠加提示音
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target?.closest('button, a, input, textarea, select, [role="button"]')) {
+        playSkyRipple(weatherRef.current, soundRef.current);
+      }
       requestFrame();
     };
     window.addEventListener('resize', resize);
@@ -364,7 +368,7 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
           start: now,
           duration: rand(0.9, 1.4),
         });
-        nextMeteorAt = now + (Math.random() < 0.25 ? rand(0.3, 0.9) : rand(1.8, 4.5));
+        nextMeteorAt = now + (Math.random() < 0.3 ? rand(0.25, 0.8) : rand(1.1, 2.8));
       }
       for (let i = meteors.length - 1; i >= 0; i--) {
         if (now - meteors[i].start > meteors[i].duration) meteors.splice(i, 1);
@@ -427,7 +431,7 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
         if (petals.length > petalTarget) petals.length = petalTarget;
         for (const p of petals) stepAndDrawPetal(fg, p, dt, now, width, height);
 
-        const dropTarget = rainW > 0.02 ? Math.round((width < 720 ? 40 : 90) * rainW) : 0;
+        const dropTarget = rainW > 0.02 ? Math.round((width < 720 ? 60 : 130) * rainW) : 0;
         while (drops.length < dropTarget) drops.push(makeRainDrop(width, height, true));
         if (drops.length > dropTarget) drops.length = dropTarget;
         if (drops.length) stepAndDrawRain(fg, drops, dt, width, height, rainW);

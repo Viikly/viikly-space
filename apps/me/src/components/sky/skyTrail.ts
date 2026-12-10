@@ -1,143 +1,215 @@
 /**
- * 晴空线鼠标拖尾：鼠标划过时留下一段细细的“线路”，
- * 每隔一段距离落下一个小站点；点击时站点轻轻弹开一圈，
- * 外加几道短促的刻度光线向外散开。
+ * 晴空线鼠标拖尾：「光窗碎片」。
  *
- * 刻意与 viikly.com 首页的星芒拖尾区分：这里是线与站点的语言。
+ * 鼠标划过时沿路径洒下细小的圆角方形光片，像夜车车窗透出的灯光碎片：
+ * 白色内芯 + 晴空青辉光，少量暖金色；它们顺着来势轻轻后退、上浮、旋转并缩小淡出。
+ * 点击时从指针处轻轻迸开一小簇光片，外加一团很快消散的柔光。
+ *
+ * 与 viikly.com 首页的四角星芒拖尾刻意区分：这里没有星形，也没有线。
+ * 光片用预渲染的发光贴图绘制（不用 shadowBlur），移动再快也保持顺滑。
  */
 
-interface TrailPoint {
+interface Chip {
   x: number;
   y: number;
-  t: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  spin: number;
+  size: number;
+  age: number;
+  life: number;
+  warm: boolean;
 }
 
-interface StationDot {
+interface Flash {
   x: number;
   y: number;
-  t: number;
+  age: number;
 }
 
-interface Burst {
-  x: number;
-  y: number;
-  t: number;
-  angle: number;
+const MAX_CHIPS = 160;
+const SPAWN_SPACING = 9; // px：沿路径每隔这么远补一片，快速移动时也连续
+const SPRITE = 48;
+
+function makeSprite(core: string, glow: string, edge: string): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = SPRITE;
+  c.height = SPRITE;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const mid = SPRITE / 2;
+  const g = ctx.createRadialGradient(mid, mid, 0, mid, mid, mid);
+  g.addColorStop(0, glow.replace('A', '0.9'));
+  g.addColorStop(0.3, glow.replace('A', '0.42'));
+  g.addColorStop(0.6, glow.replace('A', '0.12'));
+  g.addColorStop(1, glow.replace('A', '0'));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, SPRITE, SPRITE);
+  // 圆角方形内芯
+  const s = SPRITE * 0.22;
+  const r = s * 0.32;
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.moveTo(mid - s + r, mid - s);
+  ctx.arcTo(mid + s, mid - s, mid + s, mid + s, r);
+  ctx.arcTo(mid + s, mid + s, mid - s, mid + s, r);
+  ctx.arcTo(mid - s, mid + s, mid - s, mid - s, r);
+  ctx.arcTo(mid - s, mid - s, mid + s, mid - s, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  return c;
 }
 
-const TRAIL_LIFE = 0.45; // s
-const DOT_LIFE = 0.9;
-const BURST_LIFE = 0.6;
-const DOT_SPACING = 72; // px
-const ACCENT = '14, 165, 233';
-const GOLD = '251, 191, 36';
+function rand(min: number, max: number): number {
+  return min + Math.random() * (max - min);
+}
 
 export class SkyTrail {
-  private points: TrailPoint[] = [];
-  private dots: StationDot[] = [];
-  private bursts: Burst[] = [];
-  private sinceDot = 0;
+  private chips: Chip[] = [];
+  private flashes: Flash[] = [];
+  private lastX = NaN;
+  private lastY = NaN;
+  private lastT = 0;
+  private carry = 0;
+  private lastDraw = 0;
+  private cool = makeSprite(
+    'rgba(255, 255, 255, 1)',
+    'rgba(56, 189, 248, A)',
+    'rgba(14, 165, 233, 0.85)'
+  );
+  private warm = makeSprite(
+    'rgba(255, 252, 240, 1)',
+    'rgba(251, 191, 36, A)',
+    'rgba(245, 158, 11, 0.85)'
+  );
 
-  move(x: number, y: number, now: number) {
-    const last = this.points[this.points.length - 1];
-    if (last) {
-      const d = Math.hypot(x - last.x, y - last.y);
-      if (d < 2) return;
-      // 长时间停顿后不连到旧点
-      if (now - last.t > TRAIL_LIFE) this.points.length = 0;
-      else {
-        this.sinceDot += d;
-        if (this.sinceDot >= DOT_SPACING) {
-          this.sinceDot = 0;
-          this.dots.push({ x, y, t: now });
-          if (this.dots.length > 8) this.dots.shift();
-        }
-      }
-    }
-    this.points.push({ x, y, t: now });
-    if (this.points.length > 48) this.points.shift();
+  private push(chip: Chip) {
+    if (this.chips.length >= MAX_CHIPS) this.chips.shift();
+    this.chips.push(chip);
   }
 
-  click(x: number, y: number, now: number) {
-    this.bursts.push({ x, y, t: now, angle: Math.random() * Math.PI });
-    if (this.bursts.length > 4) this.bursts.shift();
-    this.sinceDot = 0;
+  move(x: number, y: number, now: number) {
+    if (Number.isNaN(this.lastX) || now - this.lastT > 0.25) {
+      this.lastX = x;
+      this.lastY = y;
+      this.lastT = now;
+      this.carry = 0;
+      return;
+    }
+    const dx = x - this.lastX;
+    const dy = y - this.lastY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.5) return;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const speed = Math.min(1, dist / 40);
+    let d = SPAWN_SPACING - this.carry;
+    while (d <= dist) {
+      const px = this.lastX + ux * d;
+      const py = this.lastY + uy * d;
+      const side = rand(-1, 1);
+      this.push({
+        x: px - uy * side * 5,
+        y: py + ux * side * 5,
+        vx: -ux * rand(14, 34) * (0.5 + speed) + rand(-8, 8),
+        vy: -uy * rand(14, 34) * (0.5 + speed) - rand(10, 24),
+        rot: rand(0, Math.PI),
+        spin: rand(-2.4, 2.4),
+        size: rand(3.5, 6.5),
+        age: 0,
+        life: rand(0.6, 1.05),
+        warm: Math.random() < 0.18,
+      });
+      d += SPAWN_SPACING;
+    }
+    this.carry = dist - (d - SPAWN_SPACING);
+    this.lastX = x;
+    this.lastY = y;
+    this.lastT = now;
+  }
+
+  click(x: number, y: number, _now: number) {
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + rand(-0.2, 0.2);
+      const sp = rand(70, 150);
+      this.push({
+        x,
+        y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - 10,
+        rot: rand(0, Math.PI),
+        spin: rand(-3, 3),
+        size: rand(4.5, 7.5),
+        age: 0,
+        life: rand(0.55, 0.85),
+        warm: i % 4 === 0,
+      });
+    }
+    this.flashes.push({ x, y, age: 0 });
+    if (this.flashes.length > 3) this.flashes.shift();
   }
 
   get active(): boolean {
-    return this.points.length > 0 || this.dots.length > 0 || this.bursts.length > 0;
+    return this.chips.length > 0 || this.flashes.length > 0;
   }
 
   draw(ctx: CanvasRenderingContext2D, now: number) {
-    while (this.points.length && now - this.points[0].t > TRAIL_LIFE) this.points.shift();
-    while (this.dots.length && now - this.dots[0].t > DOT_LIFE) this.dots.shift();
-    while (this.bursts.length && now - this.bursts[0].t > BURST_LIFE) this.bursts.shift();
+    const dt = this.lastDraw ? Math.min(0.05, now - this.lastDraw) : 0.016;
+    this.lastDraw = now;
+    if (!this.chips.length && !this.flashes.length) return;
 
     ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = 'lighter';
 
-    // 线路：白色内芯 + 晴空青描边，尾端变细变淡
-    const pts = this.points;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      const k = 1 - (now - b.t) / TRAIL_LIFE;
-      if (k <= 0) continue;
-      const along = i / pts.length;
-      ctx.strokeStyle = `rgba(${ACCENT}, ${0.55 * k * along})`;
-      ctx.lineWidth = 0.6 + 2.2 * k * along;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.85 * k * along})`;
-      ctx.lineWidth = 0.4 + 0.9 * k * along;
-      ctx.stroke();
-    }
-
-    // 站点：白底青环的小圆点，淡出时略微缩小
-    for (const d of this.dots) {
-      const p = (now - d.t) / DOT_LIFE;
-      const k = 1 - p;
-      const r = 3.2 * (0.6 + 0.4 * Math.min(1, p * 8)) * (1 - p * 0.3);
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * k})`;
-      ctx.strokeStyle = `rgba(${ACCENT}, ${0.9 * k})`;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // 点击：一圈细环轻轻弹开 + 8 道短刻度向外散开（金/青交替）
-    for (const b of this.bursts) {
-      const p = (now - b.t) / BURST_LIFE;
-      const e = 1 - Math.pow(1 - p, 3);
-      const k = 1 - p;
-      ctx.strokeStyle = `rgba(${ACCENT}, ${0.7 * k})`;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 4 + 14 * e, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = `rgba(255, 255, 255, ${k})`;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 2.4 * k + 0.6, 0, Math.PI * 2);
-      ctx.fill();
-      for (let i = 0; i < 8; i++) {
-        const ang = b.angle + (i / 8) * Math.PI * 2;
-        const r0 = 9 + 16 * e;
-        const len = 5 * k + 1;
-        const cx = Math.cos(ang);
-        const cy = Math.sin(ang);
-        ctx.strokeStyle =
-          i % 2 === 0 ? `rgba(${ACCENT}, ${0.8 * k})` : `rgba(${GOLD}, ${0.85 * k})`;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(b.x + cx * r0, b.y + cy * r0);
-        ctx.lineTo(b.x + cx * (r0 + len), b.y + cy * (r0 + len));
-        ctx.stroke();
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const f = this.flashes[i];
+      f.age += dt;
+      const p = f.age / 0.35;
+      if (p >= 1) {
+        this.flashes.splice(i, 1);
+        continue;
       }
+      const r = 10 + 26 * (1 - Math.pow(1 - p, 3));
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+      g.addColorStop(0, `rgba(255, 255, 255, ${0.5 * (1 - p)})`);
+      g.addColorStop(0.5, `rgba(125, 211, 252, ${0.22 * (1 - p)})`);
+      g.addColorStop(1, 'rgba(125, 211, 252, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const base = ctx.getTransform();
+    const drag = Math.pow(0.04, dt); // 每秒保留 4% 速度：迸开后很快停住
+    for (let i = this.chips.length - 1; i >= 0; i--) {
+      const c = this.chips[i];
+      c.age += dt;
+      if (c.age >= c.life) {
+        this.chips.splice(i, 1);
+        continue;
+      }
+      c.vx *= drag;
+      c.vy = c.vy * drag - 14 * dt; // 轻轻上浮
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.spin * dt;
+      const p = c.age / c.life;
+      const alpha = Math.min(1, p * 10) * Math.pow(1 - p, 1.4);
+      const size = c.size * (1 - p * 0.55) * (SPRITE / (SPRITE * 0.44));
+      const sprite = c.warm ? this.warm : this.cool;
+      if (!sprite) continue;
+      ctx.globalAlpha = alpha;
+      ctx.setTransform(base);
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
     }
     ctx.restore();
   }

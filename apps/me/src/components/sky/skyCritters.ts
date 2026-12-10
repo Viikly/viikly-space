@@ -265,9 +265,9 @@ export function makeRainDrop(w: number, h: number, initial: boolean): RainDrop {
   return {
     x: rand(-0.05, 1.05) * w,
     y: initial ? rand(-0.1, 1) * h : rand(-0.25, -0.02) * h,
-    len: rand(14, 30),
+    len: rand(18, 42),
     speed: rand(780, 1150),
-    alpha: rand(0.16, 0.34),
+    alpha: rand(0.35, 0.65),
   };
 }
 
@@ -281,17 +281,29 @@ export function stepAndDrawRain(
 ) {
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.lineWidth = 1;
   for (const d of drops) {
     d.y += d.speed * dt;
     d.x -= d.speed * RAIN_SLANT * dt;
     if (d.y - d.len > h || d.x < -40) Object.assign(d, makeRainDrop(w, h, false));
     const x0 = d.x + d.len * RAIN_SLANT;
     const y0 = d.y - d.len;
+    const a = d.alpha * strength;
+    // 冷灰阴影衬底：在白云上也能看出雨丝
+    const shade = ctx.createLinearGradient(x0, y0, d.x, d.y);
+    shade.addColorStop(0, 'rgba(70, 100, 140, 0)');
+    shade.addColorStop(1, `rgba(70, 100, 140, ${a * 0.32})`);
+    ctx.strokeStyle = shade;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 0.8, y0);
+    ctx.lineTo(d.x + 0.8, d.y);
+    ctx.stroke();
+    // 亮面
     const g = ctx.createLinearGradient(x0, y0, d.x, d.y);
-    g.addColorStop(0, 'rgba(226, 236, 248, 0)');
-    g.addColorStop(1, `rgba(226, 236, 248, ${d.alpha * strength})`);
+    g.addColorStop(0, 'rgba(240, 247, 255, 0)');
+    g.addColorStop(1, `rgba(240, 247, 255, ${a})`);
     ctx.strokeStyle = g;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(d.x, d.y);

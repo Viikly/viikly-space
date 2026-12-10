@@ -145,7 +145,6 @@ export function BulletTrain({
             width={SLOT_W}
             height={SPRITE_H}
             preserveAspectRatio="none"
-            style={lit ? { filter: 'brightness(0.7) saturate(0.85) hue-rotate(-6deg)' } : undefined}
           />
           {lit
             ? spriteWindows(kind === 'head' && !(mirrored && sprites.tail)).map((x) => (
@@ -156,8 +155,8 @@ export function BulletTrain({
                   width={9.6}
                   height={10.4}
                   rx={2.4}
-                  fill="#FFD98A"
-                  opacity={0.55}
+                  fill="#FFE7A8"
+                  opacity={0.35}
                   style={{ mixBlendMode: 'screen' }}
                 />
               ))

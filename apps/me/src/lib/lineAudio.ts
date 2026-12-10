@@ -199,13 +199,6 @@ const N = {
   A5: 880.0,
 } as const;
 
-/** I–vi–IV–V（Cmaj7 · Am7 · Fmaj7 · G6），每小节开头轻扫一次和弦 */
-const PHRASE_CHORDS: number[][] = [
-  [130.81, 196.0, N.B3, N.E4],
-  [110.0, 164.81, 196.0, N.C4],
-  [87.31, 130.81, 164.81, N.A4 / 2],
-  [98.0, 146.83, N.B3, N.E4],
-];
 /** 原创短旋律，16 拍一轮 */
 const PHRASE_MELODY: number[] = [
   N.E5,
@@ -230,7 +223,7 @@ let lastPluckAt = 0;
 
 /**
  * 看板娘互动：连续点击时按顺序弹出一段旋律，
- * 每小节第一拍带一记轻柔的和弦；停顿超过 2.5 秒从头开始。
+ * 全部是同一把吉他（Karplus-Strong 拨弦）的单音；停顿超过 2.5 秒从头开始。
  */
 export function playGuitarChord(enabled: boolean): void {
   if (!enabled) return;
@@ -241,7 +234,6 @@ export function playGuitarChord(enabled: boolean): void {
   lastPluckAt = nowMs;
 
   const step = phraseStep % PHRASE_MELODY.length;
-  if (step % 4 === 0) strum(ctx, PHRASE_CHORDS[step / 4], 0.05, 0.022);
-  strum(ctx, [PHRASE_MELODY[step]], 0.085, 0);
+  strum(ctx, [PHRASE_MELODY[step]], 0.1, 0);
   phraseStep += 1;
 }
