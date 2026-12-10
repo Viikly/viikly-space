@@ -8,6 +8,10 @@ export interface AppBindings extends Cloudflare.Env {
   TURNSTILE_SITE_KEY?: string;
   /** Comma-separated hostnames a solved widget may report. */
   TURNSTILE_ALLOWED_HOSTNAMES?: string;
+  /** Worker Secret (>= 16 chars) keying the HMAC visitor fingerprint for note views/likes. */
+  NOTES_ENGAGEMENT_SECRET?: string;
+  /** Set to "false" to switch note view/like counting off without a deploy of code. */
+  NOTES_ENGAGEMENT_ENABLED?: string;
 }
 
 export type AppEnv = {

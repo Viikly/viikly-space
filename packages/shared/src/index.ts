@@ -372,3 +372,20 @@ export interface TurnstileErrorPayload {
   error: string;
   code: TurnstileErrorCode;
 }
+
+// ==========================================
+// Field Notes engagement (Phase 1, #3)
+// ==========================================
+
+export const NOTE_ENGAGEMENT_ACTIONS = ['view', 'like'] as const;
+export type NoteEngagementAction = (typeof NOTE_ENGAGEMENT_ACTIONS)[number];
+
+export interface NoteEngagementPayload {
+  slug: string;
+  /** false when the feature is switched off or not configured; counts are then 0. */
+  enabled: boolean;
+  views: number;
+  likes: number;
+  /** true when this request incremented a counter (false when deduplicated). */
+  counted?: boolean;
+}

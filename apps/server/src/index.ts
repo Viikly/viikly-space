@@ -14,6 +14,7 @@ import {
   requireTrustedAdminOrigin,
 } from './middleware/auth.js';
 import { adminRoutes, handleR2Upload } from './routes/admin.js';
+import { feedRoutes } from './routes/feeds.js';
 import { publicRoutes } from './routes/public.js';
 
 const app = new Hono<AppEnv>();
@@ -63,6 +64,9 @@ app.post(
 );
 app.use('/api/admin/*', enforceAdminHostPolicy);
 app.route('/api/admin', adminRoutes);
+
+// me.viikly.com feeds (needs explicit Worker routes, see routes/feeds.ts)
+app.route('/', feedRoutes);
 
 app.notFound((c) => c.json({ error: 'Not Found' }, 404));
 
