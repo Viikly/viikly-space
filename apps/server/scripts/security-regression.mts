@@ -5,7 +5,18 @@ import os from 'node:os';
 import path from 'node:path';
 import type * as NodeSqlite from 'node:sqlite';
 import { createSessionToken, verifySecret, verifySessionToken } from '../src/middleware/auth.js';
-import { getComplianceConfig, getProfileConfig } from '../src/db/database.js';
+import {
+  createNote,
+  deleteNote,
+  exportFullBackup,
+  getComplianceConfig,
+  getNoteBySlug,
+  getProfileConfig,
+  restoreFullBackup,
+  updateNote,
+} from '../src/db/database.js';
+import { extractWikiLinks, getNoteBacklinks, getNoteNetwork, rebuildNoteLinks } from '../src/db/notenet.js';
+import { NoteInputSchema } from '@viikly/shared';
 import { detectImageType, uploadToR2WithRollback } from '../src/routes/admin.js';
 import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/probe.js';
 import { exportSqliteFile } from './export-sqlite-to-d1.mts';
@@ -643,7 +654,7 @@ function createSqliteD1(): D1Database {
     },
     async run() {
       const r = sqlite.prepare(sql).run(...args);
-      return { success: true, meta: { changes: Number(r.changes) } };
+      return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
     },
   });
   return {
@@ -1097,6 +1108,60 @@ async function runWebringChecks(): Promise<void> {
   console.log('[14/14] WEBRING_REDIRECT_AND_PROBE_OK');
 }
 
+async function runNoteNetworkChecks(): Promise<void> {
+  // Parser: plain + labelled links, dedupe, no self links, code ignored, junk rejected
+  assert.deepEqual(
+    extractWikiLinks('见 [[webgl-water]] 和 [[cf-d1|D1 笔记]]，再 [[webgl-water]]；自己 [[me]]；`[[in-code]]`\n```\n[[fenced]]\n```\n[[Bad Slug]] [[../etc]]', 'me'),
+    ['webgl-water', 'cf-d1']
+  );
+  assert.equal(extractWikiLinks(Array.from({ length: 80 }, (_, i) => `[[n${i}]]`).join(' ')).length, 50);
+
+  const db = createSqliteD1();
+  const mk = (slug: string, body: string, extra: Record<string, unknown> = {}) =>
+    NoteInputSchema.parse({ slug, title: `T ${slug}`, summary: 's', contentMd: body, tags: ['WebGL'], ...extra });
+  const water = await createNote(db, mk('water', '水面', { growthStage: 'budding', tags: ['WebGL', 'Shader'] }));
+  assert.equal(water.growthStage, 'budding');
+  const sky = await createNote(db, mk('sky', '参考 [[water]]'));
+  assert.equal(sky.growthStage, 'evergreen', 'new notes default to evergreen');
+  await createNote(db, mk('secret', '草稿也提到 [[water]]', { published: false }));
+
+  let back = await getNoteBacklinks(db, 'water');
+  assert.equal(back.enabled, true);
+  assert.deepEqual(back.items.map((i) => i.slug), ['sky'], 'draft sources never leak');
+
+  // Update without growthStage keeps the stored stage (older editors)
+  const { growthStage: _g, ...withoutStage } = mk('water', '水面 v2 → [[sky]]', { tags: ['WebGL', 'Shader'] });
+  const updated = await updateNote(db, water.id, withoutStage);
+  assert.equal(updated?.growthStage, 'budding');
+  assert.deepEqual((await getNoteBacklinks(db, 'sky')).items.map((i) => i.slug), ['water']);
+
+  // Renaming a note moves its outgoing links
+  await updateNote(db, water.id, { ...withoutStage, slug: 'water-v2', growthStage: 'seedling' });
+  assert.deepEqual((await getNoteBacklinks(db, 'sky')).items.map((i) => i.slug), ['water-v2']);
+  assert.equal((await getNoteBySlug(db, 'water-v2'))?.growthStage, 'seedling');
+
+  // Network: published only, lines per tag, links only between published notes
+  const net = await getNoteNetwork(db);
+  assert.deepEqual(net.stations.map((st) => st.slug).sort(), ['sky', 'water-v2']);
+  assert.deepEqual(net.lines.find((l) => l.tag === 'WebGL')?.stations.sort(), ['sky', 'water-v2']);
+  assert.deepEqual(net.lines.find((l) => l.tag === 'Shader')?.stations, ['water-v2']);
+  assert.deepEqual(net.links, [{ from: 'water-v2', to: 'sky' }], 'sky → water dangles after rename; draft links hidden');
+  assert.ok(!JSON.stringify(net).includes('secret'));
+
+  // Delete removes outgoing links; backup round-trip keeps stages and re-indexes links
+  await deleteNote(db, sky.id);
+  assert.equal((await getNoteNetwork(db)).links.length, 0);
+  await createNote(db, mk('sky', '回来了 [[water-v2]]'));
+  const backup = await exportFullBackup(db);
+  assert.equal(backup.notes.find((n) => n.slug === 'water-v2')?.growthStage, 'seedling');
+  const db2 = createSqliteD1();
+  await restoreFullBackup(db2, backup);
+  assert.equal((await getNoteBySlug(db2, 'water-v2'))?.growthStage, 'seedling');
+  assert.deepEqual((await getNoteBacklinks(db2, 'water-v2')).items.map((i) => i.slug), ['sky']);
+  assert.deepEqual(await rebuildNoteLinks(db2), { notes: 3, links: 3 });
+  console.log('[15/15] NOTE_NETWORK_BACKLINKS_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -1114,6 +1179,7 @@ async function main(): Promise<void> {
     await runWeatherChecks();
     await runDeparturesChecks();
     await runWebringChecks();
+    await runNoteNetworkChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

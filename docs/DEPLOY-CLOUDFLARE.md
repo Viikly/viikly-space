@@ -102,6 +102,8 @@ npx wrangler r2 bucket create viikly-assets
   ```
   跳转目标只会是后台登记的 https 成员，`from` 只用来定位当前站，从不作为跳转地址（防开放重定向）。6 小时一次的 Cron 顺带探测成员站，连续 2 次失败标记为 `down` 并在跳转时跳过，恢复后自动回到环上；后台可 `POST /api/admin/ring/probe` 立即探测。公开成员列表：`GET /api/public/ring`。
 
+- **知识线网 NOTE NETWORK（#40）**：迁移 `0005` 给 `notes` 增加 `growth_stage`（`seedling` 种子 / `budding` 生长中 / `evergreen` 常青，默认常青）并创建 `note_links` 表。手记正文用 `[[slug]]` 或 `[[slug|显示文字]]` 引用另一篇，保存时自动建立索引（代码块里的不算）。迁移后执行一次 `POST /api/admin/notes/links/rebuild`，给已有手记补建索引。公开接口：`GET /api/public/notes/<slug>/backlinks`（反向链接，只含已发布手记）与 `GET /api/public/note-network`（按标签成线的线网图数据）。未迁移前手记的增删改照常可用，这两个接口返回 `enabled: false`。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash
