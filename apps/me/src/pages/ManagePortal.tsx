@@ -18,6 +18,15 @@ import type {
 } from '@viikly/shared';
 import { apiUrl } from '../lib/api';
 import { apiRequest, reconcileR2Media, uploadImageAsset } from './admin/adminApi';
+import {
+  CompanionEditor,
+  FriendsEditor,
+  GuestbookModeration,
+  InsightsBar,
+  NoteLinksTool,
+  NowEditor,
+  WeatherEditor,
+} from './admin/LiveEditors';
 import { NotesEditor } from './admin/NotesEditor';
 import {
   ProjectsEditor,
@@ -26,7 +35,17 @@ import {
   TimelineEditor,
 } from './admin/ResourceEditors';
 
-type AdminTab = 'compliance' | 'profile' | 'projects' | 'notes' | 'skills' | 'timeline' | 'socials';
+type AdminTab =
+  | 'compliance'
+  | 'profile'
+  | 'projects'
+  | 'notes'
+  | 'skills'
+  | 'timeline'
+  | 'socials'
+  | 'live'
+  | 'companion'
+  | 'community';
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-sky-400 focus:ring-2 focus:ring-sky-100';
@@ -49,6 +68,8 @@ export default function ManagePortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>('projects');
   const [mascotPreviewError, setMascotPreviewError] = useState(false);
   const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(null);
+  const [insightsKey, setInsightsKey] = useState(0);
+  const bumpInsights = useCallback(() => setInsightsKey((k) => k + 1), []);
 
   const notify = useCallback((text: string, isError = false) => {
     setNotice({ text, isError });
@@ -358,6 +379,8 @@ export default function ManagePortal() {
           </div>
         ) : null}
 
+        <InsightsBar refreshKey={insightsKey} />
+
         {/* Navigation Tabs */}
         <div className="mb-6 flex flex-wrap gap-2">
           {(
@@ -369,6 +392,9 @@ export default function ManagePortal() {
               ['skills', '技能栈'],
               ['timeline', '时间线履历'],
               ['socials', '社交渠道 & R2 图库'],
+              ['live', 'NOW · GitHub · 天气'],
+              ['companion', '情境台词'],
+              ['community', '留言审核 & 友链'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -756,6 +782,23 @@ export default function ManagePortal() {
               <span>保存个人档案</span>
             </button>
           </form>
+        ) : null}
+
+        {activeTab === 'live' ? (
+          <div className="space-y-6">
+            <NowEditor onNotify={notify} />
+            <WeatherEditor onNotify={notify} />
+            <NoteLinksTool onNotify={notify} />
+          </div>
+        ) : null}
+
+        {activeTab === 'companion' ? <CompanionEditor onNotify={notify} /> : null}
+
+        {activeTab === 'community' ? (
+          <div className="space-y-6">
+            <GuestbookModeration onNotify={notify} onChanged={bumpInsights} />
+            <FriendsEditor onNotify={notify} onChanged={bumpInsights} />
+          </div>
         ) : null}
 
         {activeTab === 'skills' && snapshot ? (
