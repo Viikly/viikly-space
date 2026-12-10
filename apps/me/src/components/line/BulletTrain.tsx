@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 /**
  * 晴空线 · 高速列车（新干线风格，原创涂装）。
@@ -22,6 +22,58 @@ interface BulletTrainProps {
   destination?: string;
   className?: string;
   style?: React.CSSProperties;
+}
+
+/**
+ * 插画版车厢（可选）。放入 public/images/train/ 后在这里填上路径即可启用；
+ * 每张图是一节车厢的侧视图：透明底、车头朝左、上沿贴车顶、下沿贴车轮底，
+ * 宽高比约 300:68（如 2200×500），不含受电弓（受电弓仍由 SVG 画，保证贴合接触网）。
+ * 图片加载失败时自动回退到下面的 SVG 赛璐璐版。
+ */
+export const TRAIN_SPRITES: { head: string; mid: string; tail?: string } | null = null;
+
+const SPRITE_TOP = 12;
+const SPRITE_H = TRAIN_H - SPRITE_TOP;
+
+type SpriteState = 'idle' | 'loading' | 'ready' | 'failed';
+let spriteState: SpriteState = 'idle';
+const spriteListeners = new Set<() => void>();
+
+function loadSprites() {
+  if (!TRAIN_SPRITES || spriteState !== 'idle' || typeof Image === 'undefined') return;
+  spriteState = 'loading';
+  const urls = [TRAIN_SPRITES.head, TRAIN_SPRITES.mid, TRAIN_SPRITES.tail].filter(
+    (u): u is string => Boolean(u)
+  );
+  let pending = urls.length;
+  const done = (ok: boolean) => {
+    if (spriteState !== 'loading') return;
+    if (!ok) spriteState = 'failed';
+    else if (--pending === 0) spriteState = 'ready';
+    else return;
+    spriteListeners.forEach((fn) => fn());
+  };
+  for (const url of urls) {
+    const img = new Image();
+    img.onload = () => done(true);
+    img.onerror = () => done(false);
+    img.src = url;
+  }
+}
+
+function useSpritesReady(): boolean {
+  const [ready, setReady] = useState(spriteState === 'ready');
+  useEffect(() => {
+    if (!TRAIN_SPRITES) return;
+    const update = () => setReady(spriteState === 'ready');
+    spriteListeners.add(update);
+    loadSprites();
+    update();
+    return () => {
+      spriteListeners.delete(update);
+    };
+  }, []);
+  return ready;
 }
 
 export function trainWidth(cars: number): number {
@@ -64,8 +116,30 @@ export function BulletTrain({
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const id = (k: string) => `bt-${k}-${uid}`;
   const total = trainWidth(cars);
+  const sprites = useSpritesReady() ? TRAIN_SPRITES : null;
 
   const car = (kind: 'head' | 'mid', index: number, mirrored = false) => {
+    if (sprites) {
+      const href = mirrored && sprites.tail ? sprites.tail : kind === 'head' ? sprites.head : sprites.mid;
+      // 有专门尾车图时不再镜像（外层已做了镜像，这里再翻回来）
+      const unflip = mirrored && sprites.tail;
+      return (
+        <g transform={unflip ? `translate(${CAR_W} 0) scale(-1 1)` : undefined}>
+          <image
+            href={href}
+            x={0}
+            y={SPRITE_TOP}
+            width={CAR_W}
+            height={SPRITE_H}
+            preserveAspectRatio="none"
+            style={lit ? { filter: 'brightness(0.72) saturate(0.9)' } : undefined}
+          />
+          {lit ? (
+            <rect x={kind === 'head' ? 150 : 30} y={24} width={CAR_W - (kind === 'head' ? 180 : 60)} height={8} rx={2} fill="#FCD87A" opacity={0.28} />
+          ) : null}
+        </g>
+      );
+    }
     const path = kind === 'head' ? NOSE_PATH : MID_PATH;
     const clip = id(`clip-${index}`);
     const winStart = kind === 'head' ? 150 : 34;
@@ -82,25 +156,61 @@ export function BulletTrain({
         <Wheels xs={kind === 'head' ? [168, CAR_W - 40] : [40, CAR_W - 40]} running={running} />
         <path d={path} fill={`url(#${id('body')})`} />
         <g clipPath={`url(#${clip})`}>
-          {/* 下裙晴空青 */}
-          <rect x={0} y={46} width={CAR_W} height={18} fill={`url(#${id('skirt')})`} />
+          {/* 赛璐璐分层：车顶受光面 → 天空反光带 → 腰部暗面（硬边） */}
+          <rect x={0} y={12} width={CAR_W} height={3.2} fill="#FFFFFF" />
+          <rect x={0} y={15.2} width={CAR_W} height={5.6} fill={`url(#${id('reflect')})`} />
+          <rect x={0} y={38.5} width={CAR_W} height={6} fill={lit ? '#B9C4D8' : '#D5DFEB'} />
+          {/* 下裙晴空青：两阶硬边 */}
+          <rect x={0} y={46} width={CAR_W} height={18} fill={lit ? '#0B78B8' : '#22B0F0'} />
+          <rect x={0} y={54.5} width={CAR_W} height={10} fill={lit ? '#075985' : '#0786C9'} />
+          <rect x={0} y={46.2} width={CAR_W} height={0.9} fill="#FFFFFF" opacity={0.55} />
           <rect x={0} y={44.2} width={CAR_W} height={1.6} fill="#F5B83D" />
           {/* 车窗带上方的细青线 */}
-          <rect x={0} y={36} width={CAR_W} height={1.2} fill="#0EA5E9" opacity={0.8} />
-          {/* 顶部高光 */}
-          <rect x={0} y={12} width={CAR_W} height={5} fill="#FFFFFF" opacity={0.7} />
-          {/* 底部阴影 */}
-          <rect x={0} y={58} width={CAR_W} height={5} fill="#0B3A5C" opacity={0.18} />
+          <rect x={0} y={36} width={CAR_W} height={1.2} fill="#0EA5E9" opacity={0.85} />
+          {/* 底部接地阴影 */}
+          <rect x={0} y={60.5} width={CAR_W} height={3} fill="#0B2A44" opacity={0.28} />
         </g>
-        <path d={path} fill="none" stroke="#94A3B8" strokeOpacity={0.5} strokeWidth={0.8} />
+        {/* 线稿描边 + 车顶边缘光 */}
+        <path d={path} fill="none" stroke="#3B4E66" strokeOpacity={0.55} strokeWidth={0.9} />
+        <path
+          d={kind === 'head' ? `M${CAR_W} 12.6 L132 12.6 C104 12.6 82 15 62 23` : `M4 12.6 L${CAR_W - 4} 12.6`}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={1.1}
+          strokeLinecap="round"
+        />
 
-        {/* 小方窗 */}
+        {/* 车窗：连续的深色玻璃带 + 窗框分隔 + 斜向高光 */}
+        <rect
+          x={winStart - 2}
+          y={23.4}
+          width={winEnd - winStart + 4}
+          height={9.4}
+          rx={2.4}
+          fill={`url(#${id('glass')})`}
+        />
         {windows.map((x) => (
-          <g key={x}>
-            <rect x={x} y={24} width={9} height={8} rx={2.2} fill={`url(#${id('glass')})`} />
-            <path d={`M${x + 2} 31 L${x + 5} 25`} stroke="#fff" strokeOpacity={lit ? 0.25 : 0.4} strokeWidth={1} />
-          </g>
+          <rect key={x} x={x + 9.6} y={23.4} width={3} height={9.4} fill={lit ? '#E9D9B0' : '#EEF3F8'} />
         ))}
+        {windows
+          .filter((_, i) => i % 5 === 1)
+          .map((x) => (
+            <path
+              key={`hl-${x}`}
+              d={`M${x + 1} 32.4 L${x + 6} 23.8 L${x + 8.2} 23.8 L${x + 3.2} 32.4 Z`}
+              fill="#FFFFFF"
+              opacity={lit ? 0.18 : 0.42}
+            />
+          ))}
+        <rect
+          x={winStart - 2}
+          y={23.4}
+          width={winEnd - winStart + 4}
+          height={2.2}
+          rx={1.1}
+          fill="#FFFFFF"
+          opacity={lit ? 0.1 : 0.22}
+        />
 
         {/* 塞拉门 */}
         <rect x={doorX} y={20} width={14} height={36} rx={2} fill="none" stroke="#A9B6C6" strokeWidth={0.9} />
@@ -113,7 +223,19 @@ export function BulletTrain({
               d="M118 14.5 C98 14.5 82 17.5 66 24.5 C72 28.5 80 30 90 29.5 C100 25 110 22 124 21.5 Z"
               fill={`url(#${id('cockpit')})`}
             />
-            <path d="M104 17.5 C94 19 86 21.5 78 25" stroke="#fff" strokeOpacity={0.55} strokeWidth={1.2} strokeLinecap="round" fill="none" />
+            <path d="M104 17.5 C94 19 86 21.5 78 25" stroke="#fff" strokeOpacity={0.6} strokeWidth={1.4} strokeLinecap="round" fill="none" />
+            <path d="M112 16.4 L118 16.2 L106 23 L100 23.6 Z" fill="#FFFFFF" opacity={0.35} />
+            {/* 车鼻高光：一道硬边的月牙形反光 */}
+            <path
+              d="M60 26 C44 32 28 40 16 49 C26 43 40 36.5 58 30.5 Z"
+              fill="#FFFFFF"
+              opacity={0.9}
+            />
+            <path
+              d="M48 41 C36 45 24 50.5 14 56 L20 58 C30 52 40 47 52 43 Z"
+              fill="#0B2A44"
+              opacity={0.12}
+            />
             {/* 前照灯 */}
             <path d="M12 51 Q18 46.5 30 45 Q22 50 14 53 Z" fill="#FFF8DC" />
             <path d="M12 51 Q18 46.5 30 45" stroke="#FDE68A" strokeOpacity={0.6} strokeWidth={2.5} fill="none" />
@@ -178,6 +300,10 @@ export function BulletTrain({
           <stop offset="0.45" stopColor="#F4F7FB" />
           <stop offset="1" stopColor="#DCE4EE" />
         </linearGradient>
+        <linearGradient id={id('reflect')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={lit ? '#C7D3EA' : '#D7EEFC'} />
+          <stop offset="1" stopColor={lit ? '#E3E8F2' : '#F4FAFF'} />
+        </linearGradient>
         <linearGradient id={id('skirt')} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#38BDF8" />
           <stop offset="0.5" stopColor="#0EA5E9" />
@@ -194,8 +320,10 @@ export function BulletTrain({
           </linearGradient>
         ) : (
           <linearGradient id={id('glass')} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#5B7FA6" />
-            <stop offset="1" stopColor="#1B3253" />
+            <stop offset="0" stopColor="#6E9CC8" />
+            <stop offset="0.45" stopColor="#36597F" />
+            <stop offset="0.46" stopColor="#24405F" />
+            <stop offset="1" stopColor="#1A3050" />
           </linearGradient>
         )}
       </defs>
