@@ -29,8 +29,10 @@ import {
   syncWeather,
 } from '../src/services/weather.js';
 import { setConfigValue } from '../src/db/database.js';
+import { DEPARTURES_LIMIT, buildDepartures, getDepartures } from '../src/services/departures.js';
+import { NowStatusSchema } from '@viikly/shared';
 import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../src/services/github.js';
-import type { NoteItem } from '@viikly/shared';
+import type { NoteItem, ProjectItem } from '@viikly/shared';
 import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
 import { buildNotesRss, buildSitemap, escapeXml, parseD1Date } from '../src/services/feeds.js';
 import { Hono } from 'hono';
@@ -942,6 +944,66 @@ async function runWeatherChecks(): Promise<void> {
   console.log('[12/12] WEATHER_SYNC_AND_PRIVACY_OK');
 }
 
+async function runDeparturesChecks(): Promise<void> {
+  const now = new Date('2026-06-15T12:00:00Z');
+  const note = (slug: string, createdAt: string, published = true) =>
+    ({
+      id: 1, slug, title: `Note ${slug}`, summary: 's', contentMd: 'x', category: 'Engineering', tags: [],
+      published, sortOrder: 100, readingMinutes: 4, createdAt, updatedAt: createdAt,
+    }) as NoteItem;
+  const project = (slug: string, status: 'LIVE' | 'DEV', url = `https://${slug}.viikly.com`) =>
+    ({
+      id: 1, slug, title: slug, subdomainUrl: url, subdomainLabel: `${slug}.viikly.com`, summary: 's', description: '',
+      coverUrl: '', accentColor: '#0EA5E9', category: 'Web', techTags: [], status, showOnPortal: false, showOnMe: true,
+      sortOrder: 1, createdAt: '2026-01-01 00:00:00', updatedAt: '2026-06-10 08:00:00',
+    }) as unknown as ProjectItem;
+  const board = buildDepartures(
+    {
+      notes: [note('fresh', '2026-06-14 09:00:00'), note('old', '2026-05-01 09:00:00'), note('draft', '2026-06-15 11:00:00', false)],
+      github: {
+        login: 'x', fetchedAt: '', totalContributions: 0, weeks: [],
+        recentRepos: [
+          { name: 'viikly-space', url: 'https://github.com/x/viikly-space', description: 'd', language: 'TypeScript', languageColor: '', stars: 3, pushedAt: '2026-06-15T10:00:00Z' },
+          { name: 'bad', url: 'javascript:alert(1)', description: '', language: '', languageColor: '', stars: 0, pushedAt: '2026-06-15T11:30:00Z' },
+        ],
+      },
+      now: NowStatusSchema.parse({ enabled: true, headline: '正在读《雪国》', updatedAt: '2026-06-13T00:00:00Z' }),
+      projects: [project('live', 'LIVE'), project('wip', 'DEV'), project('http', 'LIVE', 'http://insecure.example')],
+    },
+    now
+  );
+  assert.deepEqual(
+    board.items.map((i) => `${i.kind}:${i.track}:${i.id}`),
+    ['code:1:code:viikly-space', 'note:3:note:fresh', 'now:2:now', 'project:4:project:live', 'note:3:note:old'],
+    'newest first; drafts, DEV projects, non-https links dropped'
+  );
+  assert.equal(board.items[1].remark, '新着');
+  assert.equal(board.items[1].href, '/notes/fresh');
+  assert.equal(board.items[1].at, '2026-06-14T09:00:00.000Z');
+  assert.equal(board.items[4].remark, '4 min');
+  assert.equal(board.items[0].remark, '★3');
+
+  // Disabled NOW never shows up, and the board is capped
+  const many = buildDepartures(
+    {
+      notes: Array.from({ length: 20 }, (_, i) => note(`n${i}`, `2026-06-${String(i + 1).padStart(2, '0')} 00:00:00`)),
+      github: null,
+      now: NowStatusSchema.parse({ enabled: false, headline: 'secret', updatedAt: '2026-06-15T00:00:00Z' }),
+      projects: Array.from({ length: 20 }, (_, i) => project(`p${i}`, 'LIVE')),
+    },
+    now
+  );
+  assert.equal(many.items.length, DEPARTURES_LIMIT);
+  assert.ok(!many.items.some((i) => i.kind === 'now'));
+
+  // Against D1: empty database still answers
+  const db = createSqliteD1();
+  const fromDb = await getDepartures(db, now);
+  assert.ok(Array.isArray(fromDb.items));
+  assert.ok(fromDb.items.every((i) => i.kind !== 'note' || !i.id.includes('draft')));
+  console.log('[13/13] DEPARTURES_BOARD_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -957,6 +1019,7 @@ async function main(): Promise<void> {
     await runGuestbookAndFriendsChecks();
     await runYuiGuideChecks();
     await runWeatherChecks();
+    await runDeparturesChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

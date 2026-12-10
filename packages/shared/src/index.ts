@@ -667,3 +667,34 @@ export interface WeatherSyncStatus {
   lastSuccessAt: string;
   lastError: string;
 }
+
+// ==========================================
+// Departures board (#34): one timetable aggregated from notes, GitHub, NOW and projects
+// ==========================================
+
+/** Train class on the board: note = rapid, code = local, now = limited express, project = shinkansen. */
+export const DEPARTURE_KINDS = ['note', 'code', 'now', 'project'] as const;
+export type DepartureKind = (typeof DEPARTURE_KINDS)[number];
+
+export interface DepartureItem {
+  /** Stable key, e.g. `note:my-slug`. */
+  id: string;
+  kind: DepartureKind;
+  /** ISO timestamp the board sorts by (newest first). */
+  at: string;
+  /** 行先: note title, repo name, NOW headline or project title. */
+  title: string;
+  /** Secondary line: category, language, NOW body excerpt, subdomain label. */
+  detail: string;
+  /** Where a click goes: site-relative for notes / NOW, absolute https for repos / projects, '' for none. */
+  href: string;
+  /** 番線: fixed per kind so the same kind always arrives on the same track. */
+  track: number;
+  /** 備考 column. */
+  remark: string;
+}
+
+export interface DeparturesPayload {
+  items: DepartureItem[];
+  generatedAt: string;
+}

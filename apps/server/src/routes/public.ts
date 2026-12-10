@@ -32,6 +32,7 @@ import {
 } from '../services/engagement.js';
 import { getGitHubSnapshot, getNowStatus } from '../services/github.js';
 import { getWeatherPublic } from '../services/weather.js';
+import { DEPARTURES_CACHE_SECONDS, getDepartures } from '../services/departures.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -150,6 +151,36 @@ for (const action of ['view', 'like'] as const) {
     return c.json(payload);
   });
 }
+
+// Departures board (#34): aggregate once per host every 5 minutes at the edge.
+publicRoutes.get('/public/departures', async (c) => {
+  let cache: Cache | undefined;
+  try {
+    cache = (globalThis.caches as CacheStorage & { default?: Cache } | undefined)?.default;
+  } catch {
+    cache = undefined;
+  }
+  // Query strings never bust the cache
+  const cacheKey = new Request(new URL('/api/public/departures', c.req.url).toString());
+  const hit = await cache?.match(cacheKey).catch(() => undefined);
+  if (hit) return new Response(hit.body, hit);
+
+  const res = new Response(JSON.stringify(await getDepartures(c.env.DB)), {
+    headers: {
+      'Content-Type': 'application/json; charset=UTF-8',
+      'Cache-Control': `public, max-age=${DEPARTURES_CACHE_SECONDS}`,
+    },
+  });
+  if (cache) {
+    const put = cache.put(cacheKey, res.clone()).catch(() => undefined);
+    try {
+      c.executionCtx.waitUntil(put);
+    } catch {
+      await put; // no ExecutionContext (tests)
+    }
+  }
+  return res;
+});
 
 publicRoutes.get('/public/now', async (c) => {
   const [now, github] = await Promise.all([getNowStatus(c.env.DB), getGitHubSnapshot(c.env.DB)]);

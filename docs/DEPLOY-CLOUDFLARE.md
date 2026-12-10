@@ -92,6 +92,8 @@ npx wrangler r2 bucket create viikly-assets
   ```
   公开接口 `GET /api/public/weather` 只返回天气状态、气温、风速与 `label`，**不返回坐标**；快照超过 3 小时视为未知（`weather: null`），前端回退到默认天空。数据许可为 CC BY 4.0，前端展示时须保留接口返回的 `attribution` 文案。
 
+- **发车标 DEPARTURES（#34）**：`GET /api/public/departures` 把已发布手记、GitHub 公开仓库快照（#4）、NOW 状态与 `LIVE` 项目合并成一张按时间倒序的时刻表（最多 12 条），在边缘缓存 5 分钟。无需迁移、密钥或配置；后台改动最多 5 分钟后出现在发车标上。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash
