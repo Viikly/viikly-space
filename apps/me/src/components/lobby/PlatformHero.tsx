@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Copy, MapPin, Megaphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DEFAULT_MASCOT_DIALOGUES, type NowStatus, type ProfileConfig } from '@viikly/shared';
+import type { CompanionLine } from '../../hooks/useCompanionDirector';
 import { LINE } from '../../lib/lineConfig';
 import { ObservatoryCompanionArtwork } from './CompanionArtwork';
 import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
@@ -20,6 +21,9 @@ interface PlatformHeroProps {
   hour?: number;
   /** 后台 NOW 状态，驱动「运行情报」跑马灯 */
   now?: NowStatus | null;
+  /** 情境台词调度器挑出的一句（#45），优先显示在车内广播栏 */
+  companionLine?: CompanionLine | null;
+  onDismissCompanion?: () => void;
 }
 
 interface ParticleBurst {
@@ -41,6 +45,8 @@ export function PlatformHero({
   onMascotReact,
   hour = 12,
   now,
+  companionLine,
+  onDismissCompanion,
 }: PlatformHeroProps) {
   const [copied, setCopied] = useState(false);
   const [dialogueIdx, setDialogueIdx] = useState(0);
@@ -65,8 +71,13 @@ export function PlatformHero({
 
   const triggerMascotReaction = () => {
     onMascotReact?.();
+    if (companionLine) {
+      // 点击先收起情境台词，回到当前这句固定广播
+      onDismissCompanion?.();
+    } else {
+      setDialogueIdx((prev) => (prev + 1) % dialogues.length);
+    }
     setBounceSeq((prev) => prev + 1);
-    setDialogueIdx((prev) => (prev + 1) % dialogues.length);
 
     const seedBase = Date.now();
     // 一记和弦：音符呈扇形向上炸开
@@ -344,18 +355,30 @@ export function PlatformHero({
                 <div className="flex min-w-0 flex-1 items-center px-3 py-2.5">
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.p
-                      key={dialogueIdx}
+                      key={companionLine ? `c-${companionLine.id}` : dialogueIdx}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.2, ease: 'easeOut' }}
                       className="line-clamp-2 text-[13px] leading-snug font-medium text-slate-800 sm:text-sm"
                     >
-                      「{dialogues[dialogueIdx]}」
+                      「{companionLine ? companionLine.text : dialogues[dialogueIdx]}」
                     </motion.p>
                   </AnimatePresence>
                 </div>
                 <div className="flex shrink-0 flex-col items-end justify-center gap-1.5 border-l border-slate-200 px-3 py-2.5">
+                  {companionLine ? (
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 ring-1 ring-sky-200">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" />
+                        情境
+                      </span>
+                      <span className="font-mono-tech text-[10px] font-semibold tracking-wider text-slate-500">
+                        LIVE ▸
+                      </span>
+                    </>
+                  ) : (
+                  <>
                   <div className="flex items-center gap-1">
                     {dialogues.map((_, idx) => (
                       <span
@@ -369,6 +392,8 @@ export function PlatformHero({
                   <span className="font-mono-tech text-[10px] font-semibold tracking-wider text-slate-500">
                     {dialogueIdx + 1}/{dialogues.length} ▸
                   </span>
+                  </>
+                  )}
                 </div>
               </div>
             </div>

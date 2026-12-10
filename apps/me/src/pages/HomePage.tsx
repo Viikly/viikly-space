@@ -1,6 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MePublicPayload, NowPublicPayload, SpotlightPublicPayload } from '@viikly/shared';
+import type {
+  CompanionScript,
+  MePublicPayload,
+  NowPublicPayload,
+  SpotlightPublicPayload,
+  WeatherPublicPayload,
+} from '@viikly/shared';
 import { BackToTopButton } from '../components/anime/BackToTopButton';
 import { SpotlightModal } from '../components/anime/SpotlightModal';
 import { LobbyDeck } from '../components/decks/LobbyDeck';
@@ -8,6 +14,7 @@ import { LogDeck } from '../components/decks/LogDeck';
 import { NotesDeck } from '../components/decks/NotesDeck';
 import { RadarDeck } from '../components/decks/RadarDeck';
 import { WorksDeck } from '../components/decks/WorksDeck';
+import { BroadcastToast } from '../components/line/BroadcastToast';
 import { MobileRouteBar } from '../components/line/MobileRouteBar';
 import { RouteBar } from '../components/line/RouteBar';
 import { RouteMapOverlay } from '../components/line/RouteMapOverlay';
@@ -15,6 +22,7 @@ import { StationSignFooter } from '../components/line/StationSignFooter';
 import { STATION_TRANSITION_TIMING, StationTransition } from '../components/line/StationTransition';
 import { SkyStage } from '../components/sky/SkyStage';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
+import { useCompanionDirector } from '../hooks/useCompanionDirector';
 import { usePublicJson } from '../hooks/usePublicJson';
 import { apiUrl } from '../lib/api';
 import {
@@ -26,9 +34,12 @@ import { STATIONS } from '../lib/lineConfig';
 import { getAdjacentStations, type ObservatoryDeck, useObservatoryRouter } from '../lib/router';
 import {
   getLocalHour,
+  isWeatherManual,
+  mapLiveCondition,
   persistWeather,
   readInitialWeather,
   readSkyOverrideFromUrl,
+  setWeatherManual,
   type Weather,
 } from '../lib/skyClock';
 
@@ -65,10 +76,25 @@ export function HomePage() {
   } | null>(null);
 
   const nowPayload = usePublicJson<NowPublicPayload>('/api/public/now');
+  const weatherPayload = usePublicJson<WeatherPublicPayload>('/api/public/weather');
+  const companionScript = usePublicJson<CompanionScript>('/api/public/companion-script');
+  const liveWeather = weatherPayload?.enabled ? weatherPayload.weather : null;
+  const [weatherManual, setWeatherManualState] = useState<boolean>(isWeatherManual);
 
   const timersRef = useRef<number[]>([]);
   const { route, navigateDeck, navigateNote } = useObservatoryRouter();
   const hour = overrideHour ?? liveHour;
+
+  const activeStation = STATIONS.find((s) => s.deck === route.deck);
+  const readingNote = route.noteSlug ? data.notes.find((n) => n.slug === route.noteSlug) : undefined;
+  const companion = useCompanionDirector({
+    script: companionScript,
+    enabled: data.profile.mascotEnabled !== false,
+    ownerName: data.profile.name,
+    sectionName: activeStation && activeStation.deck !== 'lobby' ? activeStation.zh : null,
+    readingNoteTitle: readingNote?.title ?? null,
+    weatherCondition: liveWeather?.condition,
+  });
   const isLive = overrideHour === null;
 
   useEffect(() => {
@@ -87,9 +113,21 @@ export function HomePage() {
     };
   }, []);
 
+  // 实况天气：没有手动选过时跟随真实天气（雨 → 太阳雨场景）
+  useEffect(() => {
+    if (liveWeather && !weatherManual) setWeather(mapLiveCondition(liveWeather.condition));
+  }, [liveWeather, weatherManual]);
+
   const handleSelectWeather = useCallback((nextWeather: Weather) => {
     setWeather(nextWeather);
     persistWeather(nextWeather);
+    setWeatherManual(true);
+    setWeatherManualState(true);
+  }, []);
+
+  const handleRestoreLiveWeather = useCallback(() => {
+    setWeatherManual(false);
+    setWeatherManualState(false);
   }, []);
 
   const handleToggleSound = useCallback(() => {
@@ -268,6 +306,11 @@ export function HomePage() {
                 onOpenNote={(slug) => navigateNote(slug)}
                 onPunchTicket={() => playTicketPunch(soundEnabled)}
                 nowPayload={nowPayload}
+                liveWeather={liveWeather}
+                weatherManual={weatherManual}
+                onRestoreLiveWeather={handleRestoreLiveWeather}
+                companionLine={companion.line}
+                onDismissCompanion={companion.dismiss}
               />
             ) : null}
 
@@ -306,6 +349,14 @@ export function HomePage() {
       <MobileRouteBar activeDeck={route.deck} onSelectDeck={handleSelectDeck} />
 
       <StationTransition transition={transition} />
+
+      {route.deck !== 'lobby' ? (
+        <BroadcastToast
+          line={companion.line}
+          speaker={(data.profile.mascotName || '').trim() || 'Observatory Guide'}
+          onDismiss={companion.dismiss}
+        />
+      ) : null}
 
       <RouteMapOverlay
         open={routeMapOpen}

@@ -1,4 +1,5 @@
-import type { MePublicPayload, NowPublicPayload } from '@viikly/shared';
+import type { MePublicPayload, NowPublicPayload, WeatherNow } from '@viikly/shared';
+import type { CompanionLine } from '../../hooks/useCompanionDirector';
 import type { ObservatoryDeck } from '../../lib/router';
 import type { Weather } from '../../lib/skyClock';
 import { DailyTicket } from '../lobby/DailyTicket';
@@ -22,6 +23,11 @@ interface LobbyDeckProps {
   onMascotReact?: () => void;
   onPunchTicket: () => void;
   nowPayload: NowPublicPayload | null;
+  liveWeather: WeatherNow | null;
+  weatherManual: boolean;
+  onRestoreLiveWeather: () => void;
+  companionLine: CompanionLine | null;
+  onDismissCompanion: () => void;
 }
 
 export function LobbyDeck({
@@ -38,6 +44,11 @@ export function LobbyDeck({
   onMascotReact,
   onPunchTicket,
   nowPayload,
+  liveWeather,
+  weatherManual,
+  onRestoreLiveWeather,
+  companionLine,
+  onDismissCompanion,
 }: LobbyDeckProps) {
   return (
     <div className="flex flex-col gap-10 sm:gap-12">
@@ -49,6 +60,8 @@ export function LobbyDeck({
         onMascotReact={onMascotReact}
         hour={hour}
         now={nowPayload?.now}
+        companionLine={companionLine}
+        onDismissCompanion={onDismissCompanion}
       />
 
       {/* Row 2: Daily Ticket (7 cols) + Today's Operations (5 cols) */}
@@ -67,6 +80,9 @@ export function LobbyDeck({
             onRestoreLive={onRestoreLive}
             weather={weather}
             onSelectWeather={onSelectWeather}
+            liveWeather={liveWeather}
+            weatherManual={weatherManual}
+            onRestoreLiveWeather={onRestoreLiveWeather}
           />
         </div>
       </section>

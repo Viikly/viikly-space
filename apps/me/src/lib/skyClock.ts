@@ -219,3 +219,42 @@ export const WEATHER_OPTIONS: Array<{
   { id: 'rain', zhLabel: '太阳雨', enLabel: 'SUN SHOWER', hint: '斜落银色雨丝 · 地面水环涟漪' },
   { id: 'petals', zhLabel: '放课后', enLabel: 'PETALS', hint: '樱色花瓣旋转飘落 · 温暖光尘' },
 ];
+
+// ===== 实况天气（#36）=====
+const WEATHER_MANUAL_KEY = 'viikly_me_weather_manual';
+
+/** 实况天气 → 天空舞台现有的雨景；雪 / 雾 / 多云暂按晴天渲染，胶囊里仍显示真实天气 */
+export function mapLiveCondition(condition: string | undefined): Weather {
+  return condition === 'rain' || condition === 'heavy-rain' ? 'rain' : 'clear';
+}
+
+export const LIVE_CONDITION_ZH: Record<string, string> = {
+  clear: '晴',
+  cloudy: '多云',
+  rain: '小雨',
+  'heavy-rain': '大雨',
+  snow: '雪',
+  fog: '雾',
+};
+
+/** URL 里指定了 ?sky=rain 等，或本次会话里手动选过天气：不再跟随实况 */
+export function isWeatherManual(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const sky = new URLSearchParams(window.location.search).get('sky')?.toLowerCase().trim();
+    if (sky === 'rain' || sky === 'petals' || sky === 'afterschool') return true;
+    return window.sessionStorage.getItem(WEATHER_MANUAL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setWeatherManual(manual: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (manual) window.sessionStorage.setItem(WEATHER_MANUAL_KEY, '1');
+    else window.sessionStorage.removeItem(WEATHER_MANUAL_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}

@@ -1,6 +1,7 @@
-import { Clock, CloudRain, Compass, Sparkles, Sun } from 'lucide-react';
+import { Clock, CloudRain, Compass, Radio, RotateCcw, Sparkles, Sun } from 'lucide-react';
+import type { WeatherNow } from '@viikly/shared';
 import { useEffect, useState } from 'react';
-import { interpolateSky, WEATHER_OPTIONS, type Weather } from '../../lib/skyClock';
+import { interpolateSky, LIVE_CONDITION_ZH, mapLiveCondition, WEATHER_OPTIONS, type Weather } from '../../lib/skyClock';
 import { TimeDial } from '../line/TimeDial';
 
 interface TodayOperationsProps {
@@ -10,6 +11,10 @@ interface TodayOperationsProps {
   onRestoreLive: () => void;
   weather: Weather;
   onSelectWeather: (weather: Weather) => void;
+  /** 后台开启实况天气且数据新鲜时才有值 */
+  liveWeather?: WeatherNow | null;
+  weatherManual?: boolean;
+  onRestoreLiveWeather?: () => void;
 }
 
 function formatZoneShort(date: Date, timeZone: string): string {
@@ -32,6 +37,9 @@ export function TodayOperations({
   onRestoreLive,
   weather,
   onSelectWeather,
+  liveWeather,
+  weatherManual = false,
+  onRestoreLiveWeather,
 }: TodayOperationsProps) {
   const [now, setNow] = useState<Date>(() => new Date());
 
@@ -84,6 +92,42 @@ export function TodayOperations({
               </p>
             </div>
           </div>
+
+          {/* 実況 · Live weather capsule (#36) */}
+          {liveWeather ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-sky-50/70 px-3 py-2">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-800">
+                <Radio className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                <span className="font-mono-tech text-[10px] font-semibold text-sky-700">現在</span>
+                <span>
+                  {LIVE_CONDITION_ZH[liveWeather.condition] ?? '晴'} {Math.round(liveWeather.temperatureC)}°C
+                </span>
+                {liveWeather.label ? (
+                  <span className="truncate font-medium text-slate-500">· {liveWeather.label}</span>
+                ) : null}
+              </span>
+              {weatherManual && mapLiveCondition(liveWeather.condition) !== weather ? (
+                <button
+                  type="button"
+                  onClick={onRestoreLiveWeather}
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-white px-2 py-0.5 text-[10px] font-bold text-sky-700 hover:border-sky-500"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  回到实况
+                </button>
+              ) : (
+                <span className="font-mono-tech text-[10px] font-semibold text-emerald-600">● LIVE</span>
+              )}
+              <a
+                href="https://open-meteo.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono-tech w-full text-[9px] text-slate-400 hover:text-sky-600"
+              >
+                Weather data by Open-Meteo.com (CC BY 4.0)
+              </a>
+            </div>
+          ) : null}
 
           {/* Quick Weather Selector */}
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
