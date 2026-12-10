@@ -76,6 +76,13 @@ npx wrangler r2 bucket create viikly-assets
 
 - **晴空留言 / 星轨友链（#31 / #32）**：同样通过上面的 `migrations apply` 创建 `guestbook_messages` 与 `friend_links` 表。留言提交依赖 `NOTES_ENGAGEMENT_SECRET`（访客指纹）与 Turnstile 两项配置，任一缺失时提交接口一律返回 `503`，公开读取不受影响。
 
+- **晴空向导 YUI GUIDE（#48）**：迁移 `0003` 创建 `ai_daily_usage` 全局日计数表。功能默认关闭，需同时满足：
+  1. `wrangler.jsonc` 加入 `"ai": { "binding": "AI" }`；
+  2. `vars` 中设置 `"YUI_GUIDE_ENABLED": "true"`，可选 `"YUI_GUIDE_MODEL"`（默认 `@cf/qwen/qwen3-30b-a3b-fp8`）与 `"YUI_GUIDE_DAILY_LIMIT"`（默认 `50` 次/天）；
+  3. Turnstile 已配置。
+
+  **上线前先实测 Neurons**：临时把日配额设为 `5`，在本地 `npx wrangler dev --remote` 或预览环境用真实中文问题请求 5 次，再到 Dashboard → **AI → Workers AI → Usage** 查看消耗，按「每日 10,000 Neurons 免费额度 ÷ 单次消耗 × 0.5」取整设置最终日配额。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash
