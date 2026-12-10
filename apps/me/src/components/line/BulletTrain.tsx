@@ -27,7 +27,7 @@ interface BulletTrainProps {
 /**
  * 插画版车厢（可选）。放入 public/images/train/ 后在这里填上路径即可启用；
  * 每张图是一节车厢的侧视图：透明底、车头朝左、上沿贴车顶、下沿贴车轮底，
- * 宽高比约 300:68（如 2200×500），不含受电弓（受电弓仍由 SVG 画，保证贴合接触网）。
+ * 宽高比约 5.5:1（上沿含车端导流罩），不含受电弓（受电弓仍由 SVG 画，保证贴合接触网）。
  * 图片加载失败时自动回退到下面的 SVG 赛璐璐版。
  */
 export const TRAIN_SPRITES: { head: string; mid: string; tail?: string } | null = {
@@ -35,13 +35,16 @@ export const TRAIN_SPRITES: { head: string; mid: string; tail?: string } | null 
   mid: '/images/train/mid.webp',
 };
 
-const SPRITE_TOP = 12;
+/** 每节车厢占的宽度：插画车厢更长（约 5.5:1），SVG 兜底版会横向拉伸到同样宽度 */
+export const SLOT_W = TRAIN_SPRITES ? 390 : CAR_W;
 
-/** 插画里车窗左缘的位置（车厢坐标，0–300），夜间在这些位置叠暖光 */
+/** 插画上沿（含车端顶部导流罩）到轨面 */
+const SPRITE_TOP = 8.8;
+
+/** 插画里车窗左缘的位置（车厢坐标，0–SLOT_W），夜间在这些位置叠暖光 */
 function spriteWindows(head: boolean): number[] {
-  const px = head ? [678, 9, 74] : [225, 12, 75.6];
-  const scale = CAR_W / 1324;
-  return Array.from({ length: px[1] }, (_, i) => (px[0] + i * px[2]) * scale);
+  const [start, count, step] = head ? [157.2, 11, 17.14] : [51.7, 17, 17.2];
+  return Array.from({ length: count }, (_, i) => start + i * step);
 }
 const SPRITE_H = TRAIN_H - SPRITE_TOP;
 
@@ -87,7 +90,7 @@ function useSpritesReady(): boolean {
 }
 
 export function trainWidth(cars: number): number {
-  return cars * CAR_W + (cars - 1) * CAR_GAP;
+  return cars * SLOT_W + (cars - 1) * CAR_GAP;
 }
 
 const NOSE_PATH =
@@ -134,12 +137,12 @@ export function BulletTrain({
       // 有专门尾车图时不再镜像（外层已做了镜像，这里再翻回来）
       const unflip = mirrored && sprites.tail;
       return (
-        <g transform={unflip ? `translate(${CAR_W} 0) scale(-1 1)` : undefined}>
+        <g transform={unflip ? `translate(${SLOT_W} 0) scale(-1 1)` : undefined}>
           <image
             href={href}
             x={0}
             y={SPRITE_TOP}
-            width={CAR_W}
+            width={SLOT_W}
             height={SPRITE_H}
             preserveAspectRatio="none"
             style={lit ? { filter: 'brightness(0.7) saturate(0.85) hue-rotate(-6deg)' } : undefined}
@@ -149,9 +152,9 @@ export function BulletTrain({
                 <rect
                   key={x}
                   x={x}
-                  y={31.4}
-                  width={9.4}
-                  height={9.6}
+                  y={31.2}
+                  width={9.6}
+                  height={10.4}
                   rx={2.4}
                   fill="#FFD98A"
                   opacity={0.55}
@@ -278,17 +281,21 @@ export function BulletTrain({
   };
 
   const nodes = Array.from({ length: cars }, (_, i) => {
-    const ox = i * (CAR_W + CAR_GAP);
+    const ox = i * (SLOT_W + CAR_GAP);
     const isHead = i === 0;
     const isTail = i === cars - 1 && cars > 1;
     const hasPanto = cars > 2 && (i === 2 || i === cars - 3);
     return (
       <g key={i} transform={`translate(${ox} 0)`}>
-        {isTail ? (
-          <g transform={`translate(${CAR_W} 0) scale(-1 1)`}>{car('head', i, true)}</g>
-        ) : (
-          car(isHead ? 'head' : 'mid', i)
-        )}
+        <g transform={!sprites && SLOT_W !== CAR_W ? `scale(${SLOT_W / CAR_W} 1)` : undefined}>
+          {isTail ? (
+            <g transform={`translate(${sprites ? SLOT_W : CAR_W} 0) scale(-1 1)`}>
+              {car('head', i, true)}
+            </g>
+          ) : (
+            car(isHead ? 'head' : 'mid', i)
+          )}
+        </g>
         {hasPanto ? (
           <g>
             {/* 导流罩 + 低矮单臂受电弓 */}
@@ -300,9 +307,9 @@ export function BulletTrain({
           </g>
         ) : null}
         {i < cars - 1 ? (
-          <rect x={CAR_W - 1} y={15} width={CAR_GAP + 2} height={46} rx={1.5} fill="#B8C4D2" />
+          <rect x={SLOT_W - 1} y={15} width={CAR_GAP + 2} height={46} rx={1.5} fill="#B8C4D2" />
         ) : null}
-        {isTail && !sprites ? <ellipse cx={CAR_W - 18} cy={50} rx={4} ry={1.6} fill="#F87171" /> : null}
+        {isTail && !sprites ? <ellipse cx={SLOT_W - 18} cy={50} rx={4} ry={1.6} fill="#F87171" /> : null}
       </g>
     );
   });

@@ -1,4 +1,7 @@
-import { BulletTrain } from './BulletTrain';
+import { BulletTrain, PANTO_TOP, TRAIN_H, trainWidth } from './BulletTrain';
+
+const GLYPH_W = 80;
+const GLYPH_H = (GLYPH_W * (TRAIN_H - PANTO_TOP + 2)) / trainWidth(2);
 
 export function TrainGlyph({ className = '' }: { className?: string }) {
   // 导航条上的小电车：复用正式车体（2 节编组），保证与 Hero 中的电车一致
@@ -6,7 +9,7 @@ export function TrainGlyph({ className = '' }: { className?: string }) {
     <BulletTrain
       cars={2}
       className={className}
-      style={{ width: 76, height: 11.9, overflow: 'visible', display: 'block' }}
+      style={{ width: GLYPH_W, height: GLYPH_H, overflow: 'visible', display: 'block' }}
     />
   );
 }
