@@ -14,6 +14,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : 'list',
   outputDir: 'test-results',
   expect: {
+    // Capturing a 1280×800 software-WebGL frame on a shared CI runner can exceed the 5 s default
+    timeout: 30_000,
     toHaveScreenshot: {
       // Software WebGL (SwiftShader) and font hinting can differ slightly between runners
       maxDiffPixelRatio: 0.02,
