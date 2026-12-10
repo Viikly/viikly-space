@@ -20,6 +20,15 @@ import {
   sanitizeAnswer,
 } from '../src/services/guide.js';
 import type { AppBindings } from '../src/env.js';
+import { WeatherConfigSchema } from '@viikly/shared';
+import {
+  OPEN_METEO_URL,
+  getWeatherPublic,
+  getWeatherSyncStatus,
+  mapWeatherCode,
+  syncWeather,
+} from '../src/services/weather.js';
+import { setConfigValue } from '../src/db/database.js';
 import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../src/services/github.js';
 import type { NoteItem } from '@viikly/shared';
 import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
@@ -864,6 +873,75 @@ async function runYuiGuideChecks(): Promise<void> {
   console.log('[11/11] YUI_GUIDE_QUOTA_AND_FILTER_OK');
 }
 
+async function runWeatherChecks(): Promise<void> {
+  // WMO code mapping
+  assert.equal(mapWeatherCode(0), 'clear');
+  assert.equal(mapWeatherCode(3), 'cloudy');
+  assert.equal(mapWeatherCode(45), 'fog');
+  assert.equal(mapWeatherCode(61), 'rain');
+  assert.equal(mapWeatherCode(65), 'heavy-rain');
+  assert.equal(mapWeatherCode(95), 'heavy-rain');
+  assert.equal(mapWeatherCode(73), 'snow');
+  assert.equal(mapWeatherCode(99), 'heavy-rain');
+
+  // City-level precision only: coordinates are rounded to 2 decimals (~1 km)
+  const cfg = WeatherConfigSchema.parse({ enabled: true, label: '上海', latitude: 31.230416, longitude: 121.473701 });
+  assert.equal(cfg.latitude, 31.23);
+  assert.equal(cfg.longitude, 121.47);
+  assert.equal(WeatherConfigSchema.safeParse({ latitude: 91, longitude: 0 }).success, false);
+  assert.equal(WeatherConfigSchema.parse({}).enabled, false, 'weather is off by default');
+
+  const db = createSqliteD1();
+  const now = new Date('2026-06-15T04:30:00Z');
+  let calls = 0;
+  let lastUrl = '';
+  const okFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    calls++;
+    lastUrl = String(url);
+    assert.equal(init?.redirect, 'error');
+    return new Response(
+      JSON.stringify({ current: { time: '2026-06-15T04:15', temperature_2m: 27.46, weather_code: 61, wind_speed_10m: 9.04, is_day: 1 } })
+    );
+  }) as typeof fetch;
+
+  // Disabled → no outbound request, public payload says disabled
+  assert.equal((await syncWeather(db, okFetch, now)).skipped, true);
+  assert.equal(calls, 0);
+  assert.deepEqual((await getWeatherPublic(db, now)).weather, null);
+
+  await setConfigValue(db, 'weather_config', cfg);
+  await syncWeather(db, okFetch, now);
+  assert.equal(calls, 1);
+  assert.ok(lastUrl.startsWith(`${OPEN_METEO_URL}?`));
+  assert.ok(lastUrl.includes('latitude=31.23') && lastUrl.includes('longitude=121.47'));
+  let pub = await getWeatherPublic(db, now);
+  assert.equal(pub.enabled, true);
+  assert.equal(pub.weather?.condition, 'rain');
+  assert.equal(pub.weather?.temperatureC, 27.5);
+  assert.equal(pub.weather?.observedAt, '2026-06-15T04:15:00.000Z');
+  assert.ok(pub.attribution.includes('Open-Meteo'));
+  assert.ok(!JSON.stringify(pub).includes('31.23'), 'coordinates never leak to the public payload');
+
+  // Upstream failure keeps the last good snapshot and records the error
+  const badFetch = (async () => new Response('nope', { status: 503 })) as typeof fetch;
+  const later = new Date(now.getTime() + 30 * 60 * 1000);
+  const status = await syncWeather(db, badFetch, later);
+  assert.equal(status.lastError, 'Open-Meteo responded with HTTP 503');
+  assert.equal(status.lastSuccessAt, now.toISOString());
+  assert.equal((await getWeatherSyncStatus(db)).lastAttemptAt, later.toISOString());
+  assert.equal((await getWeatherPublic(db, later)).weather?.condition, 'rain');
+
+  // Malformed upstream body is rejected
+  const junkFetch = (async () => new Response(JSON.stringify({ current: { weather_code: 'x' } }))) as typeof fetch;
+  assert.equal((await syncWeather(db, junkFetch, later)).lastError, 'Open-Meteo response missing current weather');
+
+  // Stale snapshot (> 3 h) degrades to unknown instead of showing old weather
+  pub = await getWeatherPublic(db, new Date(now.getTime() + 4 * 60 * 60 * 1000));
+  assert.equal(pub.enabled, true);
+  assert.equal(pub.weather, null);
+  console.log('[12/12] WEATHER_SYNC_AND_PRIVACY_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -878,6 +956,7 @@ async function main(): Promise<void> {
     await runNoteEngagementAndFeedChecks();
     await runGuestbookAndFriendsChecks();
     await runYuiGuideChecks();
+    await runWeatherChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

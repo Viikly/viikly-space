@@ -618,3 +618,52 @@ export interface AiUsageInsights {
   limit: number;
   last7Days: Array<{ day: string; count: number }>;
 }
+
+// ==========================================
+// Live weather (#36 backend)
+// ==========================================
+
+export const WEATHER_CONDITIONS = ['clear', 'cloudy', 'rain', 'heavy-rain', 'snow', 'fog'] as const;
+export type WeatherCondition = (typeof WEATHER_CONDITIONS)[number];
+
+/** Coordinates are rounded to 2 decimals (~1 km): city level only, never a home address. */
+const coarseCoordinate = (limit: number) =>
+  z
+    .number()
+    .min(-limit)
+    .max(limit)
+    .transform((v) => Math.round(v * 100) / 100);
+
+export const WeatherConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** Public label shown next to the weather, e.g. a city or a fictional station name. */
+  label: z.string().trim().max(40).default(''),
+  latitude: coarseCoordinate(90).default(0),
+  longitude: coarseCoordinate(180).default(0),
+});
+export type WeatherConfig = z.infer<typeof WeatherConfigSchema>;
+
+export interface WeatherNow {
+  condition: WeatherCondition;
+  /** WMO weather interpretation code from Open-Meteo. */
+  weatherCode: number;
+  temperatureC: number;
+  windSpeedKmh: number;
+  isDay: boolean;
+  label: string;
+  observedAt: string;
+  fetchedAt: string;
+}
+
+export interface WeatherPublicPayload {
+  enabled: boolean;
+  /** null when disabled, never fetched or older than the freshness window: render clear sky. */
+  weather: WeatherNow | null;
+  attribution: string;
+}
+
+export interface WeatherSyncStatus {
+  lastAttemptAt: string;
+  lastSuccessAt: string;
+  lastError: string;
+}

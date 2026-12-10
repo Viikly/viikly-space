@@ -8,6 +8,7 @@ import {
   NoteInputSchema,
   type NowStatus,
   NowStatusInputSchema,
+  WeatherConfigSchema,
   PortalConfigSchema,
   ProfileConfigSchema,
   ProjectInputSchema,
@@ -49,6 +50,12 @@ import {
 } from '../db/database.js';
 import { type AppEnv, getAdminSecret, getR2PublicBaseUrl } from '../env.js';
 import { communityAdminRoutes } from './community.js';
+import {
+  WEATHER_REFRESH_COOLDOWN_MS,
+  getWeatherConfig,
+  getWeatherSyncStatus,
+  syncWeather,
+} from '../services/weather.js';
 import {
   MANUAL_REFRESH_COOLDOWN_MS,
   getGitHubSnapshot,
@@ -343,6 +350,31 @@ adminRoutes.post('/github/refresh', async (c) => {
     return c.json({ error: `请 ${retryAfter} 秒后再刷新`, status: current }, 429);
   }
   const status = await syncGitHubActivity(c.env.DB, c.env, 'manual');
+  return c.json({ status }, status.lastError ? 502 : 200);
+});
+
+// --- Live weather (#36) ---
+adminRoutes.get('/config/weather', async (c) => {
+  const [config, status] = await Promise.all([getWeatherConfig(c.env.DB), getWeatherSyncStatus(c.env.DB)]);
+  return c.json({ config, status });
+});
+
+adminRoutes.put('/config/weather', async (c) => {
+  const parsed = await parseJson(c.req.raw, WeatherConfigSchema);
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+  return c.json(await setConfigValue(c.env.DB, 'weather_config', parsed.data));
+});
+
+adminRoutes.post('/weather/refresh', async (c) => {
+  const current = await getWeatherSyncStatus(c.env.DB);
+  const last = Date.parse(current.lastAttemptAt);
+  if (Number.isFinite(last) && Date.now() - last < WEATHER_REFRESH_COOLDOWN_MS) {
+    const retryAfter = Math.ceil((WEATHER_REFRESH_COOLDOWN_MS - (Date.now() - last)) / 1000);
+    c.header('Retry-After', String(retryAfter));
+    return c.json({ error: `请 ${retryAfter} 秒后再刷新`, status: current }, 429);
+  }
+  const status = await syncWeather(c.env.DB);
+  if (status.skipped) return c.json({ error: '天气功能未启用', status }, 409);
   return c.json({ status }, status.lastError ? 502 : 200);
 });
 

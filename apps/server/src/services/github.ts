@@ -8,6 +8,9 @@ import {
 import { getConfigValue, setConfigValue } from '../db/database.js';
 import type { AppBindings } from '../env.js';
 
+/** Must match the first entry of `triggers.crons` in wrangler.jsonc (the worker entry may only export handlers). */
+export const GITHUB_CRON = '17 */6 * * *';
+
 export const GITHUB_GRAPHQL_URL = 'https://api.github.com/graphql';
 const FETCH_TIMEOUT_MS = 10_000;
 export const MANUAL_REFRESH_COOLDOWN_MS = 60_000;
