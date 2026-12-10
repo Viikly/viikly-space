@@ -180,6 +180,58 @@
   }
 }
 
+/* 看板娘氛围层：音符飘出、闪光、轨道环流动 */
+@keyframes aura-note {
+  0% {
+    transform: translate(0, 0) scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(1.05) rotate(14deg);
+    opacity: 0;
+  }
+}
+.aura-note {
+  opacity: 0;
+  animation: aura-note 7s ease-out infinite;
+}
+@keyframes aura-spark {
+  0%,
+  100% {
+    transform: scale(0.3) rotate(0deg);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1) rotate(45deg);
+    opacity: 1;
+  }
+}
+.aura-spark {
+  opacity: 0;
+  animation: aura-spark 5s ease-in-out infinite;
+}
+@keyframes aura-orbit {
+  to {
+    stroke-dashoffset: -90;
+  }
+}
+.aura-orbit {
+  animation: aura-orbit 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aura-note,
+  .aura-spark {
+    animation: none;
+    opacity: 0.85;
+  }
+  .aura-orbit {
+    animation: none;
+  }
+}
+
 /* 跳跃中的立绘：脚下投影随上浮缩小变淡 */
 @keyframes tachie-shadow {
   0%,

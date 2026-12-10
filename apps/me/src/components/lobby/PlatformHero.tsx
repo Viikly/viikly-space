@@ -1,13 +1,19 @@
-import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Copy, MapPin, Megaphone } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from '@viikly/shared';
-import { LINE } from '../../lib/lineConfig';
-import { ObservatoryCompanionArtwork } from './CompanionArtwork';
-import { SPRING_GENTLE, SPRING_SNAPPY } from '../fui/MotionTokens';
-import { LedBoard } from '../line/LedBoard';
-import { StationBadge } from '../line/StationBadge';
-import { SkyViaduct } from './SkyViaduct';
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, Check, Copy, MapPin, Megaphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { DEFAULT_MASCOT_DIALOGUES, type ProfileConfig } from "@viikly/shared";
+import { LINE } from "../../lib/lineConfig";
+import { ObservatoryCompanionArtwork } from "./CompanionArtwork";
+import { SPRING_GENTLE, SPRING_SNAPPY } from "../fui/MotionTokens";
+import { LedBoard } from "../line/LedBoard";
+import { StationBadge } from "../line/StationBadge";
+import { SkyViaduct } from "./SkyViaduct";
+import {
+  auraTone,
+  MascotAuraBack,
+  MascotAuraFront,
+  rimFilter,
+} from "./MascotAura";
 
 interface PlatformHeroProps {
   profile: ProfileConfig;
@@ -26,8 +32,8 @@ interface ParticleBurst {
   rot: number;
 }
 
-const BURST_GLYPHS = ['✦', '◇', '♪', '✧', '○'];
-const ROLE_SEG_COLORS = ['#0EA5E9', '#10B981', '#F59E0B', '#6366F1'];
+const BURST_GLYPHS = ["✦", "◇", "♪", "✧", "○"];
+const ROLE_SEG_COLORS = ["#0EA5E9", "#10B981", "#F59E0B", "#6366F1"];
 
 export function PlatformHero({
   profile,
@@ -50,9 +56,10 @@ export function PlatformHero({
       : DEFAULT_MASCOT_DIALOGUES;
 
   const mascotEnabled = profile.mascotEnabled !== false;
-  const mascotImageSrc = (profile.mascotImageUrl || '').trim();
+  const tone = auraTone(hour);
+  const mascotImageSrc = (profile.mascotImageUrl || "").trim();
   const hasValidCustomImage = Boolean(mascotImageSrc) && !imageError;
-  const mascotLabel = (profile.mascotName || '').trim() || 'Observatory Guide';
+  const mascotLabel = (profile.mascotName || "").trim() || "Observatory Guide";
 
   useEffect(() => {
     setImageError(false);
@@ -62,7 +69,7 @@ export function PlatformHero({
     onMascotReact();
     setBounceSeq((prev) => prev + 1);
     setDialogueIdx((prev) =>
-      bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length
+      bubbleVisible ? (prev + 1) % dialogues.length : prev % dialogues.length,
     );
     setBubbleVisible(true);
 
@@ -84,7 +91,7 @@ export function PlatformHero({
     setNoteBursts((prev) => [...prev.slice(-10), ...spawned]);
     window.setTimeout(() => {
       setNoteBursts((prev) =>
-        prev.filter((item) => item.id < seedBase || item.id >= seedBase + 5)
+        prev.filter((item) => item.id < seedBase || item.id >= seedBase + 5),
       );
     }, 1150);
   };
@@ -112,7 +119,7 @@ export function PlatformHero({
         animate={{ opacity: 1, x: 0 }}
         transition={SPRING_GENTLE}
         className="relative order-2 flex flex-col justify-center md:order-1 md:col-span-6 lg:pl-7"
-        style={{ filter: 'drop-shadow(0 1px 12px rgba(255, 255, 255, 0.92))' }}
+        style={{ filter: "drop-shadow(0 1px 12px rgba(255, 255, 255, 0.92))" }}
       >
         {/* Vertical Kana Margin Accent (lg+) */}
         <span
@@ -170,7 +177,10 @@ export function PlatformHero({
             >
               <span
                 className="h-1 w-2.5 rounded-full"
-                style={{ backgroundColor: ROLE_SEG_COLORS[idx % ROLE_SEG_COLORS.length] }}
+                style={{
+                  backgroundColor:
+                    ROLE_SEG_COLORS[idx % ROLE_SEG_COLORS.length],
+                }}
               />
               <span>{role}</span>
             </span>
@@ -248,7 +258,7 @@ export function PlatformHero({
             aria-label={`与${mascotLabel}互动查看车内广播`}
             onClick={triggerMascotReaction}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
+              if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 triggerMascotReaction();
               }
@@ -256,12 +266,21 @@ export function PlatformHero({
             className="group/mascot relative z-10 flex h-full w-full cursor-pointer items-end justify-center pb-[26px] select-none focus:outline-none sm:pb-[30px]"
           >
             {/* Floating Particle Burst */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-30"
+            >
               <AnimatePresence>
                 {noteBursts.map((note) => (
                   <motion.span
                     key={note.id}
-                    initial={{ opacity: 0.95, x: 0, y: 0, scale: 0.75, rotate: 0 }}
+                    initial={{
+                      opacity: 0.95,
+                      x: 0,
+                      y: 0,
+                      scale: 0.75,
+                      rotate: 0,
+                    }}
                     animate={{
                       opacity: 0,
                       x: note.dx,
@@ -270,7 +289,7 @@ export function PlatformHero({
                       rotate: note.rot,
                     }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 1.05, ease: 'easeOut' }}
+                    transition={{ duration: 1.05, ease: "easeOut" }}
                     className="absolute top-[34%] left-1/2 text-base font-bold text-sky-600 drop-shadow-xs"
                   >
                     {note.glyph}
@@ -333,24 +352,30 @@ export function PlatformHero({
                     aria-hidden="true"
                     className="animate-tachie-shadow pointer-events-none absolute right-[14%] bottom-[-74px] h-[14px] w-[160px] rounded-[50%] bg-slate-900/25 blur-[6px]"
                   />
-                  <img
-                    data-hero-tachie="true"
-                    src={mascotImageSrc}
-                    alt={`${mascotLabel} 立绘`}
-                    onError={() => setImageError(true)}
-                    draggable={false}
-                    className="animate-tachie-breathe relative max-h-[100%] w-auto max-w-[62%] shrink-0 object-contain object-bottom drop-shadow-[0_18px_28px_rgba(14,80,140,0.22)] select-none md:max-w-[70%]"
-                  />
+                  <div className="animate-tachie-breathe relative flex h-full max-w-[62%] items-end md:max-w-[70%]">
+                    <MascotAuraBack tone={tone} />
+                    <img
+                      data-hero-tachie="true"
+                      src={mascotImageSrc}
+                      alt={`${mascotLabel} 立绘`}
+                      onError={() => setImageError(true)}
+                      draggable={false}
+                      className="relative max-h-[100%] w-auto max-w-full object-contain object-bottom select-none"
+                      style={{ filter: rimFilter(tone) }}
+                    />
+                    <MascotAuraFront tone={tone} />
+                  </div>
                 </div>
               ) : (
                 <div className="pb-2">
-                  <ObservatoryCompanionArtwork label={mascotLabel.toUpperCase()} />
+                  <ObservatoryCompanionArtwork
+                    label={mascotLabel.toUpperCase()}
+                  />
                 </div>
               )}
             </motion.div>
           </div>
         ) : null}
-
       </motion.div>
 
       <SkyViaduct lit={hour >= 18.4 || hour < 5.6} />
