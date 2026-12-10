@@ -19,7 +19,7 @@ import {
   type TimelineItem,
 } from '@viikly/shared';
 
-export type ConfigKey = 'compliance' | 'portal' | 'profile';
+export type ConfigKey = 'compliance' | 'portal' | 'profile' | 'now' | 'github_activity' | 'github_sync';
 
 const FALLBACK_COMPLIANCE: SiteComplianceConfig = {
   siteName: 'Viikly Space',

@@ -556,6 +556,44 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.equal(meAuth.authenticated, true);
     console.log('[5/7] WRANGLER_AUTH_HOST_ONLY_COOKIE_AND_CSRF_OK');
 
+    // NOW status: hidden until enabled, admin editable, GitHub refresh reports missing config
+    const now0 = (await (await workerRequest('/api/public/now')).json()) as {
+      now: { enabled: boolean; items: unknown[] };
+      github: unknown;
+    };
+    assert.equal(now0.now.enabled, false);
+    assert.equal(now0.github, null);
+    const badNow = await workerRequest('/api/admin/config/now', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true, items: [{ label: 'Link', value: 'x', url: 'javascript:alert(1)' }] }),
+    });
+    assert.equal(badNow.status, 400);
+    const putNow = await workerRequest('/api/admin/config/now', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true, headline: 'Building', body: 'v3', items: [{ label: 'Reading', value: 'SICP' }] }),
+    });
+    assert.equal(putNow.status, 200);
+    const now1 = (await (await workerRequest('/api/public/now')).json()) as {
+      now: { enabled: boolean; headline: string; updatedAt: string; items: Array<{ value: string }> };
+    };
+    assert.equal(now1.now.headline, 'Building');
+    assert.equal(now1.now.items[0].value, 'SICP');
+    assert.ok(now1.now.updatedAt);
+    const unauthNow = await workerRequest('/api/admin/config/now', {
+      method: 'PUT',
+      headers: { Host: 'me.viikly.com', Origin: 'https://me.viikly.com', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    assert.equal(unauthNow.status, 401);
+    const refresh = await workerRequest('/api/admin/github/refresh', { method: 'POST', headers: authHeaders });
+    assert.equal(refresh.status, 503, 'refresh without GITHUB_TOKEN must report missing config');
+    const ghStatus = (await (await workerRequest('/api/admin/github/status', { headers: authHeaders })).json()) as {
+      status: { configured: boolean };
+    };
+    assert.equal(ghStatus.status.configured, false);
+
     // CRUD + Duplicate Slug Conflict + R2 Upload / Reconcile / Delete + Backup & Restore
     const createNoteRes = await workerRequest('/api/admin/notes', {
       method: 'POST',

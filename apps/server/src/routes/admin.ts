@@ -6,6 +6,8 @@ import {
   type MediaAssetItem,
   type MediaReconcilePayload,
   NoteInputSchema,
+  type NowStatus,
+  NowStatusInputSchema,
   PortalConfigSchema,
   ProfileConfigSchema,
   ProjectInputSchema,
@@ -46,6 +48,13 @@ import {
   updateTimeline,
 } from '../db/database.js';
 import { type AppEnv, getAdminSecret, getR2PublicBaseUrl } from '../env.js';
+import {
+  MANUAL_REFRESH_COOLDOWN_MS,
+  getGitHubSnapshot,
+  getGitHubSyncStatus,
+  getNowStatus,
+  syncGitHubActivity,
+} from '../services/github.js';
 import {
   clearAdminSessionCookie,
   clearLoginFailures,
@@ -299,6 +308,41 @@ adminRoutes.put('/config/profile', async (c) => {
   const parsed = await parseJson(c.req.raw, ProfileConfigSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
   return c.json(await setConfigValue(c.env.DB, 'profile', parsed.data));
+});
+
+// --- NOW status & GitHub snapshot (#4) ---
+adminRoutes.get('/config/now', async (c) => {
+  return c.json(await getNowStatus(c.env.DB));
+});
+
+adminRoutes.put('/config/now', async (c) => {
+  const parsed = await parseJson(c.req.raw, NowStatusInputSchema);
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+  const value: NowStatus = { ...parsed.data, updatedAt: new Date().toISOString() };
+  return c.json(await setConfigValue(c.env.DB, 'now', value));
+});
+
+adminRoutes.get('/github/status', async (c) => {
+  const [status, snapshot] = await Promise.all([
+    getGitHubSyncStatus(c.env.DB, c.env),
+    getGitHubSnapshot(c.env.DB),
+  ]);
+  return c.json({ status, snapshotFetchedAt: snapshot?.fetchedAt ?? '' });
+});
+
+adminRoutes.post('/github/refresh', async (c) => {
+  const current = await getGitHubSyncStatus(c.env.DB, c.env);
+  if (!current.configured) {
+    return c.json({ error: 'GITHUB_TOKEN / GITHUB_LOGIN not configured', status: current }, 503);
+  }
+  const last = Date.parse(current.lastAttemptAt);
+  if (Number.isFinite(last) && Date.now() - last < MANUAL_REFRESH_COOLDOWN_MS) {
+    const retryAfter = Math.ceil((MANUAL_REFRESH_COOLDOWN_MS - (Date.now() - last)) / 1000);
+    c.header('Retry-After', String(retryAfter));
+    return c.json({ error: `请 ${retryAfter} 秒后再刷新`, status: current }, 429);
+  }
+  const status = await syncGitHubActivity(c.env.DB, c.env, 'manual');
+  return c.json({ status }, status.lastError ? 502 : 200);
 });
 
 // --- Projects CRUD ---

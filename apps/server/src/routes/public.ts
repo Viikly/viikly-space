@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type {
   MePublicPayload,
+  NowPublicPayload,
   PortalPublicPayload,
   SpotlightPublicPayload,
   TurnstilePublicConfig,
@@ -29,6 +30,7 @@ import {
   readNoteEngagement,
   recordNoteEngagement,
 } from '../services/engagement.js';
+import { getGitHubSnapshot, getNowStatus } from '../services/github.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -147,6 +149,16 @@ for (const action of ['view', 'like'] as const) {
     return c.json(payload);
   });
 }
+
+publicRoutes.get('/public/now', async (c) => {
+  const [now, github] = await Promise.all([getNowStatus(c.env.DB), getGitHubSnapshot(c.env.DB)]);
+  const payload: NowPublicPayload = {
+    now: now.enabled ? now : { ...now, headline: '', body: '', items: [] },
+    github,
+  };
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(payload);
+});
 
 publicRoutes.get('/public/probe', async (c) => {
   if (c.req.header(PROBE_HEADER) === '1') {

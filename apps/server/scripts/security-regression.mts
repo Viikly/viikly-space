@@ -9,6 +9,8 @@ import { getComplianceConfig, getProfileConfig } from '../src/db/database.js';
 import { detectImageType, uploadToR2WithRollback } from '../src/routes/admin.js';
 import { isAllowedProbeTarget, isPrivateOrReservedIp } from '../src/services/probe.js';
 import { exportSqliteFile } from './export-sqlite-to-d1.mts';
+import type { AppBindings } from '../src/env.js';
+import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../src/services/github.js';
 import type { NoteItem } from '@viikly/shared';
 import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
 import { buildNotesRss, buildSitemap, escapeXml, parseD1Date } from '../src/services/feeds.js';
@@ -517,6 +519,89 @@ async function runNoteEngagementAndFeedChecks(): Promise<void> {
   console.log('[8/8] NOTE_ENGAGEMENT_AND_FEEDS_OK');
 }
 
+async function runGitHubSnapshotChecks(): Promise<void> {
+  const gqlBody = {
+    data: {
+      user: {
+        login: 'octo',
+        contributionsCollection: {
+          contributionCalendar: {
+            totalContributions: 7,
+            weeks: [
+              { contributionDays: [
+                { date: '2026-12-06', contributionCount: 0, contributionLevel: 'NONE' },
+                { date: '2026-12-07', contributionCount: 7, contributionLevel: 'FOURTH_QUARTILE' },
+              ] },
+            ],
+          },
+        },
+        repositories: {
+          nodes: [
+            { name: 'live', url: 'https://github.com/octo/live', description: null, stargazerCount: 3, pushedAt: '2026-12-07T00:00:00Z', isArchived: false, primaryLanguage: { name: 'TypeScript', color: '#3178c6' } },
+            { name: 'old', url: 'https://github.com/octo/old', description: 'x', stargazerCount: 0, pushedAt: '2020-01-01T00:00:00Z', isArchived: true, primaryLanguage: null },
+          ],
+        },
+      },
+    },
+  };
+  const snap = mapGitHubResponse(gqlBody, new Date('2026-12-10T00:00:00Z'));
+  assert.equal(snap.totalContributions, 7);
+  assert.deepEqual(snap.weeks[0].map((d) => d.level), [0, 4]);
+  assert.deepEqual(snap.recentRepos.map((r) => r.name), ['live'], 'archived repos are skipped');
+  assert.equal(snap.recentRepos[0].description, '');
+  assert.throws(() => mapGitHubResponse({ errors: [{ message: 'boom' }] }, new Date()), /boom/);
+  assert.throws(() => mapGitHubResponse({ data: { user: null } }, new Date()), /not found/);
+  // A javascript: URL from upstream must not pass the shared schema
+  const evil = structuredClone(gqlBody);
+  evil.data.user.repositories.nodes[0].url = 'javascript:alert(1)';
+  assert.throws(() => mapGitHubResponse(evil, new Date()), /schema/);
+
+  // Sync persists to site_config, keeps the old snapshot on failure and never leaks the token
+  const store = new Map<string, string>();
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(...args: string[]) {
+          return {
+            async first() {
+              const v = store.get(args[0]);
+              return v === undefined ? null : { value: v };
+            },
+            async run() {
+              if (sql.includes('INSERT INTO site_config')) store.set(args[0], args[1]);
+              return { success: true };
+            },
+          };
+        },
+      };
+    },
+  } as unknown as D1Database;
+  const env = { GITHUB_TOKEN: 'ghp_SUPERSECRET', GITHUB_LOGIN: 'octo' } as unknown as AppBindings;
+  let seenAuth = '';
+  let status = await syncGitHubActivity(db, env, 'cron', (async (url: string, init?: RequestInit) => {
+    assert.equal(url, GITHUB_GRAPHQL_URL);
+    seenAuth = String((init?.headers as Record<string, string>).Authorization);
+    return new Response(JSON.stringify(gqlBody), { status: 200 });
+  }) as typeof fetch);
+  assert.equal(seenAuth, 'Bearer ghp_SUPERSECRET');
+  assert.equal(status.lastError, '');
+  assert.ok(status.lastSuccessAt);
+  const firstSnapshot = store.get('github_activity');
+  assert.ok(firstSnapshot?.includes('"login":"octo"'));
+
+  status = await syncGitHubActivity(db, env, 'manual', (async () => new Response('{}', { status: 401 })) as typeof fetch);
+  assert.match(status.lastError, /401/);
+  assert.ok(status.lastSuccessAt, 'last success is preserved');
+  assert.equal(store.get('github_activity'), firstSnapshot, 'failed sync keeps previous snapshot');
+  assert.ok(![...store.values()].some((v) => v.includes('SUPERSECRET')), 'token never persisted');
+
+  const unconfigured = await syncGitHubActivity(db, { GITHUB_LOGIN: 'octo' } as unknown as AppBindings, 'cron');
+  assert.equal(unconfigured.configured, false);
+  const badLogin = await syncGitHubActivity(db, { GITHUB_TOKEN: 't', GITHUB_LOGIN: '../x' } as unknown as AppBindings, 'cron');
+  assert.equal(badLogin.configured, false);
+  console.log('[9/9] GITHUB_SNAPSHOT_SYNC_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -526,6 +611,7 @@ async function main(): Promise<void> {
     runFrontendPagesArtifactsChecks();
     runSqliteExporterChecks(tmpDir);
     await runLegacyConfigHydrationChecks();
+    await runGitHubSnapshotChecks();
     await runTurnstileChecks();
     await runNoteEngagementAndFeedChecks();
   } finally {

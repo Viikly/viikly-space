@@ -67,6 +67,12 @@ npx wrangler r2 bucket create viikly-assets
   npx wrangler d1 migrations apply viikly-db --remote
   ```
   生产升级顺序：**先执行迁移，再部署 Worker**（新 Worker 在迁移未执行时会自动降级，不影响正文阅读）。CI/CD 流水线不会自动执行迁移。
+   可选：「此刻状态 // NOW」的 GitHub 贡献热力图（#4）。在 GitHub → Settings → Developer settings 创建 **Fine-grained PAT**（Repository access 选 *Public repositories (read-only)*，无需任何额外权限，设置较短有效期），然后：
+   ```bash
+   npx wrangler secret put GITHUB_TOKEN
+   npx wrangler secret put GITHUB_LOGIN   # 你的 GitHub 用户名
+   ```
+   Worker 通过 `wrangler.jsonc` 中的 Cron Trigger 每 6 小时拉取一次 GraphQL 并写入 D1 `site_config`；拉取失败时保留上一次快照，仅记录脱敏错误，可在后台手动刷新（`POST /api/admin/github/refresh`，60 秒冷却）。
 
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
