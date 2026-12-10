@@ -260,6 +260,25 @@ viikly-space/
 
 ---
 
+## 謝辞
+
+この小さなサイトは、ひとりの作者と疲れ知らずの仲間たちによって作られました。心より感謝します：
+
+| 分野 | 感謝の対象 | 貢献 |
+| :--- | :--- | :--- |
+| AI 画像生成 | **Gemini Nano Banana 3** | 晴空と水鏡の背景イラスト、新幹線のイラスト、キャラクター補完と素材の修正 |
+| AI プログラミング | **Claude Opus 5.5** · **Gemini 4 Neon** | アーキテクチャ設計、フロントエンド／バックエンド実装、コードレビュー、テスト、そして数え切れないリファクタリング |
+| ホスティング＆エッジ | **[Cloudflare](https://www.cloudflare.com/)** | Pages / Workers / D1 / R2 の無料枠により、2 つのサイトと API をサーバー管理なしでグローバルエッジ上に運用 |
+| フロントエンド | [React](https://react.dev/) · [Vite](https://vite.dev/) · [Tailwind CSS](https://tailwindcss.com/) · [Framer Motion](https://motion.dev/) · [Lucide](https://lucide.dev/) | UI、ビルド、スタイリング、アニメーション＆アイコン |
+| バックエンド＆契約 | [Hono](https://hono.dev/) · [Zod](https://zod.dev/) · [Wrangler](https://developers.cloudflare.com/workers/wrangler/) | エッジ API ルーティング、共有スキーマ検証、ローカル／リモートのデプロイツール |
+| テスト＆型 | [Playwright](https://playwright.dev/) · [TypeScript](https://www.typescriptlang.org/) | E2E ＆ビジュアル回帰テスト、リポジトリ全体の型安全 |
+| オープンデータ | [Open-Meteo](https://open-meteo.com/) | API キー不要のオープン気象データ |
+| フォント | `Noto Sans SC` / `Noto Serif SC` · `Plus Jakarta Sans` · `JetBrains Mono` · [Fontsource](https://fontsource.org/) | 和欧文フォント（`SIL OFL 1.1`）とそのセルフホスト配信 |
+
+そして、すべてのオープンソースメンテナーの皆さんに感謝を。このサイトのすべての行は、皆さんの肩の上に立っています。
+
+---
+
 ## ライセンス
 
 本リポジトリのオリジナルソースコードおよび独自制作 SVG は **[MIT License](../../LICENSE)** の下で公開されています。

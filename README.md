@@ -260,6 +260,25 @@ viikly-space/
 
 ---
 
+## 致谢
+
+这个小站由一个人和几位不知疲倦的伙伴一起搭起来，谨此致谢：
+
+| 方向 | 致谢对象 | 贡献 |
+| :--- | :--- | :--- |
+| AI 绘图 | **Gemini Nano Banana 3** | 晴空水镜天空插画、新干线列车插画、角色补全与素材修补 |
+| AI 编程 | **Claude Opus 5.5** · **Gemini 4 Neon** | 架构设计、前后端实现、代码审查、测试与一次又一次的重构 |
+| 托管与边缘 | **[Cloudflare](https://www.cloudflare.com/)** | Pages / Workers / D1 / R2 免费层，让双站与 API 无需自管服务器即可运行在全球边缘 |
+| 前端 | [React](https://react.dev/) · [Vite](https://vite.dev/) · [Tailwind CSS](https://tailwindcss.com/) · [Framer Motion](https://motion.dev/) · [Lucide](https://lucide.dev/) | 界面、构建、样式、动效与图标 |
+| 后端与契约 | [Hono](https://hono.dev/) · [Zod](https://zod.dev/) · [Wrangler](https://developers.cloudflare.com/workers/wrangler/) | 边缘 API 路由、前后端共享数据校验与本地/远端部署工具链 |
+| 测试与类型 | [Playwright](https://playwright.dev/) · [TypeScript](https://www.typescriptlang.org/) | E2E 与视觉回归测试、全仓类型安全 |
+| 开放数据 | [Open-Meteo](https://open-meteo.com/) | 免密钥的开放天气数据接口 |
+| 字体 | `Noto Sans SC` / `Noto Serif SC` · `Plus Jakarta Sans` · `JetBrains Mono` · [Fontsource](https://fontsource.org/) | 中西文排版字体（`SIL OFL 1.1`）及其自托管分发 |
+
+也感谢所有开源维护者——这个站点的每一行代码，都站在你们的肩膀上。
+
+---
+
 ## 开源协议
 
 本项目原创源代码及原创工程 SVG 依据 **[MIT License](./LICENSE)** 开源发布。

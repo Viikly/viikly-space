@@ -260,6 +260,25 @@ viikly-space/
 
 ---
 
+## Acknowledgements
+
+This little site was built by one person and a few tireless companions. Heartfelt thanks to:
+
+| Area | Thanks to | Contribution |
+| :--- | :--- | :--- |
+| AI imagery | **Gemini Nano Banana 3** | Sky-and-mirror-water illustrations, Shinkansen train art, character completion &amp; asset touch-ups |
+| AI programming | **Claude Opus 5.5** · **Gemini 4 Neon** | Architecture, frontend &amp; backend implementation, code review, tests and countless refactors |
+| Hosting &amp; edge | **[Cloudflare](https://www.cloudflare.com/)** | Pages / Workers / D1 / R2 free tier, running both sites and the API at the global edge with no servers to manage |
+| Frontend | [React](https://react.dev/) · [Vite](https://vite.dev/) · [Tailwind CSS](https://tailwindcss.com/) · [Framer Motion](https://motion.dev/) · [Lucide](https://lucide.dev/) | UI, build tooling, styling, motion &amp; icons |
+| Backend &amp; contracts | [Hono](https://hono.dev/) · [Zod](https://zod.dev/) · [Wrangler](https://developers.cloudflare.com/workers/wrangler/) | Edge API routing, shared schema validation &amp; local/remote deployment tooling |
+| Testing &amp; types | [Playwright](https://playwright.dev/) · [TypeScript](https://www.typescriptlang.org/) | E2E &amp; visual regression tests, end-to-end type safety |
+| Open data | [Open-Meteo](https://open-meteo.com/) | Key-free open weather data API |
+| Fonts | `Noto Sans SC` / `Noto Serif SC` · `Plus Jakarta Sans` · `JetBrains Mono` · [Fontsource](https://fontsource.org/) | CJK &amp; Latin typefaces (`SIL OFL 1.1`) and their self-hosted distribution |
+
+And thank you to every open-source maintainer: every line of this site stands on your shoulders.
+
+---
+
 ## License
 
 The original source code and original project SVGs in this repository are licensed under the **[MIT License](../../LICENSE)**.
