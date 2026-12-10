@@ -5,19 +5,23 @@ import { interpolateSky, wrapHour, type Weather } from '../../lib/skyClock';
 import {
   drawFlock,
   makePetal,
+  makeRainDrop,
   spawnFlock,
   stepAndDrawPetal,
+  stepAndDrawRain,
   type Flock,
   type Petal,
+  type RainDrop,
 } from './skyCritters';
-import { MAX_CLICKS, MAX_METEORS, SKY_FRAGMENT, SKY_VERTEX } from './skyShader';
+import { MAX_METEORS, SKY_FRAGMENT, SKY_VERTEX } from './skyShader';
+import { SkyTrail } from './skyTrail';
 import { resolveSlotBlend, SKY_SLOTS } from './skyPlates';
 
 interface SkyStageProps {
   hour: number;
   weather: Weather;
   soundEnabled: boolean;
-  /** 是否响应点击涟漪（404 等静态页可关闭） */
+  /** 是否显示鼠标拖尾与点击效果（404 等静态页可关闭） */
   interactive?: boolean;
 }
 
@@ -29,13 +33,6 @@ interface PlateTex {
   ready: boolean;
 }
 
-interface ClickState {
-  x: number;
-  y: number;
-  start: number;
-  strength: number;
-}
-
 interface MeteorState {
   x: number;
   y: number;
@@ -45,10 +42,32 @@ interface MeteorState {
 }
 
 const UNIFORMS = [
-  'u_texA', 'u_texB', 'u_sizeA', 'u_sizeB', 'u_coverA', 'u_coverB', 'u_mix',
-  'u_mulA', 'u_addA', 'u_shadowA', 'u_satA', 'u_mulB', 'u_addB', 'u_shadowB', 'u_satB',
-  'u_hazeA', 'u_hazeB', 'u_time', 'u_res', 'u_pointer', 'u_scroll', 'u_light',
-  'u_lightColor', 'u_rays', 'u_night', 'u_rain', 'u_motion', 'u_meteors', 'u_clicks',
+  'u_texA',
+  'u_texB',
+  'u_sizeA',
+  'u_sizeB',
+  'u_coverA',
+  'u_coverB',
+  'u_mix',
+  'u_mulA',
+  'u_addA',
+  'u_shadowA',
+  'u_satA',
+  'u_mulB',
+  'u_addB',
+  'u_shadowB',
+  'u_satB',
+  'u_hazeA',
+  'u_hazeB',
+  'u_time',
+  'u_res',
+  'u_pointer',
+  'u_scroll',
+  'u_light',
+  'u_lightColor',
+  'u_rays',
+  'u_night',
+  'u_meteors',
 ] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
@@ -76,7 +95,17 @@ function sampleHaze(img: HTMLImageElement): [number, number, number] {
     c.height = 16;
     const ctx = c.getContext('2d');
     if (!ctx) return [0.86, 0.93, 0.99];
-    ctx.drawImage(img, 0, img.naturalHeight * 0.9, img.naturalWidth, img.naturalHeight * 0.1, 0, 0, 32, 16);
+    ctx.drawImage(
+      img,
+      0,
+      img.naturalHeight * 0.9,
+      img.naturalWidth,
+      img.naturalHeight * 0.1,
+      0,
+      0,
+      32,
+      16
+    );
     const data = ctx.getImageData(0, 0, 32, 16).data;
     let r = 0;
     let g = 0;
@@ -109,6 +138,7 @@ function birdColor(hour: number): string {
 export function SkyStage({ hour, weather, soundEnabled, interactive = true }: SkyStageProps) {
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const fgRef = useRef<HTMLCanvasElement | null>(null);
+  const trailRef = useRef<HTMLCanvasElement | null>(null);
   const hourRef = useRef(hour);
   const weatherRef = useRef(weather);
   const soundRef = useRef(soundEnabled);
@@ -134,6 +164,8 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
     const fgCanvas = fgRef.current;
     if (!glCanvas || !fgCanvas) return;
     const fg = fgCanvas.getContext('2d');
+    const trailCanvas = trailRef.current;
+    const tctx = trailCanvas?.getContext('2d') ?? null;
     const gl = glCanvas.getContext('webgl', {
       alpha: false,
       antialias: false,
@@ -203,7 +235,17 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
       const entry: PlateTex = { tex, w: 1920, h: 1080, haze: [0.86, 0.93, 0.99], ready: false };
       plates.set(slot.src, entry);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([200, 225, 250, 255]));
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        1,
+        1,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array([200, 225, 250, 255])
+      );
       const img = new Image();
       img.decoding = 'async';
       img.onload = () => {
@@ -239,6 +281,10 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
       fgDpr = Math.min(window.devicePixelRatio || 1, 2);
       fgCanvas.width = Math.floor(width * fgDpr);
       fgCanvas.height = Math.floor(height * fgDpr);
+      if (trailCanvas) {
+        trailCanvas.width = fgCanvas.width;
+        trailCanvas.height = fgCanvas.height;
+      }
       requestFrame();
     };
     resize();
@@ -248,16 +294,18 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
     let pointerY = 0.4;
     let smoothPX = 0.5;
     let smoothPY = 0.4;
-    const clicks: ClickState[] = [];
+    const trail = new SkyTrail();
     const onPointerMove = (e: PointerEvent) => {
       pointerX = e.clientX / Math.max(width, 1);
       pointerY = e.clientY / Math.max(height, 1);
+      if (interactive && e.pointerType === 'mouse' && !reducedRef.current) {
+        trail.move(e.clientX, e.clientY, performance.now() / 1000);
+      }
+      requestFrame();
     };
     const onPointerDown = (e: PointerEvent) => {
       if (!interactive || e.button !== 0) return;
-      const now = performance.now() / 1000;
-      clicks.push({ x: e.clientX / width, y: e.clientY / height, start: now, strength: 1 });
-      if (clicks.length > MAX_CLICKS) clicks.shift();
+      if (!reducedRef.current) trail.click(e.clientX, e.clientY, performance.now() / 1000);
       playSkyRipple(weatherRef.current, soundRef.current);
       requestFrame();
     };
@@ -269,11 +317,11 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
     let displayHour = wrapHour(hourRef.current);
     let rainW = weatherRef.current === 'rain' ? 1 : 0;
     const meteors: MeteorState[] = [];
-    let nextMeteorAt = performance.now() / 1000 + rand(2, 5);
+    let nextMeteorAt = performance.now() / 1000 + rand(1, 3);
     const flocks: Flock[] = [];
     let nextFlockAt = performance.now() / 1000 + rand(1.5, 4);
     const petals: Petal[] = [];
-    const clicksBuf = new Float32Array(MAX_CLICKS * 4);
+    const drops: RainDrop[] = [];
     const meteorBuf = new Float32Array(MAX_METEORS * 4);
     const t0 = performance.now() / 1000;
     let lastNow = t0;
@@ -289,7 +337,10 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
 
       // 时刻平滑过渡（沿最短方向绕表盘）
       const delta = shortestHourDelta(displayHour, hourRef.current);
-      displayHour = Math.abs(delta) < 0.01 || reduced ? hourRef.current : wrapHour(displayHour + delta * Math.min(1, dt * 3));
+      displayHour =
+        Math.abs(delta) < 0.01 || reduced
+          ? hourRef.current
+          : wrapHour(displayHour + delta * Math.min(1, dt * 3));
       rainW += ((w === 'rain' ? 1 : 0) - rainW) * Math.min(1, dt * 2);
 
       const blend = resolveSlotBlend(displayHour);
@@ -303,18 +354,17 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
       smoothPX += (pointerX - smoothPX) * Math.min(1, dt * 2.2);
       smoothPY += (pointerY - smoothPY) * Math.min(1, dt * 2.2);
 
-      // 流星调度：夜色足够深时偶尔划过
+      // 流星：统一从右上往左下，细而淡，间隔较短
       if (!reduced && night > 0.35 && now > nextMeteorAt && meteors.length < MAX_METEORS) {
         const aspect = width / Math.max(height, 1);
-        const toLeft = Math.random() < 0.75;
         meteors.push({
-          x: toLeft ? rand(0.45, 0.95) * aspect : rand(0.05, 0.5) * aspect,
-          y: rand(0.03, 0.28),
-          angle: toLeft ? Math.PI - rand(0.38, 0.62) : rand(0.38, 0.62),
+          x: rand(0.4, 1.05) * aspect,
+          y: rand(-0.04, 0.3),
+          angle: Math.PI - 0.6 + rand(-0.04, 0.04),
           start: now,
-          duration: rand(1.0, 1.6),
+          duration: rand(0.9, 1.4),
         });
-        nextMeteorAt = now + (Math.random() < 0.15 ? rand(0.4, 1.2) : rand(6, 14));
+        nextMeteorAt = now + (Math.random() < 0.25 ? rand(0.3, 0.9) : rand(1.8, 4.5));
       }
       for (let i = meteors.length - 1; i >= 0; i--) {
         if (now - meteors[i].start > meteors[i].duration) meteors.splice(i, 1);
@@ -322,14 +372,6 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
       meteorBuf.fill(-1);
       meteors.forEach((mt, i) => {
         meteorBuf.set([mt.x, mt.y, mt.angle, (now - mt.start) / mt.duration], i * 4);
-      });
-
-      for (let i = clicks.length - 1; i >= 0; i--) {
-        if (now - clicks[i].start > 2.4) clicks.splice(i, 1);
-      }
-      clicksBuf.fill(-1);
-      clicks.forEach((c, i) => {
-        clicksBuf.set([c.x, c.y, reduced ? 2.5 : now - c.start, c.strength], i * 4);
       });
 
       // ---------- WebGL ----------
@@ -362,10 +404,7 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
         gl.uniform3fv(U.u_lightColor, lerp3(A.lightColor, B.lightColor, m));
         gl.uniform1f(U.u_rays, lerp(A.rays, B.rays, m) * (1 - rainW * 0.5));
         gl.uniform1f(U.u_night, night);
-        gl.uniform1f(U.u_rain, reduced ? 0 : rainW);
-        gl.uniform1f(U.u_motion, reduced ? 0 : 1);
         gl.uniform4fv(U.u_meteors, meteorBuf);
-        gl.uniform4fv(U.u_clicks, clicksBuf);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
 
@@ -383,13 +422,26 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
           if (!drawFlock(fg, flocks[i], now, width, color)) flocks.splice(i, 1);
         }
 
-        const petalTarget = w === 'petals' ? (width < 720 ? 16 : 34) : 0;
+        const petalTarget = w === 'petals' ? (width < 720 ? 8 : 16) : 0;
         while (petals.length < petalTarget) petals.push(makePetal(width, height, true));
         if (petals.length > petalTarget) petals.length = petalTarget;
         for (const p of petals) stepAndDrawPetal(fg, p, dt, now, width, height);
+
+        const dropTarget = rainW > 0.02 ? Math.round((width < 720 ? 40 : 90) * rainW) : 0;
+        while (drops.length < dropTarget) drops.push(makeRainDrop(width, height, true));
+        if (drops.length > dropTarget) drops.length = dropTarget;
+        if (drops.length) stepAndDrawRain(fg, drops, dt, width, height, rainW);
       }
 
-      const animating = !reduced || clicks.length > 0 || Math.abs(shortestHourDelta(displayHour, hourRef.current)) > 0.01;
+      // 拖尾画在页面最上层（不拦截指针），面板上方也能看见
+      if (tctx) {
+        tctx.setTransform(fgDpr, 0, 0, fgDpr, 0, 0);
+        tctx.clearRect(0, 0, width, height);
+        if (!reduced) trail.draw(tctx, now);
+      }
+
+      const animating =
+        !reduced || Math.abs(shortestHourDelta(displayHour, hourRef.current)) > 0.01;
       if (animating && !document.hidden) requestFrame();
     }
 
@@ -427,21 +479,30 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
   const sky = interpolateSky(hour);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div
-        className="absolute inset-0"
-        style={{
-          background: `linear-gradient(180deg, ${sky.top} 0%, ${sky.mid} 55%, ${sky.horizon} 100%)`,
-        }}
-      />
-      {!fallback && (
-        <canvas
-          ref={glRef}
-          className="absolute inset-0 h-full w-full transition-opacity duration-700"
-          style={{ opacity: 0 }}
+    <>
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `linear-gradient(180deg, ${sky.top} 0%, ${sky.mid} 55%, ${sky.horizon} 100%)`,
+          }}
         />
-      )}
-      <canvas ref={fgRef} className="absolute inset-0 h-full w-full" />
-    </div>
+        {!fallback && (
+          <canvas
+            ref={glRef}
+            className="absolute inset-0 h-full w-full transition-opacity duration-700"
+            style={{ opacity: 0 }}
+          />
+        )}
+        <canvas ref={fgRef} className="absolute inset-0 h-full w-full" />
+      </div>
+      {interactive ? (
+        <canvas
+          ref={trailRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[65] h-full w-full"
+        />
+      ) : null}
+    </>
   );
 }

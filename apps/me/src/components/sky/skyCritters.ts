@@ -60,11 +60,7 @@ export function spawnFlock(now: number, w: number, h: number): Flock {
 }
 
 function smoothNoise(x: number): number {
-  return (
-    Math.sin(x * 1.3) * 0.5 +
-    Math.sin(x * 2.7 + 1.7) * 0.3 +
-    Math.sin(x * 5.1 + 0.4) * 0.2
-  );
+  return Math.sin(x * 1.3) * 0.5 + Math.sin(x * 2.7 + 1.7) * 0.3 + Math.sin(x * 5.1 + 0.4) * 0.2;
 }
 
 function easeInOut(t: number): number {
@@ -153,11 +149,8 @@ export function drawFlock(
   if (prog > 1) return false;
   const margin = 160;
   const lx =
-    flock.dir === 1
-      ? -margin + (w + margin * 2) * prog
-      : w + margin - (w + margin * 2) * prog;
-  const ly =
-    flock.y0 + (flock.y1 - flock.y0) * prog + Math.sin(prog * Math.PI * 1.6) * flock.wave;
+    flock.dir === 1 ? -margin + (w + margin * 2) * prog : w + margin - (w + margin * 2) * prog;
+  const ly = flock.y0 + (flock.y1 - flock.y0) * prog + Math.sin(prog * Math.PI * 1.6) * flock.wave;
 
   // 入场 / 离场淡入淡出（远处空气透视）
   const fade = Math.min(1, prog * 6, (1 - prog) * 6);
@@ -196,18 +189,20 @@ export interface Petal {
   hue: number;
 }
 
+/** 花瓣：从左下角随上升气流斜向右上飘，白色半透明，不用粉色。 */
 export function makePetal(w: number, h: number, initial: boolean): Petal {
+  const fromLeft = Math.random() < 0.55;
   return {
-    x: rand(-0.1, 1.0) * w,
-    y: initial ? rand(-0.1, 1) * h : rand(-0.15, -0.02) * h,
-    vx: rand(18, 46),
-    vy: rand(26, 58),
-    size: rand(6, 12),
+    x: initial ? rand(0, 1) * w : fromLeft ? rand(-0.08, -0.02) * w : rand(-0.05, 0.45) * w,
+    y: initial ? rand(0.15, 1.05) * h : fromLeft ? rand(0.45, 1.0) * h : rand(1.02, 1.08) * h,
+    vx: rand(38, 72),
+    vy: -rand(10, 28),
+    size: rand(4.5, 8.5),
     spin: rand(0, Math.PI * 2),
     flip: rand(0, Math.PI * 2),
-    flipSpeed: rand(1.2, 3.2),
+    flipSpeed: rand(1.0, 2.4),
     sway: rand(0, 100),
-    hue: rand(-6, 8),
+    hue: rand(0, 1),
   };
 }
 
@@ -219,31 +214,88 @@ export function stepAndDrawPetal(
   w: number,
   h: number
 ) {
-  const gust = Math.sin(time * 0.4 + p.sway) * 0.5 + 0.5;
-  p.x += (p.vx * (0.6 + gust * 0.8) + Math.sin(time * 1.3 + p.sway) * 14) * dt;
-  p.y += p.vy * dt;
-  p.spin += dt * 0.9;
+  const gust = Math.sin(time * 0.35 + p.sway) * 0.5 + 0.5;
+  p.x += p.vx * (0.7 + gust * 0.6) * dt;
+  p.y += (p.vy + Math.sin(time * 1.1 + p.sway) * 9) * dt;
+  p.spin += dt * 0.7;
   p.flip += dt * p.flipSpeed;
-  if (p.y > h + 20 || p.x > w + 40) {
+  if (p.y < -30 || p.x > w + 30) {
     Object.assign(p, makePetal(w, h, false));
   }
   const sx = Math.cos(p.flip);
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.spin);
-  ctx.scale(Math.max(0.12, Math.abs(sx)), 1);
+  ctx.scale(Math.max(0.15, Math.abs(sx)), 1);
   const s = p.size;
-  const lightSide = sx > 0;
+  const lit = sx > 0;
+  // 白色带一点晴空青或暖白，半透明，像逆光下的花瓣
+  const tint = p.hue < 0.5 ? '232, 244, 255' : '255, 250, 238';
   const g = ctx.createLinearGradient(0, -s, 0, s);
-  g.addColorStop(0, `hsla(${345 + p.hue}, 90%, ${lightSide ? 96 : 90}%, 0.95)`);
-  g.addColorStop(1, `hsla(${340 + p.hue}, 80%, ${lightSide ? 86 : 78}%, 0.9)`);
+  g.addColorStop(0, `rgba(255, 255, 255, ${lit ? 0.92 : 0.78})`);
+  g.addColorStop(1, `rgba(${tint}, ${lit ? 0.7 : 0.55})`);
   ctx.fillStyle = g;
+  ctx.shadowColor = 'rgba(148, 190, 230, 0.35)';
+  ctx.shadowBlur = 3;
   ctx.beginPath();
   ctx.moveTo(0, s);
-  ctx.bezierCurveTo(s * 0.9, s * 0.4, s * 0.7, -s * 0.8, s * 0.18, -s);
-  ctx.lineTo(0, -s * 0.72);
-  ctx.lineTo(-s * 0.18, -s);
-  ctx.bezierCurveTo(-s * 0.7, -s * 0.8, -s * 0.9, s * 0.4, 0, s);
+  ctx.bezierCurveTo(s * 0.85, s * 0.35, s * 0.65, -s * 0.8, s * 0.16, -s);
+  ctx.lineTo(0, -s * 0.74);
+  ctx.lineTo(-s * 0.16, -s);
+  ctx.bezierCurveTo(-s * 0.65, -s * 0.8, -s * 0.85, s * 0.35, 0, s);
   ctx.fill();
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// 太阳雨：细而稀的雨丝，上淡下实，不发光
+// ---------------------------------------------------------------------------
+
+export interface RainDrop {
+  x: number;
+  y: number;
+  len: number;
+  speed: number;
+  alpha: number;
+}
+
+const RAIN_SLANT = 0.1;
+
+export function makeRainDrop(w: number, h: number, initial: boolean): RainDrop {
+  return {
+    x: rand(-0.05, 1.05) * w,
+    y: initial ? rand(-0.1, 1) * h : rand(-0.25, -0.02) * h,
+    len: rand(14, 30),
+    speed: rand(780, 1150),
+    alpha: rand(0.16, 0.34),
+  };
+}
+
+export function stepAndDrawRain(
+  ctx: CanvasRenderingContext2D,
+  drops: RainDrop[],
+  dt: number,
+  w: number,
+  h: number,
+  strength: number
+) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1;
+  for (const d of drops) {
+    d.y += d.speed * dt;
+    d.x -= d.speed * RAIN_SLANT * dt;
+    if (d.y - d.len > h || d.x < -40) Object.assign(d, makeRainDrop(w, h, false));
+    const x0 = d.x + d.len * RAIN_SLANT;
+    const y0 = d.y - d.len;
+    const g = ctx.createLinearGradient(x0, y0, d.x, d.y);
+    g.addColorStop(0, 'rgba(226, 236, 248, 0)');
+    g.addColorStop(1, `rgba(226, 236, 248, ${d.alpha * strength})`);
+    ctx.strokeStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(d.x, d.y);
+    ctx.stroke();
+  }
   ctx.restore();
 }

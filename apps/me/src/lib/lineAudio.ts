@@ -164,28 +164,84 @@ function pluckBuffer(ctx: AudioContext, freq: number): AudioBuffer {
   return buffer;
 }
 
-/**
- * 看板娘互动：一记下扫的 Cmaj7 和弦（C3-E3-G3-B3-E4），每根弦间隔约 18ms
- */
-export function playGuitarChord(enabled: boolean): void {
-  if (!enabled) return;
-  const ctx = ensureContext();
-  if (!ctx) return;
-  const strings = [130.81, 164.81, 196.0, 246.94, 329.63];
+function strum(ctx: AudioContext, freqs: number[], gain: number, spread: number) {
   const out = ctx.createGain();
-  out.gain.value = 0.09;
+  out.gain.value = gain;
   const tone = ctx.createBiquadFilter();
   tone.type = 'lowpass';
   tone.frequency.value = 3200;
   tone.connect(out);
   out.connect(ctx.destination);
-  strings.forEach((freq, i) => {
+  freqs.forEach((freq, i) => {
     const src = ctx.createBufferSource();
     src.buffer = pluckBuffer(ctx, freq);
     const g = ctx.createGain();
     g.gain.value = 0.9 - i * 0.08;
     src.connect(g);
     g.connect(tone);
-    src.start(ctx.currentTime + i * 0.018);
+    src.start(ctx.currentTime + i * spread);
   });
+}
+
+const N = {
+  B3: 246.94,
+  C4: 261.63,
+  D4: 293.66,
+  E4: 329.63,
+  F4: 349.23,
+  G4: 392.0,
+  A4: 440.0,
+  B4: 493.88,
+  C5: 523.25,
+  D5: 587.33,
+  E5: 659.25,
+  G5: 783.99,
+  A5: 880.0,
+} as const;
+
+/** I–vi–IV–V（Cmaj7 · Am7 · Fmaj7 · G6），每小节开头轻扫一次和弦 */
+const PHRASE_CHORDS: number[][] = [
+  [130.81, 196.0, N.B3, N.E4],
+  [110.0, 164.81, 196.0, N.C4],
+  [87.31, 130.81, 164.81, N.A4 / 2],
+  [98.0, 146.83, N.B3, N.E4],
+];
+/** 原创短旋律，16 拍一轮 */
+const PHRASE_MELODY: number[] = [
+  N.E5,
+  N.G5,
+  N.A5,
+  N.G5,
+  N.E5,
+  N.D5,
+  N.C5,
+  N.D5,
+  N.C5,
+  N.D5,
+  N.E5,
+  N.G5,
+  N.D5,
+  N.E5,
+  N.D5,
+  N.B4,
+];
+let phraseStep = 0;
+let lastPluckAt = 0;
+
+/**
+ * 看板娘互动：连续点击时按顺序弹出一段旋律，
+ * 每小节第一拍带一记轻柔的和弦；停顿超过 2.5 秒从头开始。
+ */
+export function playGuitarChord(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = ensureContext();
+  if (!ctx) return;
+  const nowMs = performance.now();
+  if (nowMs - lastPluckAt > 2500) phraseStep = 0;
+  lastPluckAt = nowMs;
+
+  const step = phraseStep % PHRASE_MELODY.length;
+  if (step % 4 === 0) strum(ctx, PHRASE_CHORDS[step / 4], 0.05, 0.022);
+  strum(ctx, [PHRASE_MELODY[step]], 0.085, 0);
+  phraseStep += 1;
 }
