@@ -256,8 +256,15 @@ export const NoteInputSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
   published: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(9999).default(100),
+  /**
+   * #40 digital-garden maturity. Optional so older editors and backups that omit it keep the
+   * stored value on update (new notes default to `evergreen`). The server always returns it.
+   */
+  growthStage: z.enum(['seedling', 'budding', 'evergreen']).optional(),
 });
 export type NoteInput = z.infer<typeof NoteInputSchema>;
+export const NOTE_GROWTH_STAGES = ['seedling', 'budding', 'evergreen'] as const;
+export type NoteGrowthStage = (typeof NOTE_GROWTH_STAGES)[number];
 
 export interface NoteItem extends NoteInput {
   id: number;
@@ -721,4 +728,43 @@ export interface DepartureItem {
 export interface DeparturesPayload {
   items: DepartureItem[];
   generatedAt: string;
+}
+
+// ==========================================
+// Note network (#40): [[slug]] backlinks and the tag-line map
+// ==========================================
+
+export interface NoteBacklinkItem {
+  slug: string;
+  title: string;
+  summary: string;
+  growthStage: NoteGrowthStage;
+}
+
+export interface NoteBacklinksPayload {
+  enabled: boolean;
+  items: NoteBacklinkItem[];
+}
+
+export interface NoteNetworkStation {
+  slug: string;
+  title: string;
+  summary: string;
+  tags: string[];
+  growthStage: NoteGrowthStage;
+  updatedAt: string;
+}
+
+/** One line per tag; stations ordered oldest first so the line reads like a route. */
+export interface NoteNetworkLine {
+  tag: string;
+  stations: string[];
+}
+
+export interface NoteNetworkPayload {
+  enabled: boolean;
+  stations: NoteNetworkStation[];
+  lines: NoteNetworkLine[];
+  /** Directed [[wiki links]] between published notes only. */
+  links: Array<{ from: string; to: string }>;
 }

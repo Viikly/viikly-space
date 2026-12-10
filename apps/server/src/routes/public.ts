@@ -31,6 +31,7 @@ import {
   recordNoteEngagement,
 } from '../services/engagement.js';
 import { getGitHubSnapshot, getNowStatus } from '../services/github.js';
+import { getNoteBacklinks, getNoteNetwork } from '../db/notenet.js';
 import { getWeatherPublic } from '../services/weather.js';
 import { DEPARTURES_CACHE_SECONDS, getDepartures } from '../services/departures.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
@@ -111,6 +112,19 @@ publicRoutes.get('/public/notes/:slug', async (c) => {
 });
 
 const NOTE_SLUG_RE = /^[a-z0-9-]{1,80}$/;
+
+// Note network (#40): who links here, and the whole tag-line map
+publicRoutes.get('/public/notes/:slug/backlinks', async (c) => {
+  const slug = c.req.param('slug');
+  if (!NOTE_SLUG_RE.test(slug)) return c.json({ error: 'Note not found' }, 404);
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(await getNoteBacklinks(c.env.DB, slug));
+});
+
+publicRoutes.get('/public/note-network', async (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(await getNoteNetwork(c.env.DB));
+});
 
 publicRoutes.get('/public/notes/:slug/engagement', async (c) => {
   const slug = c.req.param('slug');

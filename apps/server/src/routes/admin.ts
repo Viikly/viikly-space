@@ -50,6 +50,7 @@ import {
 } from '../db/database.js';
 import { type AppEnv, getAdminSecret, getR2PublicBaseUrl } from '../env.js';
 import { communityAdminRoutes } from './community.js';
+import { rebuildNoteLinks } from '../db/notenet.js';
 import {
   WEATHER_REFRESH_COOLDOWN_MS,
   getWeatherConfig,
@@ -449,6 +450,13 @@ adminRoutes.put('/notes/:id', async (c) => {
         : '更新手记失败';
     return c.json({ error: message }, 409);
   }
+});
+
+// #40: index [[wiki links]] of every note (run once after migration 0005)
+adminRoutes.post('/notes/links/rebuild', async (c) => {
+  const result = await rebuildNoteLinks(c.env.DB);
+  if (!result) return c.json({ error: 'Feature not initialised: run D1 migrations' }, 503);
+  return c.json(result);
 });
 
 adminRoutes.delete('/notes/:id', async (c) => {

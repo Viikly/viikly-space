@@ -18,6 +18,7 @@ import {
   type TimelineInput,
   type TimelineItem,
 } from '@viikly/shared';
+import { rebuildNoteLinks, removeNoteLinks, syncNoteGraph, toGrowthStage } from './notenet.js';
 
 export type ConfigKey = 'compliance' | 'portal' | 'profile' | 'now' | 'github_activity' | 'github_sync' | 'weather_config' | 'weather_now' | 'weather_sync';
 
@@ -493,6 +494,8 @@ interface RawNoteRow {
   tags: string;
   published: number;
   sort_order: number;
+  /** Absent until migration 0005 */
+  growth_stage?: string;
   created_at: string;
   updated_at: string;
 }
@@ -520,6 +523,7 @@ function mapNoteRow(row: RawNoteRow): NoteItem {
     published: Boolean(row.published),
     sortOrder: row.sort_order,
     readingMinutes: estimateReadingMinutes(row.content_md),
+    growthStage: toGrowthStage(row.growth_stage),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -571,6 +575,7 @@ export async function createNote(db: D1Database, input: NoteInput): Promise<Note
       input.sortOrder
     )
     .run();
+  await syncNoteGraph(db, { ...input, growthStage: input.growthStage ?? 'evergreen' });
   const created = await getNoteById(db, Number(result.meta.last_row_id));
   if (!created) throw new Error('Failed to load newly created note');
   return created;
@@ -581,6 +586,8 @@ export async function updateNote(
   id: number,
   input: NoteInput
 ): Promise<NoteItem | null> {
+  const previous = await db.prepare('SELECT slug FROM notes WHERE id = ?').bind(id).first<{ slug: string }>();
+  if (!previous) return null;
   const result = await db
     .prepare(
       `UPDATE notes SET
@@ -601,12 +608,18 @@ export async function updateNote(
     )
     .run();
   if ((result.meta.changes ?? 0) === 0) return null;
+  // growthStage omitted → keep the stored stage
+  await syncNoteGraph(db, input, previous.slug);
   return getNoteById(db, id);
 }
 
 export async function deleteNote(db: D1Database, id: number): Promise<boolean> {
+  const row = await db.prepare('SELECT slug FROM notes WHERE id = ?').bind(id).first<{ slug: string }>();
   const result = await db.prepare('DELETE FROM notes WHERE id = ?').bind(id).run();
-  return (result.meta.changes ?? 0) > 0;
+  const deleted = (result.meta.changes ?? 0) > 0;
+  // Incoming [[links]] stay: they light up again if a note with that slug returns
+  if (deleted && row) await removeNoteLinks(db, row.slug);
+  return deleted;
 }
 
 export async function exportFullBackup(db: D1Database): Promise<BackupPayload> {
@@ -771,4 +784,18 @@ export async function restoreFullBackup(db: D1Database, payload: BackupPayload):
   }
 
   await db.batch(statements);
+
+  // #40: growth stages + wiki-link index are restored outside the core batch so a backup
+  // still restores before migration 0005 is applied.
+  const staged = payload.notes.filter((n) => n.growthStage && n.growthStage !== 'evergreen');
+  try {
+    if (staged.length) {
+      await db.batch(
+        staged.map((n) => db.prepare('UPDATE notes SET growth_stage = ? WHERE slug = ?').bind(n.growthStage, n.slug))
+      );
+    }
+    await rebuildNoteLinks(db);
+  } catch (err) {
+    if (!(err instanceof Error && /no such (table|column)/i.test(err.message))) throw err;
+  }
 }

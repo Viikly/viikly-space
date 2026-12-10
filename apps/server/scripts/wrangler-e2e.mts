@@ -731,6 +731,49 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.ok(dep.items.some((i) => i.kind === 'note' && i.href.startsWith('/notes/') && i.track === 3));
     assert.ok(!Number.isNaN(Date.parse(dep.generatedAt)));
 
+    // Note network (#40, migration 0005): [[wiki links]] parsed on save → backlinks + map
+    const seededSlug = 'cloudflare-pages-workers-d1-r2-migration';
+    const linkNote = await workerRequest('/api/admin/notes', {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'e2e-garden-seed',
+        title: 'Garden Seed',
+        summary: 'links back',
+        contentMd: `参见 [[${seededSlug}|迁移笔记]]`,
+        tags: ['Garden'],
+        growthStage: 'seedling',
+      }),
+    });
+    assert.equal(linkNote.status, 201);
+    const linkNoteJson = (await linkNote.json()) as { id: number; growthStage: string };
+    assert.equal(linkNoteJson.growthStage, 'seedling');
+    const backlinks = (await (await workerRequest(`/api/public/notes/${seededSlug}/backlinks`)).json()) as {
+      enabled: boolean;
+      items: Array<{ slug: string; growthStage: string }>;
+    };
+    assert.deepEqual(backlinks, { enabled: true, items: [{ slug: 'e2e-garden-seed', title: 'Garden Seed', summary: 'links back', growthStage: 'seedling' }] });
+    const network = (await (await workerRequest('/api/public/note-network')).json()) as {
+      enabled: boolean;
+      lines: Array<{ tag: string; stations: string[] }>;
+      links: Array<{ from: string; to: string }>;
+    };
+    assert.equal(network.enabled, true);
+    assert.deepEqual(network.lines.find((l) => l.tag === 'Garden')?.stations, ['e2e-garden-seed']);
+    assert.ok(network.links.some((l) => l.from === 'e2e-garden-seed' && l.to === seededSlug));
+    assert.equal((await workerRequest('/api/public/notes/..%2Fx/backlinks')).status, 404);
+    const rebuild = await workerRequest('/api/admin/notes/links/rebuild', { method: 'POST', headers: authHeaders });
+    assert.equal(rebuild.status, 200);
+    assert.ok(((await rebuild.json()) as { links: number }).links >= 1);
+    assert.equal(
+      (await workerRequest(`/api/admin/notes/${linkNoteJson.id}`, { method: 'DELETE', headers: authHeaders })).status,
+      200
+    );
+    assert.deepEqual(
+      ((await (await workerRequest(`/api/public/notes/${seededSlug}/backlinks`)).json()) as { items: unknown[] }).items,
+      []
+    );
+
     // CRUD + Duplicate Slug Conflict + R2 Upload / Reconcile / Delete + Backup & Restore
     const createNoteRes = await workerRequest('/api/admin/notes', {
       method: 'POST',
