@@ -35,7 +35,7 @@
 
 ## Live Showcase
 
-Built around clear daylight, atmospheric optics, and clean information hierarchy, **Viikly Space** pairs a Makoto Shinkai–inspired sky-and-water portal with an anime-tactical FUI personal workbench. Below, `viikly.com` shows **live `v2.0.0` production captures**, while `me.viikly.com` previews the **open-source default Observatory Companion guide** (custom character art on the author's live site is hosted privately in R2 and excluded from the repo):
+Built around clear daylight, atmospheric optics, and clean information hierarchy, **Viikly Space** pairs a Makoto Shinkai–inspired sky-and-water portal with **Seikū Line**, a Japanese-railway–themed daylight FUI personal site. Below, `viikly.com` shows **live `v2.0.0` production captures**, while `me.viikly.com` previews the **open-source default Observatory Companion guide** (custom character art on the author's live site is hosted privately in R2 and excluded from the repo):
 
 ### Dual-Site Desktop Preview (`1440×900`)
 
@@ -47,9 +47,9 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
       <sub>Custom WebGL shader rendering sky gradients, lake reflections, Kelvin wakes &amp; live subdomain telemetry</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me daylight FUI default Observatory Companion screenshot" width="100%" /></a><br />
-      <strong><code>me.viikly.com</code> — Viikly // Me Daylight FUI</strong><br />
-      <sub><code>#F2F5F9</code> dotted grid × 45° chamfered Bento panels × customizable mascot stage (default Observatory Companion guide)</sub>
+      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me Seikū Line platform hall with the default Observatory Companion" width="100%" /></a><br />
+      <strong><code>me.viikly.com</code> — Viikly // Me · Seikū Line</strong><br />
+      <sub>Four hand-painted sky plates × WebGL daylight grading &amp; god rays × an illustrated bullet train crossing the viaduct × default Observatory Companion guide with an on-board announcement bar</sub>
     </td>
   </tr>
   <tr>
@@ -59,9 +59,9 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
       <sub>Switching to Sunset shifts the sky &amp; water palette while card hover glides open a stationary detail layer</sub>
     </td>
     <td width="50%" align="center">
-      <img src="../assets/readme/me-notes-reader.png" alt="Field Notes slide-over Markdown reader drawer screenshot" width="100%" /><br />
-      <strong>Field Notes — Slide-Over Markdown Reader</strong><br />
-      <sub>Clean editorial typography, syntax-highlighted code blocks, reading time &amp; <code>#note-&lt;slug&gt;</code> deep links</sub>
+      <a href="https://me.viikly.com/works"><img src="../assets/readme/me-works.png" alt="Works station: projects as a bullet-train car formation" width="100%" /></a><br />
+      <strong>Works Station — Car Formation</strong><br />
+      <sub>Each project is a coach in bullet-train livery; switching stations sends a train with a frosted veil across the screen to reveal the next one</sub>
     </td>
   </tr>
 </table>
@@ -73,7 +73,7 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://me.viikly.com"><img src="../assets/readme/me-mobile.png" alt="me.viikly.com mobile responsive screenshot" width="240" /></a>
   <br /><br />
-  <sub><strong><code>viikly.com</code> Mobile</strong> (Compact sky controls &amp; route cards) &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobile</strong> (Responsive Hero &amp; live status)</sub>
+  <sub><strong><code>viikly.com</code> Mobile</strong> (Compact sky controls &amp; route cards) &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobile</strong> (Responsive platform with the guide &amp; announcement bar up top)</sub>
 </p>
 
 ---
@@ -83,7 +83,7 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
 | Surface / Module | Canonical Naming | Status | Purpose & Aesthetic Rules |
 | :--- | :--- | :---: | :--- |
 | **Portal Gateway** | **Viikly Space** (`viikly.com`) | `v2.0.0 Live` | Daylight clear-sky water-mirror observatory with crisp glass optics |
-| **Personal Space** | **Viikly // Me** (`me.viikly.com`) | `v2.0.0 Live` | Daylight anime FUI (`#F2F5F9` canvas × `#FFFFFF` chamfer panels × `#0EA5E9` sky cyan) |
+| **Personal Space** | **Viikly // Me** (`me.viikly.com`) | `v3.0 Seikū Line` | Japanese-railway daylight FUI “Seikū Line” (`#F2F5F9` canvas × `#FFFFFF` chamfer panels × `#0EA5E9` sky cyan) |
 | **Stealth Console** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 Live` | Route-level `React.lazy()` chunk behind Zero Trust Access; absent from public bundles |
 | **Articles & Essays** | **观测手记 // FIELD NOTES** | `v2.0.0 Live` · `Phase 1 Upgrade` | Markdown reader & R2 uploads live today; Phase 1 adds dedicated routes, edge SEO & reactions |
 | **Status & Activity** | **此刻状态 // NOW** | `v2.0.0 Card` · `Phase 1 Full` | Phase 1 adds scheduled GitHub GraphQL + D1 snapshot sky-blue heatmap |
@@ -108,7 +108,7 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
     <td width="50%" valign="top">
       <h4>Daylight FUI Space · <code>apps/me</code></h4>
       <ul>
-        <li><strong>Bento Architecture</strong>: Project showcase matrix, skills inventory, chronicle timeline, live status pill, and contact action bar.</li>
+        <li><strong>Seikū Line (v3.0)</strong>: four hand-painted sky plates cross-fade with local time while a WebGL shader handles grading, god rays, stars and meteors (with only subtle pointer parallax); an illustrated bullet train runs along the viaduct; small light chips splash on pointer move and click; station changes play a train-and-veil transition; four stations: Works (car formation), Notes (departure board), Skills (route map) and Terminus (line history).</li>
         <li><strong>Customizable Mascot &amp; Guide Module</strong>: Features the original Daylight-FUI <strong>Observatory Companion</strong> as the default guide; supports enabling/disabling, uploading/replacing/deleting custom R2 art, custom badge name &amp; dialogues, graceful image-error fallback, and Phase 2 AI guide hooks.</li>
         <li><strong>R2 Drag/Paste Media Workflow</strong>: Paste or drop images directly in Markdown notes to upload to Cloudflare R2 (with optional client-side WebP prep).</li>
         <li><strong>Self-Hosted Typography</strong>: Bundled <code>Noto Sans SC</code>, <code>Noto Serif SC</code>, <code>Plus Jakarta Sans</code> &amp; <code>JetBrains Mono</code> with zero external font CDN calls.</li>

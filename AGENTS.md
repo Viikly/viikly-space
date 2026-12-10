@@ -10,7 +10,7 @@
 - **架构**：`pnpm` Monorepo（`packages/shared` + `apps/portal` + `apps/me` + `apps/server` + `docs` + `archive/ecs-docker`）
 - **运行目标**：**Cloudflare 边缘全栈（双 Pages + Hono Worker + D1 + R2）**：
   - `apps/portal`（Cloudflare Pages → `viikly.com`）：新海诚式晴空水镜 WebGL 着色器、三时段天光切换、Web Audio 湖畔音景、`PortalCard.tsx` 3D 折射棱镜与 `SpotlightModal.tsx`。
-  - `apps/me`（Cloudflare Pages → `me.viikly.com`）：「晴空线 · Seikū Line」日系白昼机能风个人站（`LivingSky.tsx` 连续时刻天空、`RouteBar.tsx` 路线图导航、`PlatformHero.tsx` 站台大厅 + 看板娘车内广播、`TrainFormation.tsx` 车厢编组、`DepartureBoard.tsx` 翻牌时刻表、`MetroMap.tsx` 能力路网、`LineHistory.tsx` 沿线轨迹与 `StationSignFooter.tsx` 站名牌页脚），以及懒加载 `ManagePortal.tsx` + `NotesEditor.tsx`（含 R2 粘贴/拖拽传图）。
+  - `apps/me`（Cloudflare Pages → `me.viikly.com`）：「晴空线 · Seikū Line」日系白昼机能风个人站（`components/sky/SkyStage.tsx` 四张天空插画 + WebGL 着色器的连续时刻天空、`BulletTrain.tsx` + `SkyViaduct.tsx` 插画新干线与高架、`StationTransition.tsx` 列车雾帘换站转场、`RouteBar.tsx` 路线图导航、`PlatformHero.tsx` 站台大厅 + 看板娘车内广播、`TrainFormation.tsx` 车厢编组、`DepartureBoard.tsx` 翻牌时刻表、`MetroMap.tsx` 能力路网、`LineHistory.tsx` 沿线轨迹与 `StationSignFooter.tsx` 站名牌页脚），以及懒加载 `ManagePortal.tsx` + `NotesEditor.tsx`（含 R2 粘贴/拖拽传图）。
   - `apps/server`（Cloudflare Workers → 挂载 `viikly.com/api/*` 与 `me.viikly.com/api/*`）：`Hono` 统一 API、Cloudflare **D1 (`env.DB`)** 持久化、**R2 (`env.BUCKET`)** 图床（自定义域名 `https://assets.viikly.com`）、边缘探针 `services/probe.ts`、安全回归与真实 Wrangler 本地 E2E 套件。
   - `archive/ecs-docker`：原阿里云 2C2G ECS (`systemd` + Nginx + `node:sqlite`) 与 Docker Compose 归档配置。
 

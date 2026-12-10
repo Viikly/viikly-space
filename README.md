@@ -35,7 +35,7 @@
 
 ## 实景展示
 
-`Viikly Space` 以「晴空、光影与秩序」作为统一的视觉起点：主门户是一片随天光流动的晴空水镜，个人主页则采用洁净明快的白昼机能风工作台布局。下图中 `viikly.com` 为 **`v2.0.0` 正式线上实拍**，`me.viikly.com` 展示的则是**开源默认态自带的 Observatory Companion 晴空棱镜向导**；个人生产站点中的定制角色立绘通过私有 R2 与后台独立托管，不随开源代码库打包分发：
+`Viikly Space` 以「晴空、光影与秩序」作为统一的视觉起点：主门户是一片随天光流动的晴空水镜，个人主页则是以日系铁路为主题的「晴空线 · Seikū Line」白昼机能风站点。下图中 `viikly.com` 为 **`v2.0.0` 正式线上实拍**，`me.viikly.com` 展示的则是**开源默认态自带的 Observatory Companion 晴空棱镜向导**；个人生产站点中的定制角色立绘通过私有 R2 与后台独立托管，不随开源代码库打包分发：
 
 ### 双站桌面端总览（Desktop `1440×900`）
 
@@ -47,9 +47,9 @@
       <sub>自定义 WebGL 片元着色器渲染晴空、云影倒映、Kelvin 船行尾波与实时子域名探针</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="./docs/assets/readme/me-hero.png" alt="Viikly // Me 白昼机能风主页（默认晴空棱镜向导）" width="100%" /></a><br />
-      <strong><code>me.viikly.com</code> — Viikly // Me 白昼机能风主页</strong><br />
-      <sub><code>#F2F5F9</code> 精密点阵底图 × 45° 切角 Bento 面板 × 可定制看板娘（默认 Observatory Companion 棱镜向导）与状态气泡</sub>
+      <a href="https://me.viikly.com"><img src="./docs/assets/readme/me-hero.png" alt="Viikly // Me 晴空线站台大厅（默认晴空棱镜向导）" width="100%" /></a><br />
+      <strong><code>me.viikly.com</code> — Viikly // Me 晴空线 · Seikū Line</strong><br />
+      <sub>四张手绘天空插画 × WebGL 天光调色与丁达尔光束 × 高架上驶过的插画新干线 × 默认 Observatory Companion 棱镜向导与车内广播栏</sub>
     </td>
   </tr>
   <tr>
@@ -59,9 +59,9 @@
       <sub>切换暮霞天光后，卡片概览表层向左滑出，原地展开延迟监测、摘要与技术标签</sub>
     </td>
     <td width="50%" align="center">
-      <img src="./docs/assets/readme/me-notes-reader.png" alt="观测手记 Field Notes 右侧滑出 Markdown 阅读抽屉" width="100%" /><br />
-      <strong>观测手记 — 滑出式 Markdown 阅读器</strong><br />
-      <sub>支持代码高亮、表格排版、阅读时长估算、上一篇/下一篇切换及 <code>#note-&lt;slug&gt;</code> 直达</sub>
+      <a href="https://me.viikly.com/works"><img src="./docs/assets/readme/me-works.png" alt="造物站：新干线涂装的作品车厢编组" width="100%" /></a><br />
+      <strong>造物站 — 作品车厢编组</strong><br />
+      <sub>每个作品是一节新干线涂装车厢，换站时列车带着雾帘穿过画面揭开下一站</sub>
     </td>
   </tr>
 </table>
@@ -73,7 +73,7 @@
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://me.viikly.com"><img src="./docs/assets/readme/me-mobile.png" alt="me.viikly.com 移动端个人档案" width="240" /></a>
   <br /><br />
-  <sub><strong><code>viikly.com</code> Mobile</strong>（紧凑天光胶囊与航线卡片） &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobile</strong>（响应式 Hero 与此刻状态卡）</sub>
+  <sub><strong><code>viikly.com</code> Mobile</strong>（紧凑天光胶囊与航线卡片） &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobile</strong>（看板娘与车内广播置顶的响应式站台）</sub>
 </p>
 
 ---
@@ -83,7 +83,7 @@
 | 模块 / 域 | 定稿品牌命名 | 阶段状态 | 定位与视觉规范 |
 | :--- | :--- | :---: | :--- |
 | **主站门户** | **Viikly Space** (`viikly.com`) | `v2.0.0 已上线` | 新海诚式晴空水镜与光学棱镜观测站，坚持高明度白昼视觉 |
-| **个人主页** | **Viikly // Me** (`me.viikly.com`) | `v2.0.0 已上线` | 白昼机能风 FUI（`#F2F5F9` 底图 × `#FFFFFF` 切角面板 × `#0EA5E9` 晴空青） |
+| **个人主页** | **Viikly // Me** (`me.viikly.com`) | `v3.0 晴空线` | 日系铁路主题白昼机能风「晴空线」（`#F2F5F9` 底图 × `#FFFFFF` 切角面板 × `#0EA5E9` 晴空青） |
 | **管理后台** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 已上线` | `React.lazy()` 独立分包并受 Zero Trust Access 保护，公开包零暴露 |
 | **技术与生活手记** | **观测手记 // FIELD NOTES** | `v2.0.0 已上线` · `Phase 1 升级` | 现已支持专栏阅读与 R2 传图；Phase 1 补全独立路由、边缘 SEO 与阅读点赞 |
 | **实时切片 & 热力图** | **此刻状态 // NOW** | `v2.0.0 状态卡` · `Phase 1 完整版` | Phase 1 接入定时 GitHub GraphQL + D1 快照蓝点阵热力图 |
@@ -108,7 +108,7 @@
     <td width="50%" valign="top">
       <h4>机能风个人空间 · <code>apps/me</code></h4>
       <ul>
-        <li><strong>Bento 信息矩阵</strong>：作品企划画廊、技术栈能力图鉴、年度演进时间轴、此刻状态卡片与社交联络条。</li>
+        <li><strong>晴空线 · Seikū Line（v3.0）</strong>：四张手绘天空插画随本地时刻交叉切换，WebGL 着色器负责调色、丁达尔光束、星空与流星，只随鼠标轻微视差；高架上定时驶过插画新干线；鼠标移动与点击时溅出细小光片；换站有列车雾帘转场；造物（车厢编组）、手记（发车标）、星盘（能力路线图）、终点（沿线大事记）四站。</li>
         <li><strong>可定制看板娘模块（Mascot &amp; Guide）</strong>：默认呈现原创白昼机能风 <strong>Observatory Companion</strong> 晴空棱镜向导，支持在后台开关模块、上传/替换/删除 R2 自定义立绘、设置名称与互动台词，并在加载失败时自动优雅回退至默认向导，预留 Phase 2 智能向导扩展能力。</li>
         <li><strong>Markdown 传图与阅读</strong>：支持从剪贴板粘贴或拖拽图片直接上传至 Cloudflare R2（可选浏览端轻量化 WebP 预处理）。</li>
         <li><strong>自托管排印字体</strong>：内置 <code>Noto Sans SC</code>、<code>Noto Serif SC</code>、<code>Plus Jakarta Sans</code> 与 <code>JetBrains Mono</code>，无境外字体 CDN 阻塞。</li>

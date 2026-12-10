@@ -35,7 +35,7 @@
 
 ## Live-Vorschau
 
-Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsstruktur verbindet **Viikly Space** ein von Makoto Shinkai inspiriertes Himmel-und-See-Portal mit einem Anime-FUI-Dashboard. Unten zeigt `viikly.com` **produktive `v2.0.0`-Aufnahmen**, während die `me.viikly.com`-Ansichten den **Open-Source-Standard mit dem hauseigenen Observatory Companion als Standard-Guide** darstellen (individuelles Charakter-Artwork auf der Live-Seite des Autors wird privat über R2 ausgeliefert und nicht im Repository verteilt):
+Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsstruktur verbindet **Viikly Space** ein von Makoto Shinkai inspiriertes Himmel-und-See-Portal mit **Seikū Line**, einer persönlichen Seite im Tageslicht-FUI-Stil mit japanischem Eisenbahn-Thema. Unten zeigt `viikly.com` **produktive `v2.0.0`-Aufnahmen**, während die `me.viikly.com`-Ansichten den **Open-Source-Standard mit dem hauseigenen Observatory Companion als Standard-Guide** darstellen (individuelles Charakter-Artwork auf der Live-Seite des Autors wird privat über R2 ausgeliefert und nicht im Repository verteilt):
 
 ### Desktop-Ansicht im Vergleich (`1440×900`)
 
@@ -47,9 +47,9 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
       <sub>Eigener WebGL-Fragment-Shader mit Horizontschärfung, Wasserspiegelung, Kelvin-Kielwellen &amp; Live-Subdomain-Probe</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me Daylight FUI Standard-Observatory-Companion" width="100%" /></a><br />
-      <strong><code>me.viikly.com</code> — Viikly // Me Daylight FUI</strong><br />
-      <sub><code>#F2F5F9</code> Punktraster × 45°-abgeschrägte Bento-Panels × anpassbares Maskottchen-Modul (Standard: Observatory Companion) &amp; Statuskarte</sub>
+      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me Seikū Line Bahnsteighalle mit Standard-Observatory-Companion" width="100%" /></a><br />
+      <strong><code>me.viikly.com</code> — Viikly // Me · Seikū Line</strong><br />
+      <sub>Vier handgemalte Himmelsbilder × WebGL-Lichtfärbung &amp; Lichtstrahlen × illustrierter Shinkansen auf dem Viadukt × Standard-Observatory-Companion mit Zugdurchsage-Leiste</sub>
     </td>
   </tr>
   <tr>
@@ -59,9 +59,9 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
       <sub>Beim Hover gleitet die Deckschicht ruhig zur Seite und gibt Latenzen, Kurzbeschreibung &amp; Tech-Tags frei</sub>
     </td>
     <td width="50%" align="center">
-      <img src="../assets/readme/me-notes-reader.png" alt="Field Notes Markdown-Leseschublade Live-Screenshot" width="100%" /><br />
-      <strong>Field Notes — Slide-Over Markdown-Reader</strong><br />
-      <sub>Saubere Editorial-Typografie, Code-Hervorhebung, Lesezeit &amp; Direktlinks via <code>#note-&lt;slug&gt;</code></sub>
+      <a href="https://me.viikly.com/works"><img src="../assets/readme/me-works.png" alt="Station Werke: Projekte als Shinkansen-Wagenreihung" width="100%" /></a><br />
+      <strong>Station Werke — Wagenreihung</strong><br />
+      <sub>Jedes Projekt ist ein Wagen in Shinkansen-Lackierung; beim Stationswechsel fährt ein Zug mit Nebelschleier durchs Bild und enthüllt die nächste Station</sub>
     </td>
   </tr>
 </table>
@@ -73,7 +73,7 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://me.viikly.com"><img src="../assets/readme/me-mobile.png" alt="me.viikly.com mobile Ansicht" width="240" /></a>
   <br /><br />
-  <sub><strong><code>viikly.com</code> Mobil</strong> (Kompakte Himmelssteuerung &amp; Routenkarten) &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobil</strong> (Responsiver Hero &amp; Live-Status)</sub>
+  <sub><strong><code>viikly.com</code> Mobil</strong> (Kompakte Himmelssteuerung &amp; Routenkarten) &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobil</strong> (Responsiver Bahnsteig mit Guide &amp; Durchsage-Leiste oben)</sub>
 </p>
 
 ---
@@ -83,7 +83,7 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
 | Bereich / Modul | Festgelegte Benennung | Status | Gestaltung & Abgrenzung |
 | :--- | :--- | :---: | :--- |
 | **Hauptportal** | **Viikly Space** (`viikly.com`) | `v2.0.0 Live` | Klares Tageslicht-Observatorium am Wasserspiegel mit Glasoptik |
-| **Persönliche Seite** | **Viikly // Me** (`me.viikly.com`) | `v2.0.0 Live` | Helles Anime-FUI (`#F2F5F9` Raster × `#FFFFFF` Facettenpanels × `#0EA5E9` Himmelcyan) |
+| **Persönliche Seite** | **Viikly // Me** (`me.viikly.com`) | `v3.0 Seikū Line` | Tageslicht-FUI „Seikū Line“ mit japanischem Eisenbahn-Thema (`#F2F5F9` Raster × `#FFFFFF` Facettenpanels × `#0EA5E9` Himmelcyan) |
 | **Admin-Konsole** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 Live` | Isolierter `React.lazy()`-Chunk hinter Zero Trust Access; kein Link auf öffentlichen Seiten |
 | **Artikel & Notizen** | **观测手记 // FIELD NOTES** | `v2.0.0 Live` · `Phase 1 Upgrade` | Markdown-Reader &amp; R2-Bildupload live; Phase 1 ergänzt Einzelrouten, Edge-SEO &amp; Reaktionen |
 | **Status & Aktivität** | **此刻状态 // NOW** | `v2.0.0 Karte` · `Phase 1 Vollständig` | Phase 1 bringt geplanten GitHub-GraphQL-Sync + persistierte D1-Heatmap in Himmelblau |
@@ -108,7 +108,7 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
     <td width="50%" valign="top">
       <h4>Tageslicht-FUI-Bereich · <code>apps/me</code></h4>
       <ul>
-        <li><strong>Bento-Informationsarchitektur</strong>: Projektgalerie, Skill-Matrix, Chronik-Timeline, Status-Widget und Kontaktleiste.</li>
+        <li><strong>Seikū Line (v3.0)</strong>: Vier handgemalte Himmelsbilder blenden je nach Ortszeit über, ein WebGL-Shader übernimmt Farbgebung, Lichtstrahlen, Sterne und Sternschnuppen (nur leichte Zeiger-Parallaxe); ein illustrierter Shinkansen fährt über das Viadukt; beim Bewegen und Klicken sprühen kleine Lichtplättchen; Stationswechsel mit Zug-und-Schleier-Übergang; vier Stationen: Werke (Wagenreihung), Notizen (Abfahrtstafel), Skills (Liniennetz) und Endstation (Streckenchronik).</li>
         <li><strong>Anpassbares Maskottchen- &amp; Guide-Modul</strong>: Nutzt den originalen Daylight-FUI <strong>Observatory Companion</strong> als Standard-Guide; ein-/ausschaltbar in <code>Viikly // Control</code>, eigener R2-Upload/Tausch/Löschung, anpassbarer Name &amp; Dialogzeilen, automatisches Fehler-Fallback und Phase-2-Erweiterungsstruktur.</li>
         <li><strong>Direkter R2-Bildupload</strong>: Screenshots per Drag &amp; Drop oder Zwischenablage direkt im Markdown-Editor nach Cloudflare R2 hochladen (mit optionaler WebP-Kompression).</li>
         <li><strong>Selbstgehostete Schriften</strong>: Eingebettetes <code>Noto Sans SC</code>, <code>Noto Serif SC</code>, <code>Plus Jakarta Sans</code> &amp; <code>JetBrains Mono</code> ohne blockierende Drittanbieter-CDNs.</li>
