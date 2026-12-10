@@ -33,6 +33,7 @@ import {
 import { getGitHubSnapshot, getNowStatus } from '../services/github.js';
 import { getNoteBacklinks, getNoteNetwork } from '../db/notenet.js';
 import { getWeatherPublic } from '../services/weather.js';
+import { getCompanionScript, toPublicCompanionScript } from '../services/companion.js';
 import { DEPARTURES_CACHE_SECONDS, getDepartures } from '../services/departures.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
@@ -204,6 +205,12 @@ publicRoutes.get('/public/now', async (c) => {
   };
   c.header('Cache-Control', 'public, max-age=300');
   return c.json(payload);
+});
+
+// Companion script (#45): situational mascot lines, rendered as plain text by the front-end
+publicRoutes.get('/public/companion-script', async (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(toPublicCompanionScript(await getCompanionScript(c.env.DB)));
 });
 
 publicRoutes.get('/public/weather', async (c) => {

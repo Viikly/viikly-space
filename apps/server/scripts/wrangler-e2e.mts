@@ -774,6 +774,32 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
       []
     );
 
+    // Companion script (#45): shipped defaults until the owner saves; plain text enforced
+    const script0 = (await (await workerRequest('/api/public/companion-script')).json()) as {
+      enabled: boolean;
+      cooldownSeconds: number;
+      lines: Record<string, string[]>;
+    };
+    assert.equal(script0.enabled, true);
+    assert.ok(script0.lines['first-visit'].length > 0);
+    assert.equal((await workerRequest('/api/admin/config/companion-script', { headers: { Host: 'me.viikly.com' } })).status, 401);
+    const badScript = await workerRequest('/api/admin/config/companion-script', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lines: { idle: ['<script>alert(1)</script>'] } }),
+    });
+    assert.equal(badScript.status, 400);
+    const putScript = await workerRequest('/api/admin/config/companion-script', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cooldownSeconds: 45, lines: { idle: ['E2E 哈欠'] } }),
+    });
+    assert.equal(putScript.status, 200);
+    const script1 = (await (await workerRequest('/api/public/companion-script')).json()) as typeof script0;
+    assert.equal(script1.cooldownSeconds, 45);
+    assert.deepEqual(script1.lines.idle, ['E2E 哈欠']);
+    assert.deepEqual(script1.lines['first-visit'], [], 'a saved script replaces the defaults wholesale');
+
     // CRUD + Duplicate Slug Conflict + R2 Upload / Reconcile / Delete + Backup & Restore
     const createNoteRes = await workerRequest('/api/admin/notes', {
       method: 'POST',

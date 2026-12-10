@@ -31,6 +31,8 @@ import {
   sanitizeAnswer,
 } from '../src/services/guide.js';
 import type { AppBindings } from '../src/env.js';
+import { COMPANION_TRIGGERS, CompanionScriptSchema, DEFAULT_COMPANION_LINES } from '@viikly/shared';
+import { getCompanionScript, toPublicCompanionScript } from '../src/services/companion.js';
 import { WeatherConfigSchema } from '@viikly/shared';
 import {
   OPEN_METEO_URL,
@@ -1162,6 +1164,36 @@ async function runNoteNetworkChecks(): Promise<void> {
   console.log('[15/15] NOTE_NETWORK_BACKLINKS_OK');
 }
 
+async function runCompanionScriptChecks(): Promise<void> {
+  // Every trigger has a pool, defaults stay valid under the schema's own limits
+  const defaults = CompanionScriptSchema.parse({ lines: DEFAULT_COMPANION_LINES });
+  assert.deepEqual(Object.keys(defaults.lines).sort(), [...COMPANION_TRIGGERS].sort());
+  assert.equal(Object.keys(CompanionScriptSchema.parse({}).lines).length, COMPANION_TRIGGERS.length);
+  assert.ok(defaults.cooldownSeconds >= 20);
+
+  // Plain text only, unknown triggers rejected, anti-chatter floor enforced
+  assert.equal(CompanionScriptSchema.safeParse({ lines: { idle: ['<img src=x onerror=alert(1)>'] } }).success, false);
+  assert.equal(CompanionScriptSchema.safeParse({ lines: { idle: ['< / script>'] } }).success, false);
+  assert.equal(CompanionScriptSchema.safeParse({ lines: { idle: ['心 <3 你 > 我'] } }).success, true);
+  assert.equal(CompanionScriptSchema.safeParse({ lines: { 'made-up': ['x'] } }).success, false);
+  assert.equal(CompanionScriptSchema.safeParse({ cooldownSeconds: 5 }).success, false);
+  assert.equal(CompanionScriptSchema.safeParse({ lines: { idle: ['x'.repeat(121)] } }).success, false);
+  assert.equal(CompanionScriptSchema.safeParse({ lines: { idle: Array(21).fill('x') } }).success, false);
+  assert.deepEqual(CompanionScriptSchema.parse({ lines: { idle: [' 打了个\u200B 哈欠\u0007 '] } }).lines.idle, ['打了个 哈欠']);
+  assert.equal(CompanionScriptSchema.safeParse({ lines: { idle: ['\u200B '] } }).success, false, 'blank after cleaning');
+
+  // Storage: defaults until saved, corrupt rows fall back, disabled → empty pools publicly
+  const db = createSqliteD1();
+  assert.deepEqual((await getCompanionScript(db)).lines['late-night'], DEFAULT_COMPANION_LINES['late-night']);
+  await setConfigValue(db, 'companion_script', { lines: { idle: ['<b>bad</b>'] } });
+  assert.deepEqual((await getCompanionScript(db)).lines.idle, DEFAULT_COMPANION_LINES.idle, 'invalid stored value ignored');
+  await setConfigValue(db, 'companion_script', CompanionScriptSchema.parse({ enabled: false, lines: { idle: ['zzz'] } }));
+  const pub = toPublicCompanionScript(await getCompanionScript(db));
+  assert.equal(pub.enabled, false);
+  assert.ok(Object.values(pub.lines).every((pool) => pool.length === 0));
+  console.log('[16/16] COMPANION_SCRIPT_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -1180,6 +1212,7 @@ async function main(): Promise<void> {
     await runDeparturesChecks();
     await runWebringChecks();
     await runNoteNetworkChecks();
+    await runCompanionScriptChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

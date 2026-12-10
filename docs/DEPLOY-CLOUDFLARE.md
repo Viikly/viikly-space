@@ -104,6 +104,8 @@ npx wrangler r2 bucket create viikly-assets
 
 - **知识线网 NOTE NETWORK（#40）**：迁移 `0005` 给 `notes` 增加 `growth_stage`（`seedling` 种子 / `budding` 生长中 / `evergreen` 常青，默认常青）并创建 `note_links` 表。手记正文用 `[[slug]]` 或 `[[slug|显示文字]]` 引用另一篇，保存时自动建立索引（代码块里的不算）。迁移后执行一次 `POST /api/admin/notes/links/rebuild`，给已有手记补建索引。公开接口：`GET /api/public/notes/<slug>/backlinks`（反向链接，只含已发布手记）与 `GET /api/public/note-network`（按标签成线的线网图数据）。未迁移前手记的增删改照常可用，这两个接口返回 `enabled: false`。
 
+- **情境台词 COMPANION SCRIPT（#45）**：无需迁移或密钥，存于 `site_config.companion_script`。未保存前 `GET /api/public/companion-script` 返回内置默认台词；后台 `GET /api/admin/config/companion-script` 同时返回当前台词与默认台词，`PUT` 保存后**整体替换**默认台词（没写的情境就是空池）。每句最多 120 字、每个情境最多 20 句、禁止 HTML 标签，全局冷却不低于 20 秒；可用占位符 `{name}` `{visits}` `{days}` `{note}` `{section}` `{stamps}` 由前端替换。访客的到访记录只保存在浏览器 `localStorage`，不上传服务器。
+
 ### Step 4：配置密钥并部署 Workers API（`viikly-api`）
 1. 注入管理员强密钥（至少 32 位随机字符）：
    ```bash
