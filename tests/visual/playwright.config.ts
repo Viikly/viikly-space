@@ -8,6 +8,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // Software WebGL is CPU-bound on CI: fewer workers and a roomier budget per test
+  workers: process.env.CI ? 2 : undefined,
+  timeout: 90_000,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : 'list',
   outputDir: 'test-results',
   expect: {

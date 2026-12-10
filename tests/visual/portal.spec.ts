@@ -19,7 +19,10 @@ async function openPortal(page: Page, theme: (typeof THEMES)[number], path = '/'
   // framer-motion entrances land on the same frame every run.
   await page.clock.install({ time: FROZEN_AT });
   await page.goto(path);
-  await page.clock.runFor(4_000);
+  // Step a few real frames so effects mount, then jump the clock: CI runners render WebGL in
+  // software, and ticking 4 s of frames one by one at 1280×800 blows the test timeout.
+  await page.clock.runFor(500);
+  await page.clock.fastForward(3_500);
   await page.evaluate(() => document.fonts.ready);
   await page.clock.runFor(500);
 }
