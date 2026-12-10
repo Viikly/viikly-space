@@ -35,7 +35,7 @@
 
 ## 実機ショーケース
 
-**Viikly Space** は、晴れた昼間の光影と透明感を軸に、「新海誠風の晴空水鏡ポータル」と「整然とした白昼アニメ調 FUI ワークベンチ」の2つの体験を一貫した世界観で設計しています。下図の `viikly.com` は **`v2.0.0` 本番環境の実機キャプチャ**、`me.viikly.com` は **OSS 初期状態の既定案内役（オリジナルの Observatory Companion プリズム）** を撮影したものです（制作者個人の本番サイト向けキャラクター立ち絵はプライベート R2 経由で配信し、リポジトリには同梱していません）：
+**Viikly Space** は、晴れた昼間の光影と透明感を軸に、「新海誠風の晴空水鏡ポータル」と「日本の鉄道をモチーフにした白昼 FUI サイト『晴空線 · Seikū Line』」の2つの体験を一貫した世界観で設計しています。下図の `viikly.com` は **`v2.0.0` 本番環境の実機キャプチャ**、`me.viikly.com` は **OSS 初期状態の既定案内役（オリジナルの Observatory Companion プリズム）** を撮影したものです（制作者個人の本番サイト向けキャラクター立ち絵はプライベート R2 経由で配信し、リポジトリには同梱していません）：
 
 ### デスクトップ版 2サイト実機ビュー（`1440×900`）
 
@@ -47,9 +47,9 @@
       <sub>自作 WebGL フラグメントシェーダーによる空と水面反射・Kelvin 航跡波・リアルタイム稼働プローブ</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me 白昼 FUI 既定案内役スクリーンショット" width="100%" /></a><br />
-      <strong><code>me.viikly.com</code> — Viikly // Me 白昼機能風 FUI</strong><br />
-      <sub><code>#F2F5F9</code> ドットグリッド × 45° 面取り Bento パネル × カスタマイズ可能マスコット（既定の Observatory Companion 案内役）＆吹き出し</sub>
+      <a href="https://me.viikly.com"><img src="../assets/readme/me-hero.png" alt="Viikly // Me 晴空線 駅舎ホール（既定の Observatory Companion 案内役）" width="100%" /></a><br />
+      <strong><code>me.viikly.com</code> — Viikly // Me 晴空線 · Seikū Line</strong><br />
+      <sub>手描きの空イラスト4枚 × WebGL による色調・光芒 × 高架を走るイラスト新幹線 × 既定の Observatory Companion 案内役と車内放送バー</sub>
     </td>
   </tr>
   <tr>
@@ -59,9 +59,9 @@
       <sub>ホバー時に表面レイヤーが左へスライドし、カードの配置を揺らさず詳細・応答速度・タグを展開</sub>
     </td>
     <td width="50%" align="center">
-      <img src="../assets/readme/me-notes-reader.png" alt="Field Notes スライドオーバー Markdown リーダー" width="100%" /><br />
-      <strong>観測手記（Field Notes）Markdown リーダー</strong><br />
-      <sub>シンタックスハイライト・表組み・読了目安時間・前後記事ナビ・<code>#note-&lt;slug&gt;</code> 直リンク対応</sub>
+      <a href="https://me.viikly.com/works"><img src="../assets/readme/me-works.png" alt="造物駅：新幹線塗装の作品車両編成" width="100%" /></a><br />
+      <strong>造物駅 — 作品の車両編成</strong><br />
+      <sub>作品ひとつが新幹線塗装の1両に。駅を移動すると列車が霧のベールを引いて画面を横切り、次の駅が現れます</sub>
     </td>
   </tr>
 </table>
@@ -73,7 +73,7 @@
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://me.viikly.com"><img src="../assets/readme/me-mobile.png" alt="me.viikly.com モバイル表示スクリーンショット" width="240" /></a>
   <br /><br />
-  <sub><strong><code>viikly.com</code> Mobile</strong>（整理された空プリセットUIとルートカード） &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobile</strong>（レスポンシブ Hero とリアルタイム状態）</sub>
+  <sub><strong><code>viikly.com</code> Mobile</strong>（整理された空プリセットUIとルートカード） &nbsp;·&nbsp; <strong><code>me.viikly.com</code> Mobile</strong>（案内役と車内放送バーを上部に配したレスポンシブなホーム）</sub>
 </p>
 
 ---
@@ -83,7 +83,7 @@
 | エリア / モジュール | 確定ネーミング | 現在の状態 | 設計コンセプトと境界 |
 | :--- | :--- | :---: | :--- |
 | **ポータル主サイト** | **Viikly Space** (`viikly.com`) | `v2.0.0 稼働中` | 澄み渡る晴空と水鏡の観測ポータル、白昼の透明感を重視 |
-| **パーソナル空間** | **Viikly // Me** (`me.viikly.com`) | `v2.0.0 稼働中` | 白昼タクティカル FUI（`#F2F5F9` 基調 × `#FFFFFF` パネル × `#0EA5E9` スカイシアン） |
+| **パーソナル空間** | **Viikly // Me** (`me.viikly.com`) | `v3.0 晴空線` | 日本の鉄道をモチーフにした白昼 FUI「晴空線」（`#F2F5F9` 基調 × `#FFFFFF` パネル × `#0EA5E9` スカイシアン） |
 | **ステルス管理画面** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 稼働中` | `React.lazy()` で完全分離＋Zero Trust Access 保護（公開バンドルから除外） |
 | **記事＆ノート** | **观测手记 // FIELD NOTES** | `v2.0.0 稼働中` · `Phase 1 拡張` | 記事閲覧・R2画像挿入は稼働中；Phase 1 で独立URL・エッジSEO・いいねを追加 |
 | **近況＆草グラフ** | **此刻状态 // NOW** | `v2.0.0 カード` · `Phase 1 完全版` | Phase 1 で定期 GitHub GraphQL 同期 ＋ D1 永続ブルードットヒートマップを実装 |
@@ -108,7 +108,7 @@
     <td width="50%" valign="top">
       <h4>白昼 FUI パーソナル空間 · <code>apps/me</code></h4>
       <ul>
-        <li><strong>Bento グリッド構成</strong>：制作物ギャラリー、スキルスタック、年表タイムライン、現在ステータス、連絡先バーをバランスよく配置。</li>
+        <li><strong>晴空線 · Seikū Line（v3.0）</strong>：手描きの空イラスト4枚を現地時刻に合わせてクロスフェードし、WebGL シェーダーが色調・光芒・星空・流れ星を担当（ポインターには控えめな視差のみ）。高架をイラストの新幹線が定期的に走り、ポインター移動やクリックで小さな光片がはじけます。駅移動は列車とベールのトランジション。造物（車両編成）・手記（発車標）・星盤（路線図）・終点（沿線年表）の4駅構成。</li>
         <li><strong>カスタマイズ可能なマスコット／案内役モジュール</strong>：白昼 FUI のオリジナル <strong>Observatory Companion</strong> を既定の案内役として内蔵し、管理画面から表示 ON/OFF、R2 立ち絵のアップロード・差し替え・削除、名称とセリフ設定が可能。画像未設定や読込失敗時は既定の案内役へ自動フォールバックし、Phase 2 AI 案内役拡張に対応。</li>
         <li><strong>R2 画像ドラッグ＆貼り付け対応</strong>：記事エディタからクリップボード貼付・ドロップで直接 Cloudflare R2 へアップロード（ブラウザ側 WebP 最適化対応）。</li>
         <li><strong>セルフホストフォント</strong>：<code>Noto Sans SC</code> / <code>Noto Serif SC</code> / <code>Plus Jakarta Sans</code> / <code>JetBrains Mono</code> を同梱し外部 CDN 遅延を排除。</li>
