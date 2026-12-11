@@ -109,10 +109,14 @@ export function RouteMapOverlay({
     works: `${counts.projects} 件作品`,
     notes: `${counts.notes} 篇手记`,
     radar: `${counts.skills} 项技能`,
+    guestbook: '駅ノート',
     log: `${counts.timeline} 段历程`,
   };
 
-  const stationXs = [210, 355, 500, 645, 790];
+  // 干线从 x=210 铺到 x=790，按站点数均分
+  const stationXs = STATIONS.map(
+    (_, idx) => 210 + (580 * idx) / Math.max(STATIONS.length - 1, 1)
+  );
 
   return (
     <AnimatePresence>
@@ -166,7 +170,7 @@ export function RouteMapOverlay({
                   viewBox="0 0 1000 260"
                   className="min-w-[640px] w-full"
                   role="img"
-                  aria-label="晴空线 VK00 至 VK04 车站与换乘路线图"
+                  aria-label={`晴空线 ${STATIONS[0].code} 至 ${STATIONS[STATIONS.length - 1].code} 车站与换乘路线图`}
                 >
                   {/* Branch VS: Transfer to viikly.com stepping horizontally clear before diagonal */}
                   <path
@@ -218,7 +222,7 @@ export function RouteMapOverlay({
                     </>
                   ) : null}
 
-                  {/* Main Trunk Line VK00 - VK04 */}
+                  {/* Main Trunk Line（首站 → 终点） */}
                   <line
                     x1="210"
                     y1="120"
@@ -342,7 +346,7 @@ export function RouteMapOverlay({
                     <div className="flex items-center justify-between">
                       <dt className="text-slate-500">快捷键指南</dt>
                       <dd className="font-mono-tech text-[11px] text-slate-600">
-                        1-5 切站 · ←→ 邻站 · M 路线图 · ⌘K
+                        1-{STATIONS.length} 切站 · ←→ 邻站 · M 路线图 · ⌘K
                       </dd>
                     </div>
                   </dl>

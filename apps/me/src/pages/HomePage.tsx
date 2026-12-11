@@ -10,6 +10,7 @@ import type {
 import { BackToTopButton } from '../components/anime/BackToTopButton';
 import { SpotlightModal } from '../components/anime/SpotlightModal';
 import { LobbyDeck } from '../components/decks/LobbyDeck';
+import { GuestbookDeck } from '../components/decks/GuestbookDeck';
 import { LogDeck } from '../components/decks/LogDeck';
 import { NotesDeck } from '../components/decks/NotesDeck';
 import { RadarDeck } from '../components/decks/RadarDeck';
@@ -207,7 +208,7 @@ export function HomePage() {
         return;
       }
 
-      if (e.key >= '1' && e.key <= '5') {
+      if (e.key.length === 1 && e.key >= '1' && e.key <= String(STATIONS.length)) {
         const station = STATIONS[Number(e.key) - 1];
         if (station) {
           e.preventDefault();
@@ -329,6 +330,10 @@ export function HomePage() {
 
             {route.deck === 'radar' ? (
               <RadarDeck skills={data.skills} onSelectDeck={handleSelectDeck} />
+            ) : null}
+
+            {route.deck === 'guestbook' ? (
+              <GuestbookDeck onSelectDeck={handleSelectDeck} />
             ) : null}
 
             {route.deck === 'log' ? (

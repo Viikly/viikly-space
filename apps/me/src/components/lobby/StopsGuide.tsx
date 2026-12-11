@@ -11,7 +11,10 @@ interface StopsGuideProps {
 }
 
 export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) {
-  const stopStations = STATIONS.slice(1); // VK01 - VK04
+  const stopStations = STATIONS.slice(1); // VK01 起至终点
+  const firstStop = stopStations[0];
+  const lastStop = stopStations[stopStations.length - 1];
+  const railEdge = 50 / Math.max(stopStations.length, 1);
   const firstProject = data.projects[0];
   const latestNotes = data.notes.slice(0, 2);
   const topSkills = data.skills.slice(0, 5);
@@ -22,6 +25,7 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
     works: `${data.projects.length} 件作品`,
     notes: `${data.notes.length} 篇手记`,
     radar: `${data.skills.length} 项技能`,
+    guestbook: '駅ノート',
     log: `${data.timeline.length} 段历程`,
   };
 
@@ -31,17 +35,17 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-full bg-sky-500" />
           <h2 className="font-mono-tech text-xs font-bold tracking-[0.2em] text-slate-800">
-            LOCAL STOPS // 各站停车导览（VK01 – VK04）
+            LOCAL STOPS // 各站停车导览（{firstStop?.code} – {lastStop?.code}）
           </h2>
         </div>
         <span className="font-mono-tech text-[11px] font-medium text-slate-600">
-          4 STATIONS AHEAD
+          {stopStations.length} STATIONS AHEAD
         </span>
       </div>
 
       {/* Desktop Top Horizontal Rail Track Line (lg+) */}
       <div aria-hidden="true" className="relative hidden lg:block">
-        <div className="mx-auto grid grid-cols-4 gap-4">
+        <div className="mx-auto grid grid-cols-5 gap-4">
           {stopStations.map((st) => (
             <div key={st.code} className="relative flex flex-col items-center">
               <span className="h-3.5 w-3.5 rounded-full border-[3px] border-sky-600 bg-white shadow-2xs" />
@@ -49,10 +53,13 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
             </div>
           ))}
         </div>
-        <div className="pointer-events-none absolute top-[6px] right-[12%] left-[12%] -z-10 h-1 rounded-full bg-sky-500" />
+        <div
+          className="pointer-events-none absolute top-[6px] -z-10 h-1 rounded-full bg-sky-500"
+          style={{ left: `${railEdge}%`, right: `${railEdge}%` }}
+        />
       </div>
 
-      {/* Station Hanging Cards Grid (4 cols lg, 2 cols md, vertical rail mobile) */}
+      {/* Station Hanging Cards Grid (5 cols lg, 2 cols md, vertical rail mobile) */}
       <div className="relative pl-6 md:pl-0">
         {/* Mobile Vertical Left Track */}
         <div
@@ -60,7 +67,7 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
           className="absolute top-6 bottom-6 left-2 w-1 rounded-full bg-sky-500 md:hidden"
         />
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
           {stopStations.map((station) => (
             <div key={station.code} className="relative flex flex-col">
               {/* Mobile Left Track Node */}
@@ -79,14 +86,11 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
                           <h3 className="font-editorial text-lg leading-tight font-bold text-slate-900">
                             {station.zh}
                           </h3>
-                          <p className="text-[11px] font-medium text-sky-700">
+                          <p className="text-[11px] font-medium whitespace-nowrap text-sky-700">
                             {station.kana} · {station.romaji}
                           </p>
                         </div>
                       </div>
-                      <span className="font-mono-tech rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                        {countTextMap[station.deck]}
-                      </span>
                     </div>
 
                     <p className="mt-2.5 text-xs font-medium text-slate-500">{station.tagline}</p>
@@ -141,6 +145,17 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
                         </div>
                       ) : null}
 
+                      {station.deck === 'guestbook' ? (
+                        <div>
+                          <p className="font-mono-tech text-[10px] font-semibold text-sky-600">
+                            车站笔记本
+                          </p>
+                          <p className="mt-0.5 text-[13px] leading-snug font-bold text-slate-900">
+                            给晴空线留一句话
+                          </p>
+                        </div>
+                      ) : null}
+
                       {station.deck === 'log' ? (
                         latestTimeline ? (
                           <div>
@@ -158,7 +173,10 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
                     </div>
                   </div>
 
-                  <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <span className="font-mono-tech truncate rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                      {countTextMap[station.deck]}
+                    </span>
                     <button
                       type="button"
                       onClick={() => onSelectDeck(station.deck)}

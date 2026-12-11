@@ -108,7 +108,7 @@
     <td width="50%" valign="top">
       <h4>机能风个人空间 · <code>apps/me</code></h4>
       <ul>
-        <li><strong>晴空线 · Seikū Line（v3.0）</strong>：四张手绘天空插画随本地时刻交叉切换，WebGL 着色器负责调色、丁达尔光束、星空与流星，只随鼠标轻微视差；高架上定时驶过插画新干线；鼠标移动与点击时溅出细小光片；换站有列车雾帘转场；造物（车厢编组）、手记（发车标）、星盘（能力路线图）、终点（沿线大事记）四站。</li>
+        <li><strong>晴空线 · Seikū Line（v3.0）</strong>：四张手绘天空插画随本地时刻交叉切换，WebGL 着色器负责调色、丁达尔光束、星空与流星，只随鼠标轻微视差；高架上定时驶过插画新干线；鼠标移动与点击时溅出细小光片；换站有列车雾帘转场；造物（车厢编组）、手记（发车标）、星盘（能力路线图）、留言（駅ノート留言簿）、终点（沿线大事记）五站。</li>
         <li><strong>可定制看板娘模块（Mascot &amp; Guide）</strong>：默认呈现原创白昼机能风 <strong>Observatory Companion</strong> 晴空棱镜向导，支持在后台开关模块、上传/替换/删除 R2 自定义立绘、设置名称与互动台词，并在加载失败时自动优雅回退至默认向导，预留 Phase 2 智能向导扩展能力。</li>
         <li><strong>Markdown 传图与阅读</strong>：支持从剪贴板粘贴或拖拽图片直接上传至 Cloudflare R2（可选浏览端轻量化 WebP 预处理）。</li>
         <li><strong>自托管排印字体</strong>：内置 <code>Noto Sans SC</code>、<code>Noto Serif SC</code>、<code>Plus Jakarta Sans</code> 与 <code>JetBrains Mono</code>，无境外字体 CDN 阻塞。</li>

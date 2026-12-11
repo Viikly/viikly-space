@@ -73,7 +73,9 @@ export function SpotlightModal({
         group: '车站',
         title: `${st.code} ${st.zh}站 · ${st.romaji}`,
         subtitle: st.tagline,
-        keywords: `${st.code} ${st.zh} ${st.kana} ${st.romaji} ${st.path} 车站 跳转`,
+        keywords: `${st.code} ${st.zh} ${st.kana} ${st.romaji} ${st.path} ${st.tagline} 车站 跳转${
+          st.deck === 'guestbook' ? ' 留言板 留言簿 guestbook 駅ノート 伝言 message' : ''
+        }`,
         actionKind: 'jump',
         run: () => {
           onSelectDeck?.(st.deck);
