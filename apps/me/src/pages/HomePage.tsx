@@ -26,6 +26,7 @@ import { SkyStage } from '../components/sky/SkyStage';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 import { useCompanionDirector } from '../hooks/useCompanionDirector';
 import { usePublicJson } from '../hooks/usePublicJson';
+import { useSoundscape } from '../hooks/useSoundscape';
 import { apiUrl } from '../lib/api';
 import {
   playArrivalChime,
@@ -33,6 +34,7 @@ import {
   playTicketPunch,
 } from '../lib/lineAudio';
 import { STATIONS } from '../lib/lineConfig';
+import { emitSound, persistSoundMix, readSoundMix, type SoundMix } from '../lib/soundBus';
 import { getAdjacentStations, type ObservatoryDeck, useObservatoryRouter } from '../lib/router';
 import {
   getLocalHour,
@@ -69,6 +71,7 @@ export function HomePage() {
   const [liveHour, setLiveHour] = useState<number>(() => getLocalHour());
   const [weather, setWeather] = useState<Weather>(readInitialWeather);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(readInitialSoundEnabled);
+  const [soundMix, setSoundMix] = useState<SoundMix>(readSoundMix);
 
   const [routeMapOpen, setRouteMapOpen] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -98,6 +101,20 @@ export function HomePage() {
     weatherCondition: liveWeather?.condition,
   });
   const isLive = overrideHour === null;
+
+  // 音景（#91）：背景音乐跟天空时段，雨声跟天气，开启后才懒加载
+  const { nowPlaying } = useSoundscape({
+    enabled: soundEnabled,
+    hour,
+    weather,
+    heavyRain: !weatherManual && liveWeather?.condition === 'heavy-rain',
+    mix: soundMix,
+  });
+
+  const handleChangeSoundMix = useCallback((mix: SoundMix) => {
+    setSoundMix(mix);
+    persistSoundMix(mix);
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -159,6 +176,8 @@ export function HomePage() {
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const timing = reduced ? STATION_TRANSITION_TIMING.reduced : STATION_TRANSITION_TIMING.full;
+
+      if (soundEnabled) emitSound({ type: 'train-transit', duration: timing.doneMs / 1000 });
 
       const navTimer = window.setTimeout(() => {
         navigateDeck(targetDeck);
@@ -281,6 +300,9 @@ export function HomePage() {
         weather={weather}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
+        soundMix={soundMix}
+        onChangeSoundMix={handleChangeSoundMix}
+        nowPlaying={nowPlaying}
         onOpenSearch={() => setSpotlightOpen(true)}
         onOpenRouteMap={handleOpenRouteMap}
       />

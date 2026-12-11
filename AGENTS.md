@@ -30,6 +30,7 @@
    - 管理 Cookie 必须保持 **Host-only（不设置 `Domain=`）** + `HttpOnly` + `SameSite=Strict` + `Secure`（HTTPS），并仅允许 `me.viikly.com`（与本地开发 `localhost`/`127.0.0.1`）访问 `/api/admin/*` 与 `POST /api/upload`，主域名 `viikly.com` 访问管理路径统一返回 `404`。
    - `services/probe.ts` 必须保持 `*.viikly.com` 白名单、拒绝 `/api/*` 自递归、`X-Viikly-Probe` 防环、禁用自动重定向跟随。
    - 文件上传（`POST /api/upload` / `/api/admin/uploads`）必须在服务端校验 `1B–5MB` 与二进制魔数（PNG/JPEG/WebP/GIF），先写 R2 后写 D1 并带 D1 失败回滚删除 R2 的补偿机制；客户端 WebP 压缩仅作体验优化。
+   - 音景音频上传（`POST /api/admin/uploads/audio`，#91）单独校验 `1B–15MB` 与音频魔数（MP3/Ogg/M4A/WAV），同样先写 R2 后写 D1；访客经同源 `/api/public/audio/uploads/...`（仅放行音频扩展名、支持 Range）播放。**仓库不提交任何音频文件**，音乐/环境音/列车录音一律后台上传并登记署名与许可。
    - 严禁在源码、文档、Commit、Issue 或 PR 中出现真实姓名、证件信息、任何密钥/Token/`ADMIN_SECRET` 或私有环境配置。
 
 ## 3. Workers 与 D1/R2 工程细节

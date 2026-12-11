@@ -2,8 +2,22 @@ import type { Weather } from './skyClock';
 
 let audioCtx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+/** 音景引擎接管后，提示音走它的音效总线（受总音量控制）；否则直连扬声器 */
+let outputNode: AudioNode | null = null;
 
-function ensureContext(): AudioContext | null {
+export function setLineAudioOutput(node: AudioNode | null): void {
+  outputNode = node;
+}
+
+function output(ctx: AudioContext): AudioNode {
+  return outputNode && outputNode.context === ctx ? outputNode : ctx.destination;
+}
+
+/**
+ * 全站共用一个 AudioContext。要在用户点击的同一调用栈里先调用一次，
+ * 浏览器才允许它出声（自动播放策略）。
+ */
+export function ensureContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctor =
     window.AudioContext ||
@@ -41,7 +55,7 @@ function playTone(
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(output(ctx));
 
   osc.start(startAt);
   osc.stop(startAt + duration + 0.02);
@@ -98,7 +112,7 @@ export function playTicketPunch(enabled: boolean): void {
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(output(ctx));
   src.start(now);
 
   playTone(1200, 0.045, 'triangle', 0.032, 0.005);

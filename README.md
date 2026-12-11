@@ -174,7 +174,7 @@
     <tr>
       <td><strong>Phase 2 (<code>v3.2</code>)</strong></td>
       <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
-      <td>已上线：通用 Turnstile、实况天气、情境台词；<code>晴空向导 // YUI GUIDE</code> 后端就绪（默认关闭）。待做：向导前端对话、写真模式、发车旋律与统一音效</td>
+      <td>已上线：通用 Turnstile、实况天气、情境台词、音景（随天空时段交叉淡化的背景音乐、雨声与风声、列车驶过音效，音频由后台上传）；<code>晴空向导 // YUI GUIDE</code> 后端就绪（默认关闭）。待做：向导前端对话、写真模式</td>
     </tr>
     <tr>
       <td><strong>Phase 3 (<code>v3.3</code>)</strong></td>

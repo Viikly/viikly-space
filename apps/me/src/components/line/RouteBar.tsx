@@ -3,6 +3,10 @@ import { CloudRain, Map, Moon, Search, Sparkles, Sun, Volume2, VolumeX } from 'l
 import { LINE, STATIONS } from '../../lib/lineConfig';
 import type { ObservatoryDeck } from '../../lib/router';
 import { interpolateSky, type Weather } from '../../lib/skyClock';
+import type { NowPlaying } from '../../lib/soundscape/engine';
+import type { SoundMix } from '../../lib/soundBus';
+import { useRef, useState } from 'react';
+import { SoundPanel } from './SoundPanel';
 import { StationBadge } from './StationBadge';
 import { TrainGlyph } from './TrainGlyph';
 
@@ -16,6 +20,9 @@ interface RouteBarProps {
   weather: Weather;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  soundMix: SoundMix;
+  onChangeSoundMix: (mix: SoundMix) => void;
+  nowPlaying: NowPlaying | null;
   onOpenSearch: () => void;
   onOpenRouteMap: () => void;
 }
@@ -34,9 +41,14 @@ export function RouteBar({
   weather,
   soundEnabled,
   onToggleSound,
+  soundMix,
+  onChangeSoundMix,
+  nowPlaying,
   onOpenSearch,
   onOpenRouteMap,
 }: RouteBarProps) {
+  const [soundPanelOpen, setSoundPanelOpen] = useState(false);
+  const soundBtnRef = useRef<HTMLButtonElement | null>(null);
   const activeIdx = Math.max(
     0,
     STATIONS.findIndex((s) => s.deck === activeDeck)
@@ -164,24 +176,47 @@ export function RouteBar({
               <span className="hidden sm:inline">{skyMeta.phaseZh}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onToggleSound}
-              aria-pressed={soundEnabled}
-              aria-label={soundEnabled ? '关闭铁道音效' : '开启铁道音效'}
-              title={soundEnabled ? '铁道发车音：开' : '铁道发车音：静音'}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors sm:h-8.5 sm:w-8.5 ${
-                soundEnabled
-                  ? 'border-sky-300 bg-sky-50 text-sky-700'
-                  : 'border-slate-200 bg-white text-slate-500 hover:border-sky-300 hover:text-sky-700'
-              }`}
-            >
-              {soundEnabled ? (
-                <Volume2 className="h-3.5 w-3.5" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5" />
-              )}
-            </button>
+            <div className="relative">
+              <button
+                ref={soundBtnRef}
+                type="button"
+                data-sound-toggle
+                onClick={() => {
+                  // 静音时：一键开启并展开面板；已开启时：开关面板
+                  if (!soundEnabled) {
+                    onToggleSound();
+                    setSoundPanelOpen(true);
+                  } else {
+                    setSoundPanelOpen((v) => !v);
+                  }
+                }}
+                aria-pressed={soundEnabled}
+                aria-expanded={soundPanelOpen}
+                aria-label={soundEnabled ? '音景设置' : '开启音景'}
+                title={soundEnabled ? '音景：开（点击调节音量）' : '音景：静音（点击开启）'}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors sm:h-8.5 sm:w-8.5 ${
+                  soundEnabled
+                    ? 'border-sky-300 bg-sky-50 text-sky-700'
+                    : 'border-slate-200 bg-white text-slate-500 hover:border-sky-300 hover:text-sky-700'
+                }`}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <SoundPanel
+                open={soundPanelOpen}
+                onClose={() => setSoundPanelOpen(false)}
+                anchor={soundBtnRef.current}
+                soundEnabled={soundEnabled}
+                onToggleSound={onToggleSound}
+                mix={soundMix}
+                onChangeMix={onChangeSoundMix}
+                nowPlaying={nowPlaying}
+              />
+            </div>
 
             <button
               type="button"

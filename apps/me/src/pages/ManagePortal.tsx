@@ -6,6 +6,7 @@ import {
   LogOut,
   Save,
   ShieldCheck,
+  Music2,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import type {
 } from '@viikly/shared';
 import { apiUrl } from '../lib/api';
 import { apiRequest, reconcileR2Media, uploadImageAsset } from './admin/adminApi';
+import { SoundscapeEditor } from './admin/SoundscapeEditor';
 import {
   CompanionEditor,
   FriendsEditor,
@@ -45,6 +47,7 @@ type AdminTab =
   | 'socials'
   | 'live'
   | 'companion'
+  | 'soundscape'
   | 'community';
 
 const INPUT_CLASS =
@@ -394,6 +397,7 @@ export default function ManagePortal() {
               ['socials', '社交渠道 & R2 图库'],
               ['live', 'NOW · GitHub · 天气'],
               ['companion', '情境台词'],
+              ['soundscape', '音景'],
               ['community', '留言审核 & 友链'],
             ] as const
           ).map(([key, label]) => (
@@ -794,6 +798,8 @@ export default function ManagePortal() {
 
         {activeTab === 'companion' ? <CompanionEditor onNotify={notify} /> : null}
 
+        {activeTab === 'soundscape' ? <SoundscapeEditor onNotify={notify} /> : null}
+
         {activeTab === 'community' ? (
           <div className="space-y-6">
             <GuestbookModeration onNotify={notify} onChanged={bumpInsights} />
@@ -835,7 +841,16 @@ export default function ManagePortal() {
                       key={m.id}
                       className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
                     >
-                      <img src={m.url} alt={m.filename} className="h-24 w-full object-cover" />
+                      {m.mimeType.startsWith('audio/') ? (
+                        <div className="flex h-24 w-full flex-col items-center justify-center gap-1 bg-sky-50 text-sky-600">
+                          <Music2 className="h-6 w-6" />
+                          <span className="font-mono-tech max-w-full truncate px-2 text-[9px] text-slate-500">
+                            {m.filename.split('/').pop()}
+                          </span>
+                        </div>
+                      ) : (
+                        <img src={m.url} alt={m.filename} className="h-24 w-full object-cover" />
+                      )}
                       <div className="flex items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-500">
                         <span className="truncate">{Math.round(m.sizeBytes / 1024)}KB</span>
                         <div className="flex items-center gap-1.5">
