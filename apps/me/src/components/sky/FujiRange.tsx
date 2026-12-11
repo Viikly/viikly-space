@@ -4,7 +4,7 @@ import type { Weather } from '../../lib/skyClock';
 import { resolveSlotBlend } from './skyPlates';
 
 /**
- * 远景：富士山与层叠远山（Gemini 生成，已抠成透明底，见 public/images/sky/fuji-range.webp）。
+ * 远景：富士山与层叠远山（Gemini 生成，白底抠成透明、裁到富士山与后面几层山脊，见 public/images/sky/fuji-range.webp）。
  *
  * 插画只画中性的白天光，时段颜色、远近雾化在这里调：
  * 底图走 CSS filter（亮度 / 饱和度），再盖一层用同一张图做遮罩的乘色层，
@@ -13,10 +13,10 @@ import { resolveSlotBlend } from './skyPlates';
  */
 
 const SRC = '/images/sky/fuji-range.webp';
-/** 插画宽高比（2400×446） */
-const ASPECT = 2400 / 446;
+/** 插画宽高比（2400×423） */
+const ASPECT = 2400 / 423;
 /** 富士山在插画中的水平位置，窄屏裁切时以它为中心 */
-const FOCUS_X = '61%';
+const FOCUS_X = '63%';
 
 /**
  * 整体调校：插画本身的“远近感”都在这里做，换图时只改这一组数。
@@ -25,10 +25,10 @@ const FOCUS_X = '61%';
  * - alpha：整层不透明度
  */
 export const FUJI_TUNING = {
-  contrast: 1.22,
-  saturate: 1.35,
-  hazeTop: 0,
-  hazeBottom: 0.18,
+  contrast: 0.95,
+  saturate: 0.78,
+  hazeTop: 0.32,
+  hazeBottom: 0.6,
   alpha: 1,
 };
 
@@ -206,7 +206,7 @@ export function FujiRange({ hour, weather }: { hour: number; weather: Weather })
       ref={layerRef}
       className="absolute inset-x-0 bottom-0 will-change-transform"
       style={{
-        height: `max(${(100 / ASPECT).toFixed(2)}vw, 19vh)`,
+        height: `max(${(100 / ASPECT).toFixed(2)}vw, 26vh)`,
         // 雪顶光晕按层高（cqh）定位，宽屏 / 窄屏裁切时都贴着山顶
         containerType: 'size',
         opacity: loaded ? alpha : 0,
