@@ -30,7 +30,7 @@ export function StopsGuide({ data, onSelectDeck, onOpenNote }: StopsGuideProps) 
   };
 
   return (
-    <section aria-label="晴空线各站停车导览" className="space-y-4">
+    <section data-guide="停车导览" aria-label="晴空线各站停车导览" className="space-y-4">
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-full bg-sky-500" />

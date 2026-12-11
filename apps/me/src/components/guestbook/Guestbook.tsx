@@ -215,7 +215,7 @@ export function Guestbook() {
 
   if (!enabled) {
     return (
-      <section aria-label="晴空留言 · 駅ノート" className="line-panel-wrap">
+      <section data-guide="駅ノート" aria-label="晴空留言 · 駅ノート" className="line-panel-wrap">
         <div className="line-panel flex flex-col items-center gap-2 rounded-2xl px-6 py-12 text-center">
           <BookOpenText className="h-6 w-6 text-sky-500" />
           <p className="font-editorial text-lg font-bold text-slate-900">车站笔记本暂时收起来了</p>
@@ -228,7 +228,7 @@ export function Guestbook() {
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+    <div data-guide="駅ノート" className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
       {/* 桌面：左列投递窗口 + 乘车须知，右列留言；手机：投递 → 留言 → 须知 */}
       <section aria-label="投递留言" className="line-panel-wrap lg:col-span-5 lg:row-start-1">
         <div className="line-panel overflow-hidden rounded-2xl">

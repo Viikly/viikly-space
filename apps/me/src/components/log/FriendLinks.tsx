@@ -45,7 +45,7 @@ export function FriendLinks() {
   if (items.length === 0) return null;
 
   return (
-    <section aria-label="星轨友链" className="line-panel-wrap">
+    <section data-guide="星轨友链" aria-label="星轨友链" className="line-panel-wrap">
       <div className="line-panel overflow-hidden rounded-2xl">
         <header className="flex items-center justify-between gap-2 border-b border-emerald-100 bg-emerald-50/60 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">

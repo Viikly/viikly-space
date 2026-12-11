@@ -86,7 +86,7 @@ export function TrainFormation({ projects }: TrainFormationProps) {
 
   return (
     <>
-      <section aria-label="晴空线车辆编组展示" className="space-y-4">
+      <section data-guide="车厢编组" aria-label="晴空线车辆编组展示" className="space-y-4">
         {/* Top Row: Destination Filter Chips + Carriage Scroll Controls */}
         <div className="line-panel-wrap">
           <div className="line-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 sm:px-5">

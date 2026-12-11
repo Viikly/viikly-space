@@ -13,7 +13,7 @@ export function StationHeader({ deck, onSelectDeck }: StationHeaderProps) {
   const { prev, next } = getAdjacentStations(deck);
 
   return (
-    <div className="line-panel-wrap mb-6">
+    <div data-guide="站台" className="line-panel-wrap mb-6">
       <div className="line-panel overflow-hidden rounded-xl">
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
           {/* Left: Mini Station Nameplate */}

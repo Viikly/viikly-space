@@ -166,7 +166,7 @@ export function MetroMap({ skills }: MetroMapProps) {
 
   if (skills.length === 0) {
     return (
-      <div className="line-panel-wrap">
+      <div data-guide="能力路网" className="line-panel-wrap">
         <div className="line-panel rounded-xl px-6 py-12 text-center">
           <p className="font-mono-tech text-xs tracking-[0.2em] text-slate-400">
             ROUTE MAP STANDBY
@@ -181,7 +181,7 @@ export function MetroMap({ skills }: MetroMapProps) {
   const transferCount = skills.filter((s) => s.level >= 4).length;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div data-guide="能力路网" className="flex flex-col gap-5">
       {/* Control Strip: Network Summary & Mode Toggle */}
       <div className="line-panel-wrap">
         <div className="line-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 sm:px-5">

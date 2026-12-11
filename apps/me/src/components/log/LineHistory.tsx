@@ -48,7 +48,7 @@ export function LineHistory({ timeline }: LineHistoryProps) {
 
   if (timeline.length === 0) {
     return (
-      <div className="line-panel-wrap">
+      <div data-guide="沿线历程" className="line-panel-wrap">
         <div className="line-panel rounded-xl px-6 py-12 text-center">
           <p className="font-mono-tech text-xs tracking-[0.2em] text-slate-400">
             LINE LOG STANDBY
@@ -60,7 +60,7 @@ export function LineHistory({ timeline }: LineHistoryProps) {
   }
 
   return (
-    <div className="line-panel-wrap">
+    <div data-guide="沿线历程" className="line-panel-wrap">
       <div className="line-panel overflow-hidden rounded-xl">
         {/* Header Bar */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3.5">

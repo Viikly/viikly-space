@@ -19,6 +19,7 @@ import { BroadcastToast } from '../components/line/BroadcastToast';
 import { MobileRouteBar } from '../components/line/MobileRouteBar';
 import { RouteBar } from '../components/line/RouteBar';
 import { RouteMapOverlay } from '../components/line/RouteMapOverlay';
+import { StationGuide } from '../components/line/StationGuide';
 import { StationSignFooter } from '../components/line/StationSignFooter';
 import { STATION_TRANSITION_TIMING, StationTransition } from '../components/line/StationTransition';
 import { SkyStage } from '../components/sky/SkyStage';
@@ -350,6 +351,8 @@ export function HomePage() {
       </main>
 
       <StationSignFooter profileName={data.profile.name} compliance={data.compliance} hour={hour} />
+
+      <StationGuide deck={route.deck} hidden={Boolean(route.noteSlug) || transition !== null} />
 
       <MobileRouteBar activeDeck={route.deck} onSelectDeck={handleSelectDeck} />
 

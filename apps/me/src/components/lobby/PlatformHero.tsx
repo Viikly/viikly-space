@@ -113,6 +113,7 @@ export function PlatformHero({
   return (
     <section
       id="identity"
+      data-guide="站台大厅"
       data-hero-frame="true"
       className="relative grid min-h-[calc(100vh-88px)] grid-cols-1 items-center gap-8 pt-2 pb-[120px] md:grid-cols-12 md:gap-6 lg:gap-8"
     >
