@@ -401,10 +401,13 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.ok(meData.notes.length >= 2);
     assert.ok(meData.socials.some((s) => s.platform === 'Bilibili'));
 
-    // Turnstile public config stays disabled until both keys are configured
+    // Turnstile public config stays disabled until both keys are configured.
+    // The public site key is a committed var (wrangler.jsonc); the secret is not set in e2e.
     const turnstileRes = await workerRequest('/api/public/turnstile');
     assert.equal(turnstileRes.status, 200);
-    assert.deepEqual(await turnstileRes.json(), { enabled: false, siteKey: '' });
+    const turnstile = (await turnstileRes.json()) as { enabled: boolean; siteKey: string };
+    assert.equal(turnstile.enabled, false);
+    assert.equal(typeof turnstile.siteKey, 'string');
 
     // Field Notes engagement: atomic increments + per-visitor dedupe
     const noteSlug = 'cloudflare-pages-workers-d1-r2-migration';
