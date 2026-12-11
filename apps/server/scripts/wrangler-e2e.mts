@@ -953,11 +953,18 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     const putSoundscape = await workerRequest('/api/admin/config/soundscape', {
       method: 'PUT',
       headers: { ...authHeaders, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tracks: { 'amb-rain': { key: audioAsset.filename, title: 'E2E Rain', license: 'CC0' } } }),
+      body: JSON.stringify({
+        tracks: { 'amb-rain': { key: audioAsset.filename, title: 'E2E Rain', license: 'CC0' } },
+        playlists: { dusk: [{ key: audioAsset.filename, title: 'E2E Dusk 1' }, { key: audioAsset.filename, title: 'E2E Dusk 2' }] },
+      }),
     });
     assert.equal(putSoundscape.status, 200);
     const soundscape1 = (await (await workerRequest('/api/public/soundscape')).json()) as typeof soundscape0;
     assert.equal(soundscape1.tracks['amb-rain'].title, 'E2E Rain');
+    assert.deepEqual(
+      (soundscape1 as unknown as { playlists: Record<string, Array<{ title: string }>> }).playlists.dusk.map((t) => t.title),
+      ['E2E Dusk 1', 'E2E Dusk 2']
+    );
     const audioSrc = soundscape1.tracks['amb-rain'].src;
     assert.equal(audioSrc, `/api/public/audio/${audioAsset.filename}`);
     const fullAudio = await workerRequest(audioSrc);

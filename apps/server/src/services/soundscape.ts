@@ -4,7 +4,11 @@ import {
   type SoundscapeConfig,
   SoundscapeConfigSchema,
   type SoundscapePublicPayload,
+  type SoundscapePublicTrack,
+  type SoundscapeTrack,
+  SOUNDSCAPE_PERIODS,
   defaultSoundscapeConfig,
+  normalizeSoundscapeConfig,
 } from '@viikly/shared';
 import { getConfigValue } from '../db/database.js';
 
@@ -18,27 +22,37 @@ export async function getSoundscapeConfig(db: D1Database): Promise<SoundscapeCon
   const stored = await getConfigValue<unknown>(db, 'soundscape');
   if (stored == null) return defaultSoundscapeConfig();
   const parsed = SoundscapeConfigSchema.safeParse(stored);
-  return parsed.success ? parsed.data : defaultSoundscapeConfig();
+  return parsed.success ? normalizeSoundscapeConfig(parsed.data) : defaultSoundscapeConfig();
 }
 
-export function toPublicSoundscape(config: SoundscapeConfig): SoundscapePublicPayload {
+function toPublicTrack(t: SoundscapeTrack): SoundscapePublicTrack {
+  return {
+    src: `${AUDIO_PROXY_PREFIX}${t.key}`,
+    title: t.title,
+    credit: t.credit,
+    license: t.license,
+    sourceUrl: t.sourceUrl,
+    gain: t.gain,
+  };
+}
+
+export function toPublicSoundscape(input: SoundscapeConfig): SoundscapePublicPayload {
+  const config = normalizeSoundscapeConfig(input);
   const tracks: SoundscapePublicPayload['tracks'] = {};
+  const playlists: SoundscapePublicPayload['playlists'] = { dawn: [], noon: [], dusk: [], night: [] };
   if (config.enabled) {
     for (const slot of SOUNDSCAPE_SLOTS) {
       const t = config.tracks[slot];
-      if (!t.key) continue;
-      tracks[slot] = {
-        src: `${AUDIO_PROXY_PREFIX}${t.key}`,
-        title: t.title,
-        credit: t.credit,
-        license: t.license,
-        sourceUrl: t.sourceUrl,
-        gain: t.gain,
-      };
+      if (t.key) tracks[slot] = toPublicTrack(t);
+    }
+    for (const period of SOUNDSCAPE_PERIODS) {
+      playlists[period] = config.playlists[period].filter((t) => t.key).map(toPublicTrack);
     }
   }
   return {
     enabled: config.enabled,
+    playlists,
+    musicCredit: config.enabled ? config.musicCredit : '',
     musicVolume: config.musicVolume,
     ambienceVolume: config.ambienceVolume,
     sfxVolume: config.sfxVolume,

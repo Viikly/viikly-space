@@ -11,6 +11,7 @@ import {
   WeatherConfigSchema,
   CompanionScriptSchema,
   SoundscapeConfigSchema,
+  normalizeSoundscapeConfig,
   defaultCompanionScript,
   PortalConfigSchema,
   ProfileConfigSchema,
@@ -413,7 +414,7 @@ adminRoutes.get('/config/soundscape', async (c) => {
 adminRoutes.put('/config/soundscape', async (c) => {
   const parsed = await parseJson(c.req.raw, SoundscapeConfigSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  return c.json(await setConfigValue(c.env.DB, 'soundscape', parsed.data));
+  return c.json(await setConfigValue(c.env.DB, 'soundscape', normalizeSoundscapeConfig(parsed.data)));
 });
 
 // --- Live weather (#36) ---

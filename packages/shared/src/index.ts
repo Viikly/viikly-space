@@ -915,6 +915,13 @@ export const SoundscapeTrackSchema = z.object({
 });
 export type SoundscapeTrack = z.infer<typeof SoundscapeTrackSchema>;
 
+/** Music periods follow the four sky plates (#95: each one is a small playlist). */
+export const SOUNDSCAPE_PERIODS = ['dawn', 'noon', 'dusk', 'night'] as const;
+export type SoundscapePeriod = (typeof SOUNDSCAPE_PERIODS)[number];
+export const MAX_PLAYLIST_TRACKS = 8;
+
+const playlistSchema = z.array(SoundscapeTrackSchema).max(MAX_PLAYLIST_TRACKS).default([]);
+
 export const SoundscapeConfigSchema = z.object({
   enabled: z.boolean().default(true),
   musicVolume: z.number().min(0).max(1).default(0.55),
@@ -931,8 +938,40 @@ export const SoundscapeConfigSchema = z.object({
     )
     .strict()
     .prefault({}),
+  /** One small line under the visitor sound panel, e.g. "音乐由 Gemini (Lyria) 生成". */
+  musicCredit: plainText(120).default(''),
+  /** #95: per-period playlists; tracks with an empty key are dropped on save. */
+  playlists: z
+    .object({
+      dawn: playlistSchema,
+      noon: playlistSchema,
+      dusk: playlistSchema,
+      night: playlistSchema,
+    })
+    .strict()
+    .prefault({}),
 });
 export type SoundscapeConfig = z.infer<typeof SoundscapeConfigSchema>;
+
+/**
+ * #95 migration: the single-track `music-*` slots of #91 move into their period's playlist
+ * (and are cleared), so old configs keep playing without a manual step.
+ */
+export function normalizeSoundscapeConfig(config: SoundscapeConfig): SoundscapeConfig {
+  const tracks = { ...config.tracks };
+  const playlists = { ...config.playlists };
+  for (const period of SOUNDSCAPE_PERIODS) {
+    const slot = `music-${period}` as const;
+    const legacy = tracks[slot];
+    let list = playlists[period].filter((t) => t.key);
+    if (legacy.key) {
+      if (!list.some((t) => t.key === legacy.key)) list = [legacy, ...list];
+      tracks[slot] = { ...legacy, key: '' };
+    }
+    playlists[period] = list.slice(0, MAX_PLAYLIST_TRACKS);
+  }
+  return { ...config, tracks, playlists };
+}
 
 export function defaultSoundscapeConfig(): SoundscapeConfig {
   return SoundscapeConfigSchema.parse({});
@@ -950,6 +989,9 @@ export interface SoundscapePublicTrack {
 
 export interface SoundscapePublicPayload {
   enabled: boolean;
+  /** #95: music per sky period, played track by track with crossfades. */
+  playlists: Record<SoundscapePeriod, SoundscapePublicTrack[]>;
+  musicCredit: string;
   musicVolume: number;
   ambienceVolume: number;
   sfxVolume: number;
