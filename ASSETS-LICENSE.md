@@ -41,6 +41,7 @@ The following non-character environmental illustrations were generated with Goog
 - [`apps/me/public/images/work-aster.webp`](./apps/me/public/images/work-aster.webp)
 - [`apps/me/public/images/work-kit.webp`](./apps/me/public/images/work-kit.webp)
 - [`apps/me/public/images/work-notes.webp`](./apps/me/public/images/work-notes.webp)
+- [`apps/me/public/images/sky/fuji-range.webp`](./apps/me/public/images/sky/fuji-range.webp) (distant Mt. Fuji range, background cut out and cropped)
 
 These files contain no third-party characters or logos. The author imposes no additional restrictions on keeping them for personal self-hosting or out-of-the-box demonstration; however, they are provided **AS-IS** as sample visual assets without copyrightability warranties across jurisdictions. If you deploy commercially or require unambiguous proprietary copyright ownership, replace them with your own illustrations via static files or Cloudflare R2.
 
@@ -51,7 +52,7 @@ These files contain no third-party characters or logos. The author imposes no ad
 | Source code, schemas & build scripts | Bundled (MIT) | Reusable personally & commercially under [`LICENSE`](./LICENSE). |
 | `hero-banner.svg`, `architecture.svg`, `favicon.svg` | Bundled (MIT) | Reusable under MIT; replace personal brand/domain text (`Viikly` / `viikly.com`) on your fork. |
 | Default **Observatory Companion** guide SVG (`HeroIdentityCard.tsx`) | Bundled (MIT) | Formal default guide artwork; ready to use out of the box or replace with custom R2 art. |
-| `sky-mirror-bg.webp`, `work-{aster,kit,notes}.webp` (Gemini AI) | Bundled sample art | Safe for personal preview & self-hosting (AS-IS, no warranty); replace for commercial use or strict ownership. |
+| `sky-mirror-bg.webp`, `work-{aster,kit,notes}.webp`, `sky/fuji-range.webp` (Gemini AI) | Bundled sample art | Safe for personal preview & self-hosting (AS-IS, no warranty); replace for commercial use or strict ownership. |
 | `@fontsource/*` bundled webfonts | Bundled (`SIL OFL 1.1`) | Keep upstream copyright/license notices in distributions. |
 | Personal domain config, `docs/assets/readme/*.png`, custom R2 mascot | Personal / site-owner supplied | Replace domains (`wrangler.jsonc`) & sample screenshots with your own; host any custom mascot privately in your R2 bucket. |
 
