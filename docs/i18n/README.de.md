@@ -174,7 +174,7 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
     <tr>
       <td><strong>Phase 2 (<code>v3.2</code>)</strong></td>
       <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
-      <td>Live: gemeinsames Turnstile, Live-Wetter, Begleiterzeilen; <strong>Yui // Guide</strong>-Backend bereit (standardmäßig aus). Offen: Chat-Oberfläche, Fotomodus, Abfahrtsmelodie und einheitliches Sounddesign</td>
+      <td>Live: gemeinsames Turnstile, Live-Wetter, Begleiterzeilen, Klanglandschaft (tageszeitabhängige Musik mit Überblendung, Regen-/Windgeräusche, vorbeifahrende Züge; Audio per Admin-Upload); <strong>Yui // Guide</strong>-Backend bereit (standardmäßig aus). Offen: Chat-Oberfläche, Fotomodus, Abfahrtsmelodie</td>
     </tr>
     <tr>
       <td><strong>Phase 3 (<code>v3.3</code>)</strong></td>
