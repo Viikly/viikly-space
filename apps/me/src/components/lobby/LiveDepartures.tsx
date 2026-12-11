@@ -174,7 +174,7 @@ export function LiveDepartures({ now, onOpenNote }: LiveDeparturesProps) {
   const notice = now?.enabled && now.headline ? `NOW · ${now.headline}` : '本日も晴空線をご利用いただきありがとうございます · 今天也感谢乘坐晴空线';
 
   return (
-    <section ref={ref} aria-label="发车标 · 最近动态" className="line-panel-wrap">
+    <section ref={ref} data-guide="发车标" aria-label="发车标 · 最近动态" className="line-panel-wrap">
       <div className="line-panel overflow-hidden rounded-2xl">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">

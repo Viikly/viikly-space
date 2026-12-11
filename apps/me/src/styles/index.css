@@ -602,3 +602,25 @@ input:focus-visible {
   border-radius: 9999px;
   background: #fff;
 }
+
+/* 本站导览条：页面顶部时的「下滑」提示 */
+@keyframes station-guide-hint {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.station-guide-hint {
+  display: inline-block;
+  animation: station-guide-hint 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station-guide-hint {
+    animation: none;
+  }
+}

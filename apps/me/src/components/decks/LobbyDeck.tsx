@@ -65,7 +65,7 @@ export function LobbyDeck({
       />
 
       {/* Row 2: Daily Ticket (7 cols) + Today's Operations (5 cols) */}
-      <section aria-label="今日切符与运行状态" className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+      <section data-guide="今日切符" aria-label="今日切符与运行状态" className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="flex items-center lg:col-span-7">
           <div className="w-full">
             <DailyTicket onPunchSound={onPunchTicket} />

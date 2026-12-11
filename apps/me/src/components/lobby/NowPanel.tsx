@@ -86,7 +86,7 @@ export function NowPanel({ payload }: NowPanelProps) {
   if (!now && !github) return null;
 
   return (
-    <section id="now" aria-label="此刻状态与 GitHub 活动" className="line-panel-wrap scroll-mt-28">
+    <section id="now" data-guide="此刻 NOW" aria-label="此刻状态与 GitHub 活动" className="line-panel-wrap scroll-mt-28">
       <div className="line-panel overflow-hidden rounded-2xl">
         <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">

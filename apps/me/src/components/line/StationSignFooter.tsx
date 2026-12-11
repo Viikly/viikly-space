@@ -41,7 +41,7 @@ export function StationSignFooter({
   }, [colophonOpen]);
 
   return (
-    <footer className="relative z-20 mt-14 overflow-x-clip">
+    <footer data-guide="出站口" className="relative z-20 mt-14 overflow-x-clip">
       {/* Centered JR-Inspired Station Nameplate */}
       <div className="px-4 sm:px-6 lg:px-8">
         <div className="line-panel-wrap mx-auto max-w-4xl">

@@ -84,7 +84,7 @@ export function DepartureBoard({ notes, onOpenNote }: DepartureBoardProps) {
   }, [notes, activeCategory]);
 
   return (
-    <section aria-label="晴空线发车案内手记板" className="line-panel-wrap">
+    <section data-guide="发车案内" aria-label="晴空线发车案内手记板" className="line-panel-wrap">
       <div className="line-panel overflow-hidden rounded-2xl">
         {/* Top Departure Board Title & Live Clock */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/85 px-5 py-4 sm:px-6">
