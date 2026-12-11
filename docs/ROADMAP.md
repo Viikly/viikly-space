@@ -30,7 +30,7 @@
 
 ---
 
-## Phase 0：Cloudflare v2.0.0 正式基线固化（当前基线）
+## Phase 0：Cloudflare v2.0.0 正式基线固化（已完成）
 
 - **目标**：冻结已经上线验证通过的 Cloudflare 全家桶版本，建立可追溯、可随时回滚的代码与数据基线。
 - **范围**：
@@ -38,12 +38,19 @@
   - 导出远端生产 D1 数据库（`viikly-db`）全量基线 SQL 快照（存入已忽略的 `backups/` 目录）；
   - 只读复核 Cloudflare 生产基线（Zone、DNS、Pages、Worker 路由与环境变量、R2、Access、WAF/Rate Limit/Cache Rules、月度 `$1` 预算告警及外部项目零影响）；
   - 完成全仓构建、类型检查、安全回归（`test:security`）、本地 Wrangler E2E（`test:e2e`）及高危依赖审计，形成独立分支本地基线提交。
-- **v3.0 晴空线 · Seikū Line（开发中 · 分支 `feat/seiku-line`，尚未合入 `main` 与上线）**
-  - 将 `me.viikly.com` 从传统滚动页彻底重构为「晴空线 · Seikū Line」日系晴空海岸线铁路站点隐喻 SPA 体验（连续 24h 物理天空与天气引擎、顶/底部路线图与移动地铁车票胶囊、电车擦屏换乘、站台切符/运行状況/看板娘广播大厅、车厢编组作品展、机场翻牌手记时刻表、45° 东京地铁风格能力路线网、纵向沿线轨迹与乘换案内），继续保持全白昼高可读性与 zero admin leak 隔离红线。
 
 ---
 
-## Phase 1：内容体验升级、Now 生活切片与隐私友好统计
+## v3.0.0：晴空线 · Seikū Line 重建（当前版本，已上线）
+
+- **里程碑**：v3.0（跟踪 issue #23，PR #50 合入 `main`），版本号 `3.0.0`，变更明细见 [CHANGELOG](./CHANGELOG.md)。
+- **视觉**：`me.viikly.com` 重构为日系铁路隐喻的「晴空线」：四张手绘天空插画按时刻交叉淡化 + WebGL 着色器（光束、星空流星、点击涟漪、雨），原创新干线驶过高架，列车雾帘换站转场；VK00 始发至 VK05 终点六站（造物车厢编组、手记发车标、星盘路线图、留言駅ノート、终点沿线大事记），站内竖向导览条。默认向导仍是 Observatory Companion 水晶，角色立绘只经后台运行时上传。
+- **提前交付**：下文 Phase 1–3 的后端已全部合入（迁移 `0001`–`0005`），并在 v3.0.0 中接入首批前端：NOW 跑马灯与 GitHub 热力图、翻牌发车标、实况天气胶囊、情境台词、留言（先审后发 + Turnstile）、星轨友链、手记阅读数/点赞/生长阶段/反链，以及后台统计与各项编辑器。
+- **后续**：Phase 1–3 中尚未完成的部分对应 GitHub 里程碑 v3.1 / v3.2 / v3.3。
+
+---
+
+## Phase 1（v3.1）：内容体验升级、Now 生活切片与隐私友好统计
 
 - **建议分支**：`feat/phase1-notes-now-analytics`
 - **数据库迁移**：`apps/server/migrations/0001_phase1_notes_and_now.sql`（为 `notes` 增加 `views_count`、`likes_count`，保持现有内容零丢失）。
@@ -66,7 +73,7 @@
 
 ---
 
-## Phase 2：Yui 看板娘智能向导 + Turnstile 通用人机验证基座
+## Phase 2（v3.2）：Yui 看板娘智能向导 + Turnstile 通用人机验证基座
 
 - **建议分支**：`feat/phase2-yui-ai-guide`
 - **数据库迁移**：`apps/server/migrations/0002_phase2_ai_quota.sql`（AI 全局每日原子计数表 `ai_daily_usage`）。
@@ -83,7 +90,7 @@
 
 ---
 
-## Phase 3：晴空留言墙、观测站友链与完整后台业务统计
+## Phase 3（v3.3）：晴空留言墙、观测站友链与完整后台业务统计
 
 - **建议分支**：`feat/phase3-guestbook-friends-stats`
 - **数据库迁移**：`apps/server/migrations/0003_phase3_guestbook_friends.sql`（`guestbook_messages` 与 `friend_links` 表）。

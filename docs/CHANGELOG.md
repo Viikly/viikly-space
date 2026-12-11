@@ -7,10 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-12 — Seikū Line
+
+`me.viikly.com` is rebuilt as **Seikū Line (晴空线)**, a daylight Japanese-railway site, and the v3.1–v3.3 backends ship together with their first front-end wiring. Full list: [`v2.0.1...v3.0.0`](https://github.com/Viikly/viikly-space/compare/v2.0.1...v3.0.0).
+
+### Added
+- **Seikū Line visual rebuild (#23, #50)**: `SkyStage` cross-fades four hand-painted sky plates by local time under a WebGL shader (cloud drift, god rays, stars and meteors, click ripples, rain and grain), replacing the Canvas2D `LivingSky`; Canvas2D birds and petals; an original bullet train (`BulletTrain`) on an electrified viaduct; pointer/click light chips; a train-and-veil station transition. The default guide is still the Observatory Companion crystal; character art is only loaded at runtime from an admin upload.
+- **Stations**: Works (car formation, #85: rails span the whole train, nose/tail cars, bogies and gangways in pure SVG/CSS), Notes (split-flap departure board), Skills (route map), **Guestbook VK04** (#86, its own station at `/guestbook`), Terminus VK05 (line history). Navigation, route map and station guide adapt to the station count.
+- **Station guide (#88)**: a vertical scroll-spy rail inside each station; any block with `data-guide="…"` joins it.
+- **Live data on the site (#78–#82)**:
+  - NOW ticker, GitHub contribution heatmap and split-flap departures (`/api/public/departures`).
+  - Live weather capsule and a rule-based companion script (`DialogueDirector`: return-visit greetings, time, idle and visibility cues; visitor memory stays in `localStorage`).
+  - Guestbook (moderated, Turnstile loaded lazily) and Orbital Links at the terminus.
+  - Field Notes view counts, likes, growth stages, `[[slug]]` links and backlinks.
+  - `Viikly // Control`: stats bar, NOW / GitHub / weather / script editors, guestbook moderation and replies, friend links, link-index rebuild.
+- **Backend (`apps/server`, `packages/shared`)**:
+  - Field Notes view/like counters with HMAC-hashed IP de-duplication, `/rss.xml` and `/sitemap.xml` (#26, migration `0001`).
+  - NOW status and a 6-hourly GitHub GraphQL snapshot (#27).
+  - Reusable Turnstile siteverify middleware (#25).
+  - Guestbook, Orbital Links and admin insights (#47, migration `0002`).
+  - Yui Guide AI endpoint with a global daily quota and recommendation allow-list (#49, migration `0003`; off by default via `YUI_GUIDE_ENABLED`).
+  - Live weather from Open-Meteo every 30 minutes (#54); departures aggregate (#56); Seikū Ring webring with transfer redirects and liveness probes (#60, migration `0004`); note network with growth stages and backlinks (#63, migration `0005`); companion-script config (#64).
+- **CI**: hardened Cloudflare deploy pipeline and Web Analytics notes (#24); portal visual regression, bundle budget and axe checks (#51, #52, #66); `shared` is built before server build/deploy (#70).
+
 ### Fixed
 - **Portal (`viikly.com`) review pass (#28)**: reduced-motion visitors no longer get a black background after resize/rotation, and WebGL context loss/restore is handled; the sky-water shader prefers `highp` so long sessions stay smooth on phone GPUs; Spotlight (⌘K / Ctrl K) is a proper combobox with focus trap, focus return and Enter scoped to the search field; subdomain cards drop a stray tab stop and no longer show ONLINE before the probe answers.
 - **Loading & SEO**: render-blocking CSS cut by about half (variable Latin/serif fonts, three static CJK weights, no legacy `.woff`), background image preloaded; consistent title, Open Graph/Twitter cards, canonical, theme-color, apple-touch-icon and `<noscript>` content; unknown paths now return a real `404` (`noindex`) instead of a soft-200.
 - **Accessibility & polish**: animations follow `prefers-reduced-motion`, AA contrast on the active sky-theme pill, accessible names match visible labels, iOS silent-switch audio, probe polling pauses in hidden tabs, platform-aware shortcut hint and touch-specific interaction hint.
+- Deploy typecheck no longer fails on `TURNSTILE_SITE_KEY` (#89).
+
+### Upgrade notes
+- Apply D1 migrations `0001`–`0005` to production: `pnpm --filter @viikly/server exec wrangler d1 migrations apply viikly-db --remote`.
+- Worker secrets: `NOTES_ENGAGEMENT_SECRET` (≥ 16 chars), `TURNSTILE_SECRET_KEY`, and optionally `GITHUB_TOKEN` (read-only fine-grained PAT) for the GitHub snapshot. `TURNSTILE_SITE_KEY` is a plain var in `wrangler.jsonc`.
+- The Worker now has two cron triggers (GitHub snapshot every 6 hours, weather every 30 minutes).
 
 ## [2.0.1] - 2026-11-28 — Open Source Edition
 
