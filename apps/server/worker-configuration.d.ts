@@ -7,6 +7,7 @@ interface __BaseEnv_Env {
 	R2_PUBLIC_BASE_URL: "https://assets.viikly.com";
 	CORS_ORIGINS: "https://viikly.com,https://me.viikly.com";
 	ADMIN_ALLOWED_HOSTS: "me.viikly.com,localhost,127.0.0.1";
+	TURNSTILE_SITE_KEY: "0x4AAAAAAGrMowP8j0gxdHso";
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -19,7 +20,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "R2_PUBLIC_BASE_URL" | "CORS_ORIGINS" | "ADMIN_ALLOWED_HOSTS">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "R2_PUBLIC_BASE_URL" | "CORS_ORIGINS" | "ADMIN_ALLOWED_HOSTS" | "TURNSTILE_SITE_KEY">> {}
 }
 declare module "*.txt" {
 	const value: string;

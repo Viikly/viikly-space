@@ -8,8 +8,8 @@ export interface AppBindings extends Cloudflare.Env {
   GITHUB_LOGIN?: string;
   /** Worker Secret: `wrangler secret put TURNSTILE_SECRET_KEY` */
   TURNSTILE_SECRET_KEY?: string;
-  /** Public widget site key (safe to expose), set as a Worker var. */
-  TURNSTILE_SITE_KEY?: string;
+  // TURNSTILE_SITE_KEY: public widget site key, declared in wrangler.jsonc `vars`
+  // so its type comes from Cloudflare.Env (redeclaring it here breaks `wrangler types`).
   /** Comma-separated hostnames a solved widget may report. */
   TURNSTILE_ALLOWED_HOSTNAMES?: string;
   /** Worker Secret (>= 16 chars) keying the HMAC visitor fingerprint for note views/likes. */
