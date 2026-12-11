@@ -17,6 +17,14 @@ interface SoundPanelProps {
   nowPlaying: NowPlaying | null;
 }
 
+/** 车内广播式的时段标签 */
+const PERIOD_LABEL: Record<NowPlaying['period'], { zh: string; ja: string }> = {
+  dawn: { zh: '晨间班次', ja: '朝の便' },
+  noon: { zh: '午间班次', ja: '昼の便' },
+  dusk: { zh: '黄昏班次', ja: '夕暮れの便' },
+  night: { zh: '夜间班次', ja: '夜の便' },
+};
+
 const SLIDERS: Array<{ key: keyof SoundMix; label: string; hint: string }> = [
   { key: 'master', label: '总音量', hint: 'MASTER' },
   { key: 'music', label: '背景音乐', hint: 'MUSIC' },
@@ -131,26 +139,13 @@ export function SoundPanel({
               ))}
             </div>
 
-            {soundEnabled && nowPlaying && (nowPlaying.title || nowPlaying.credit) ? (
-              <div className="mt-3 flex items-start gap-2 border-t border-slate-100 pt-2.5 text-[11px] leading-snug text-slate-600">
-                <Music2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500" />
-                <p className="min-w-0">
-                  {nowPlaying.title ? <span className="font-semibold text-slate-800">{nowPlaying.title}</span> : null}
-                  {nowPlaying.credit ? <span className="block truncate">{nowPlaying.credit}</span> : null}
-                  {nowPlaying.license ? (
-                    nowPlaying.sourceUrl ? (
-                      <a
-                        href={nowPlaying.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono-tech text-[9px] text-sky-600 underline-offset-2 hover:underline"
-                      >
-                        {nowPlaying.license}
-                      </a>
-                    ) : (
-                      <span className="font-mono-tech text-[9px] text-slate-400">{nowPlaying.license}</span>
-                    )
-                  ) : null}
+            {soundEnabled && nowPlaying ? (
+              <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
+                <Music2 className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+                <p className="min-w-0 text-[11px] leading-snug text-slate-700">
+                  <span className="font-mono-tech mr-1.5 text-[9px] tracking-[0.14em] text-sky-600">車内 BGM</span>
+                  <span className="font-semibold">{PERIOD_LABEL[nowPlaying.period].zh}</span>
+                  <span className="ml-1 text-slate-400">{PERIOD_LABEL[nowPlaying.period].ja}</span>
                 </p>
               </div>
             ) : null}
@@ -158,6 +153,9 @@ export function SoundPanel({
             <p className="mt-2.5 text-[10px] leading-snug text-slate-400">
               音乐随天空时段交替，下雨时会有雨声，列车驶过时能听见轨道声。切到后台自动暂停。
             </p>
+            {nowPlaying?.credit ? (
+              <p className="mt-1 text-[10px] leading-snug text-slate-400">{nowPlaying.credit}</p>
+            ) : null}
           </div>
         </motion.div>
       ) : null}

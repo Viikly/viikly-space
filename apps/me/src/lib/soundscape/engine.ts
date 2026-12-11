@@ -33,20 +33,13 @@ export interface SoundScene {
   heavyRain: boolean;
 }
 
+/** 面板只显示正在放哪个时段的歌单，不报曲名（#95） */
 export interface NowPlaying {
-  slot: SoundscapeSlot;
-  title: string;
+  period: SkySlotId;
+  /** 后台填写的统一音乐说明，如“音乐由 Gemini (Lyria) 生成” */
   credit: string;
-  license: string;
-  sourceUrl: string;
 }
 
-const MUSIC_SLOT: Record<SkySlotId, SoundscapeSlot> = {
-  dawn: 'music-dawn',
-  noon: 'music-noon',
-  dusk: 'music-dusk',
-  night: 'music-night',
-};
 
 /** 某时段没上传曲子时，借用气质最接近的那首 */
 const MUSIC_FALLBACK: Record<SkySlotId, SkySlotId[]> = {
@@ -70,62 +63,191 @@ function slotWeights(hour: number): Record<SkySlotId, number> {
   return w;
 }
 
-class MusicVoice {
+/** 换曲交叉淡化时长（s）：同时压轻上一首的收尾与下一首的铺垫 */
+const TRACK_XFADE = 7;
+
+/** 一条正在放的曲子：独立的 <audio> + 自己的包络增益 */
+class Deck {
   readonly el: HTMLAudioElement;
-  readonly gain: GainNode;
-  private wantPlay = false;
-  private pauseTimer: number | null = null;
+  readonly env: GainNode;
+  index = -1;
 
   constructor(
     private readonly ctx: AudioContext,
-    readonly track: SoundscapePublicTrack,
-    bus: AudioNode
+    out: AudioNode
   ) {
     this.el = new Audio();
+    this.el.preload = 'metadata';
+    this.env = ctx.createGain();
+    this.env.gain.value = 0;
+    ctx.createMediaElementSource(this.el).connect(this.env);
+    this.env.connect(out);
+  }
+
+  load(track: SoundscapePublicTrack, index: number): void {
+    this.index = index;
     this.el.src = apiUrl(track.src);
-    this.el.loop = true;
-    this.el.preload = 'none';
+    this.el.currentTime = 0;
+  }
+
+  fadeTo(level: number, seconds: number): void {
+    const now = this.ctx.currentTime;
+    this.env.gain.cancelScheduledValues(now);
+    this.env.gain.setValueAtTime(this.env.gain.value, now);
+    this.env.gain.linearRampToValueAtTime(level, now + seconds);
+  }
+
+  get remaining(): number {
+    const d = this.el.duration;
+    return Number.isFinite(d) ? d - this.el.currentTime : Infinity;
+  }
+
+  dispose(): void {
+    this.el.pause();
+    this.el.removeAttribute('src');
+    this.el.load();
+    this.env.disconnect();
+  }
+}
+
+/**
+ * 一个时段的小歌单（#95）：整首放完，在结尾前 ~7 秒交叉淡入下一首；
+ * 随机顺序、不连放同一首，只有一首时与自己交叉接回开头。
+ * 时段权重（跟天空走）控制整条歌单的音量，静音一段时间后暂停省流量，再回来接着放。
+ */
+class PlaylistPlayer {
+  readonly gain: GainNode;
+  private decks: [Deck, Deck];
+  private current = 0;
+  private started = false;
+  private wantPlay = false;
+  private running = false;
+  private pauseTimer: number | null = null;
+  private tick: number | null = null;
+  private crossing = false;
+  private listeners = new Set<() => void>();
+
+  constructor(
+    private readonly ctx: AudioContext,
+    readonly tracks: SoundscapePublicTrack[],
+    bus: AudioNode
+  ) {
     this.gain = ctx.createGain();
     this.gain.gain.value = 0;
-    ctx.createMediaElementSource(this.el).connect(this.gain);
     this.gain.connect(bus);
+    this.decks = [new Deck(ctx, this.gain), new Deck(ctx, this.gain)];
+    for (const deck of this.decks) {
+      // 元数据拿不到时长、或者曲子比预期短，结束时直接接下一首
+      deck.el.addEventListener('ended', () => {
+        if (deck === this.decks[this.current]) this.advance(1.5);
+      });
+      deck.el.addEventListener('error', () => {
+        if (deck === this.decks[this.current]) this.advance(1.5);
+      });
+    }
+  }
+
+  onTrackChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  get nowTrack(): SoundscapePublicTrack | undefined {
+    const deck = this.decks[this.current];
+    return deck.index >= 0 ? this.tracks[deck.index] : undefined;
+  }
+
+  private pickNext(previous: number): number {
+    const n = this.tracks.length;
+    if (n <= 1) return 0;
+    let next = Math.floor(Math.random() * (n - 1));
+    if (next >= previous) next += 1;
+    return next;
+  }
+
+  private play(deck: Deck): void {
+    if (this.running && deck.el.paused) void deck.el.play().catch(() => undefined);
+  }
+
+  private advance(fade: number): void {
+    if (this.crossing && fade > 2) return;
+    const from = this.decks[this.current];
+    const toIdx = 1 - this.current;
+    const to = this.decks[toIdx];
+    const nextIndex = this.pickNext(from.index);
+    const track = this.tracks[nextIndex];
+    to.load(track, nextIndex);
+    to.env.gain.setValueAtTime(0, this.ctx.currentTime);
+    to.fadeTo(track.gain, fade);
+    from.fadeTo(0, fade);
+    this.current = toIdx;
+    this.crossing = true;
+    this.play(to);
+    window.setTimeout(() => {
+      from.el.pause();
+      this.crossing = false;
+    }, fade * 1000 + 200);
+    for (const l of this.listeners) l();
+  }
+
+  private ensureStarted(): void {
+    if (this.started || this.tracks.length === 0) return;
+    this.started = true;
+    const first = Math.floor(Math.random() * this.tracks.length);
+    const deck = this.decks[this.current];
+    deck.load(this.tracks[first], first);
+    deck.env.gain.setValueAtTime(0, this.ctx.currentTime);
+    deck.fadeTo(this.tracks[first].gain, 2.5);
+    for (const l of this.listeners) l();
+    this.tick = window.setInterval(() => {
+      if (!this.running || !this.wantPlay || this.crossing) return;
+      const deck = this.decks[this.current];
+      const d = deck.el.duration;
+      if (!Number.isFinite(d)) return;
+      const xfade = Math.min(TRACK_XFADE, d / 3);
+      if (deck.remaining <= xfade) this.advance(xfade);
+    }, 250);
   }
 
   setLevel(level: number, running: boolean): void {
-    const target = level * this.track.gain;
-    this.gain.gain.setTargetAtTime(target, this.ctx.currentTime, MUSIC_FADE);
-    const audible = target > SILENT;
-    if (audible) {
+    this.running = running;
+    this.gain.gain.setTargetAtTime(level, this.ctx.currentTime, MUSIC_FADE);
+    if (level > SILENT) {
       if (this.pauseTimer !== null) {
         window.clearTimeout(this.pauseTimer);
         this.pauseTimer = null;
       }
       this.wantPlay = true;
-      if (running && this.el.paused) void this.el.play().catch(() => undefined);
+      this.ensureStarted();
+      if (running) this.resume();
     } else if (this.wantPlay && this.pauseTimer === null) {
-      // 等淡出完再暂停，省流量
+      // 等淡出完再暂停，省流量；下次回到这个时段接着放
       this.pauseTimer = window.setTimeout(() => {
         this.pauseTimer = null;
         this.wantPlay = false;
-        this.el.pause();
+        this.suspend();
       }, MUSIC_FADE * 5000);
     }
   }
 
   suspend(): void {
-    this.el.pause();
+    for (const d of this.decks) d.el.pause();
   }
 
   resume(): void {
-    if (this.wantPlay && this.el.paused) void this.el.play().catch(() => undefined);
+    if (!this.wantPlay || !this.running) return;
+    this.play(this.decks[this.current]);
+    if (this.crossing) this.play(this.decks[1 - this.current]);
   }
 
   dispose(): void {
     if (this.pauseTimer !== null) window.clearTimeout(this.pauseTimer);
-    this.el.pause();
-    this.el.removeAttribute('src');
-    this.el.load();
+    if (this.tick !== null) window.clearInterval(this.tick);
+    for (const d of this.decks) d.dispose();
     this.gain.disconnect();
+    this.listeners.clear();
   }
 }
 
@@ -194,7 +316,8 @@ export class SoundscapeEngine {
   private mix: SoundMix = { master: 0.7, music: 0.8, ambience: 0.8 };
   private active = false;
   private hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-  private music = new Map<string, MusicVoice>();
+  private music = new Map<SkySlotId, PlaylistPlayer>();
+  private musicUnsubs: Array<() => void> = [];
   private ambience = new Map<AmbienceId, LoopVoice>();
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private nowPlaying: NowPlaying | null = null;
@@ -228,6 +351,8 @@ export class SoundscapeEngine {
 
   setPayload(payload: SoundscapePublicPayload | null): void {
     // 曲目换了：旧的音乐与环境音全部重建
+    for (const u of this.musicUnsubs) u();
+    this.musicUnsubs = [];
     for (const v of this.music.values()) v.dispose();
     for (const v of this.ambience.values()) v.dispose();
     this.music.clear();
@@ -327,39 +452,37 @@ export class SoundscapeEngine {
     const weights = slotWeights(this.scene.hour);
     const raining = this.scene.weather === 'rain';
 
-    // ----- 音乐 -----
-    const levels = new Map<SoundscapeSlot, number>();
+    // ----- 音乐（#95：每个时段一个小歌单）-----
+    const levels = new Map<SkySlotId, number>();
     for (const id of Object.keys(weights) as SkySlotId[]) {
       const w = weights[id];
       if (w <= 0) continue;
-      const pick = MUSIC_FALLBACK[id].map((s) => MUSIC_SLOT[s]).find((s) => this.track(s));
+      // 某时段没有曲子时，借用气质最接近的时段
+      const pick = MUSIC_FALLBACK[id].find((s) => this.playlist(s).length > 0);
       if (pick) levels.set(pick, (levels.get(pick) ?? 0) + w);
     }
-    let dominant: SoundscapeSlot | null = null;
+    let dominant: SkySlotId | null = null;
     let best = 0;
-    for (const [slot, w] of levels) {
+    for (const [id, w] of levels) {
       if (w > best) {
         best = w;
-        dominant = slot;
+        dominant = id;
       }
     }
+    this.dominant = dominant;
     const duck = raining ? 0.8 : 1;
-    for (const slot of ['music-dawn', 'music-noon', 'music-dusk', 'music-night'] as const) {
-      const track = this.track(slot);
-      const level = (levels.get(slot) ?? 0) * duck;
-      let voice = this.music.get(slot);
-      if (!voice && track && level > SILENT && running) {
-        voice = new MusicVoice(ctx, track, this.musicBus);
-        this.music.set(slot, voice);
+    for (const id of ['dawn', 'noon', 'dusk', 'night'] as const) {
+      const list = this.playlist(id);
+      const level = (levels.get(id) ?? 0) * duck;
+      let player = this.music.get(id);
+      if (!player && list.length > 0 && level > SILENT && running) {
+        player = new PlaylistPlayer(ctx, list, this.musicBus);
+        this.music.set(id, player);
+        this.musicUnsubs.push(player.onTrackChange(() => this.refreshNowPlaying()));
       }
-      voice?.setLevel(level, running);
+      player?.setLevel(level, running);
     }
-    const t = dominant ? this.track(dominant) : undefined;
-    this.setNowPlaying(
-      dominant && t
-        ? { slot: dominant, title: t.title, credit: t.credit, license: t.license, sourceUrl: t.sourceUrl }
-        : null
-    );
+    this.refreshNowPlaying();
 
     // ----- 环境音 -----
     const rain = raining ? (this.scene.heavyRain ? 1 : 0.75) : 0;
@@ -383,9 +506,21 @@ export class SoundscapeEngine {
     }
   }
 
+  private dominant: SkySlotId | null = null;
+
+  private playlist(id: SkySlotId): SoundscapePublicTrack[] {
+    return this.payload?.playlists?.[id] ?? [];
+  }
+
+  private refreshNowPlaying(): void {
+    const id = this.dominant;
+    const t = id ? this.music.get(id)?.nowTrack : undefined;
+    this.setNowPlaying(id && t ? { period: id, credit: this.payload?.musicCredit ?? '' } : null);
+  }
+
   private setNowPlaying(next: NowPlaying | null): void {
     const prev = this.nowPlaying;
-    if (prev?.slot === next?.slot && prev?.title === next?.title) return;
+    if (prev?.period === next?.period && prev?.credit === next?.credit) return;
     this.nowPlaying = next;
     for (const l of this.nowListeners) l(next);
   }

@@ -1224,10 +1224,35 @@ async function runSoundscapeChecks(): Promise<void> {
   const cfg = SoundscapeConfigSchema.parse({
     tracks: { 'music-noon': { key: 'uploads/2026/12/1-abc.mp3', title: 'Noon', license: 'CC0' } },
   });
+  // #95: a legacy single-track music slot is migrated into its period's playlist
   const pub = toPublicSoundscape(cfg);
-  assert.equal(pub.tracks['music-noon']?.src, '/api/public/audio/uploads/2026/12/1-abc.mp3');
-  assert.equal(pub.tracks['music-dawn'], undefined);
+  assert.equal(pub.tracks['music-noon'], undefined);
+  assert.deepEqual(pub.playlists.noon.map((t) => t.src), ['/api/public/audio/uploads/2026/12/1-abc.mp3']);
+  assert.equal(pub.playlists.noon[0].title, 'Noon');
+  assert.deepEqual(pub.playlists.dawn, []);
+  const { normalizeSoundscapeConfig } = await import('@viikly/shared');
+  const migrated = normalizeSoundscapeConfig(cfg);
+  assert.equal(migrated.tracks['music-noon'].key, '');
+  assert.equal(migrated.playlists.noon.length, 1);
+  assert.equal(normalizeSoundscapeConfig(migrated).playlists.noon.length, 1, 'migration is idempotent');
+  const list = SoundscapeConfigSchema.parse({
+    playlists: {
+      night: [
+        { key: 'uploads/2026/12/a.mp3', title: 'A' },
+        { key: '', title: 'empty slot is dropped' },
+        { key: 'uploads/2026/12/b.ogg', title: 'B' },
+      ],
+    },
+  });
+  assert.deepEqual(toPublicSoundscape(list).playlists.night.map((t) => t.title), ['A', 'B']);
+  assert.equal(
+    SoundscapeConfigSchema.safeParse({ playlists: { night: Array.from({ length: 9 }, () => ({})) } }).success,
+    false,
+    'playlists are capped'
+  );
+  assert.equal(SoundscapeConfigSchema.safeParse({ playlists: { night: [{ key: 'x/../../a.mp3' }] } }).success, false);
   assert.deepEqual(toPublicSoundscape({ ...cfg, enabled: false }).tracks, {});
+  assert.deepEqual(toPublicSoundscape({ ...cfg, enabled: false }).playlists.noon, []);
   assert.equal(toPublicSoundscape({ ...cfg, enabled: false }).fallbackVoices, false);
 
   // Audio proxy only serves audio keys under uploads/
