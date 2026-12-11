@@ -3,6 +3,9 @@ import { STATIONS } from '../../lib/lineConfig';
 import type { ObservatoryDeck } from '../../lib/router';
 import { TrainGlyph } from './TrainGlyph';
 
+/** 轨道两端落在首末站节点中心：每站占 1/N 宽，节点居中 */
+const TRACK_EDGE = 50 / STATIONS.length;
+
 interface MobileRouteBarProps {
   activeDeck: ObservatoryDeck;
   onSelectDeck: (deck: ObservatoryDeck) => void;
@@ -24,13 +27,15 @@ export function MobileRouteBar({ activeDeck, onSelectDeck }: MobileRouteBarProps
           <div className="relative flex items-end justify-between">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[21px] right-[10%] left-[10%] h-1 rounded-full bg-sky-200"
+              className="pointer-events-none absolute top-[21px] h-1 rounded-full bg-sky-200"
+              style={{ left: `${TRACK_EDGE}%`, right: `${TRACK_EDGE}%` }}
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[21px] left-[10%] h-1 rounded-full bg-sky-500 transition-all duration-500"
+              className="pointer-events-none absolute top-[21px] h-1 rounded-full bg-sky-500 transition-all duration-500"
               style={{
-                width: `${(activeIdx / Math.max(STATIONS.length - 1, 1)) * 80}%`,
+                left: `${TRACK_EDGE}%`,
+                width: `${(activeIdx / Math.max(STATIONS.length - 1, 1)) * (100 - TRACK_EDGE * 2)}%`,
               }}
             />
 
@@ -41,10 +46,11 @@ export function MobileRouteBar({ activeDeck, onSelectDeck }: MobileRouteBarProps
               return (
                 <button
                   key={station.deck}
+                  style={{ width: `${100 / STATIONS.length}%` }}
                   type="button"
                   onClick={() => onSelectDeck(station.deck)}
                   aria-current={isCurrent ? 'page' : undefined}
-                  className="relative z-10 flex w-1/5 flex-col items-center focus:outline-none"
+                  className="relative z-10 flex flex-col items-center focus:outline-none"
                 >
                   <div className="mb-0.5 flex h-4 items-center justify-center">
                     {isCurrent ? (

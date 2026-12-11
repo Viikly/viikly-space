@@ -29,7 +29,7 @@ export function DailyTicket({ onPunchSound }: DailyTicketProps) {
   const seedNum = Number(`${yyyy}${mm}${dd}`) + variant * 131;
   const h = hashSeed(seedNum);
 
-  const destIndex = 1 + (h % 4);
+  const destIndex = 1 + (h % (STATIONS.length - 1));
   const destStation = STATIONS[destIndex] ?? STATIONS[1];
   const message = TICKET_MESSAGES[h % TICKET_MESSAGES.length];
   const serial = String((h % 8999) + 1000);

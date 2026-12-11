@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { STATIONS, type StationMeta } from './lineConfig';
 
-export type ObservatoryDeck = 'lobby' | 'works' | 'notes' | 'radar' | 'log';
+export type ObservatoryDeck = 'lobby' | 'works' | 'notes' | 'radar' | 'guestbook' | 'log';
 
 export interface DeckMeta extends StationMeta {
   index: string;
@@ -52,6 +52,9 @@ export function parseObservatoryRoute(pathname: string): ParsedObservatoryRoute 
   if (normalized === '/radar') {
     return { valid: true, deck: 'radar', noteSlug: null };
   }
+  if (normalized === '/guestbook') {
+    return { valid: true, deck: 'guestbook', noteSlug: null };
+  }
   if (normalized === '/log') {
     return { valid: true, deck: 'log', noteSlug: null };
   }
@@ -67,6 +70,7 @@ function resolveLegacyHashPath(hash: string): string | null {
   if (hash === '#works') return '/works';
   if (hash === '#notes') return '/notes';
   if (hash === '#skills') return '/radar';
+  if (hash === '#guestbook') return '/guestbook';
   if (hash === '#chronicle' || hash === '#comm') return '/log';
   if (hash === '#identity') return '/';
   return null;

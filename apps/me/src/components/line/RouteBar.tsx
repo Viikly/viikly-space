@@ -6,6 +6,9 @@ import { interpolateSky, type Weather } from '../../lib/skyClock';
 import { StationBadge } from './StationBadge';
 import { TrainGlyph } from './TrainGlyph';
 
+/** 轨道两端落在首末站节点中心：每站占 1/N 宽，节点居中 */
+const TRACK_EDGE = 50 / STATIONS.length;
+
 interface RouteBarProps {
   activeDeck: ObservatoryDeck;
   onSelectDeck: (deck: ObservatoryDeck) => void;
@@ -73,18 +76,20 @@ export function RouteBar({
 
           {/* Center: Horizontal Railway Track Map (md+) */}
           <div className="relative mx-4 hidden h-full flex-1 items-center justify-center md:flex">
-            <div className="relative flex w-full max-w-md items-center justify-between">
+            <div className="relative flex w-full max-w-lg items-center justify-between">
               {/* Base 4px track spanning first-to-last node centers */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[15px] right-[10%] left-[10%] h-1 rounded-full bg-sky-200"
+                className="pointer-events-none absolute top-[15px] h-1 rounded-full bg-sky-200"
+                style={{ left: `${TRACK_EDGE}%`, right: `${TRACK_EDGE}%` }}
               />
               {/* Passed progress track */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[15px] left-[10%] h-1 rounded-full bg-sky-500 transition-all duration-500"
+                className="pointer-events-none absolute top-[15px] h-1 rounded-full bg-sky-500 transition-all duration-500"
                 style={{
-                  width: `${(activeIdx / Math.max(STATIONS.length - 1, 1)) * 80}%`,
+                  left: `${TRACK_EDGE}%`,
+                  width: `${(activeIdx / Math.max(STATIONS.length - 1, 1)) * (100 - TRACK_EDGE * 2)}%`,
                 }}
               />
 
@@ -95,10 +100,11 @@ export function RouteBar({
                 return (
                   <button
                     key={station.deck}
+                    style={{ width: `${100 / STATIONS.length}%` }}
                     type="button"
                     onClick={() => onSelectDeck(station.deck)}
                     aria-current={isCurrent ? 'page' : undefined}
-                    className="group/node relative z-10 flex w-1/5 flex-col items-center pt-1 pb-0.5 focus:outline-none"
+                    className="group/node relative z-10 flex flex-col items-center pt-1 pb-0.5 focus:outline-none"
                   >
                     {/* Train hovering above active station */}
                     <div className="mb-0.5 flex h-4 items-center justify-center">
