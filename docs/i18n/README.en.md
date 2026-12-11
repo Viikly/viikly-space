@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml"><img src="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg" alt="CI Quality & Security Gate" /></a>
-  <a href="https://github.com/Viikly/viikly-space/releases/tag/v2.0.1"><img src="https://img.shields.io/badge/Release-v2.0.1-0EA5E9?style=flat-square&logo=github" alt="Release v2.0.1" /></a>
+  <a href="https://github.com/Viikly/viikly-space/releases/tag/v3.0.0"><img src="https://img.shields.io/badge/Release-v3.0.0-0EA5E9?style=flat-square&logo=github" alt="Release v3.0.0" /></a>
   <img src="https://img.shields.io/badge/Cloudflare-Edge%20Stack-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Edge Stack" />
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -82,17 +82,17 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
 
 | Surface / Module | Canonical Naming | Status | Purpose & Aesthetic Rules |
 | :--- | :--- | :---: | :--- |
-| **Portal Gateway** | **Viikly Space** (`viikly.com`) | `v2.0.0 Live` | Daylight clear-sky water-mirror observatory with crisp glass optics |
-| **Personal Space** | **Viikly // Me** (`me.viikly.com`) | `v3.0 Seikū Line` | Japanese-railway daylight FUI “Seikū Line” (`#F2F5F9` canvas × `#FFFFFF` chamfer panels × `#0EA5E9` sky cyan) |
-| **Stealth Console** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 Live` | Route-level `React.lazy()` chunk behind Zero Trust Access; absent from public bundles |
-| **Articles & Essays** | **观测手记 // FIELD NOTES** | `v2.0.0 Live` · `Phase 1 Upgrade` | Markdown reader & R2 uploads live today; Phase 1 adds dedicated routes, edge SEO & reactions |
-| **Status & Activity** | **此刻状态 // NOW** | `v2.0.0 Card` · `Phase 1 Full` | Phase 1 adds scheduled GitHub GraphQL + D1 snapshot sky-blue heatmap |
-| **AI Site Companion** | **晴空向导 // YUI GUIDE** | `Phase 2 Planned` | Keeps Yui persona & art, powered by public D1 context & Workers AI with atomic daily quota |
-| **Guestbook & Links** | **晴空留言 // GUESTBOOK** & **星轨友链 // ORBITAL LINKS** | `Phase 3 Planned` | Pre-moderated guestbook (Turnstile-protected), curated friend links & admin analytics |
+| **Portal Gateway** | **Viikly Space** (`viikly.com`) | `v3.0.0 Live` | Daylight clear-sky water-mirror observatory with crisp glass optics |
+| **Personal Space** | **Viikly // Me** (`me.viikly.com`) | `v3.0.0 Live` | Japanese-railway daylight FUI “Seikū Line” (`#F2F5F9` canvas × `#FFFFFF` chamfer panels × `#0EA5E9` sky cyan) |
+| **Stealth Console** | **Viikly // Control** (`/manage-portal`) | `v3.0.0 Live` | Route-level `React.lazy()` chunk behind Zero Trust Access; absent from public bundles |
+| **Articles & Essays** | **观测手记 // FIELD NOTES** | `v3.0.0 Live` · `v3.1 Upgrade` | Reader, R2 uploads, views/likes, growth stages and `[[wiki-link]]` backlinks are live; v3.1 adds dedicated routes & edge SEO |
+| **Status & Activity** | **此刻状态 // NOW** | `v3.0.0 Live` | NOW ticker + 6-hourly GitHub GraphQL D1 snapshot sky-blue heatmap |
+| **AI Site Companion** | **晴空向导 // YUI GUIDE** | `v3.2 Planned` | Backend (public D1 context, Workers AI, atomic daily quota) is ready and off by default; the chat UI ships in v3.2 |
+| **Guestbook & Links** | **晴空留言 // GUESTBOOK** & **星轨友链 // ORBITAL LINKS** | `v3.0.0 Live` | Pre-moderated guestbook (Turnstile-protected) with owner replies, curated friend links & admin analytics |
 
 ---
 
-## Core Features (v2.0.0)
+## Core Features (v3.0.0)
 
 <table>
   <tr>
@@ -109,6 +109,7 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
       <h4>Daylight FUI Space · <code>apps/me</code></h4>
       <ul>
         <li><strong>Seikū Line (v3.0)</strong>: four hand-painted sky plates cross-fade with local time while a WebGL shader handles grading, god rays, stars and meteors (with only subtle pointer parallax); an illustrated bullet train runs along the viaduct; small light chips splash on pointer move and click; station changes play a train-and-veil transition; five stations: Works (car formation), Notes (departure board), Skills (route map), Guestbook (station notebook) and Terminus (line history).</li>
+        <li><strong>Live line data</strong>: NOW ticker, sky-blue GitHub heatmap, split-flap departures, live weather capsule and a context-aware companion script; a pre-moderated, Turnstile-checked guestbook station; note views, likes, growth stages and <code>[[wiki-link]]</code> backlinks; an in-station scroll-spy guide rail.</li>
         <li><strong>Customizable Mascot &amp; Guide Module</strong>: Features the original Daylight-FUI <strong>Observatory Companion</strong> as the default guide; supports enabling/disabling, uploading/replacing/deleting custom R2 art, custom badge name &amp; dialogues, graceful image-error fallback, and Phase 2 AI guide hooks.</li>
         <li><strong>R2 Drag/Paste Media Workflow</strong>: Paste or drop images directly in Markdown notes to upload to Cloudflare R2 (with optional client-side WebP prep).</li>
         <li><strong>Self-Hosted Typography</strong>: Bundled <code>Noto Sans SC</code>, <code>Noto Serif SC</code>, <code>Plus Jakarta Sans</code> &amp; <code>JetBrains Mono</code> with zero external font CDN calls.</li>
@@ -161,19 +162,24 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
       <td>Full Cloudflare migration, dual-site visual polish, Zero Trust &amp; domain isolation, D1/R2 backup baseline, and <code>v2.0.0</code> release</td>
     </tr>
     <tr>
-      <td><strong>Phase 1 (<code>v2.1</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td><strong>Field Notes</strong> (<code>/notes/:slug</code>, edge <code>HTMLRewriter</code> SEO, TOC, RSS/Sitemap, lightweight views/likes), <strong>NOW</strong>, scheduled GitHub GraphQL heatmap, Cloudflare Web Analytics &amp; CI/CD secrets</td>
+      <td><strong><code>v3.0.0</code> Seikū Line</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/LIVE-10B981?style=flat-square" alt="LIVE" /></td>
+      <td>Seikū Line visual rebuild (painted skies + WebGL shader, bullet train on a viaduct, train-and-veil transitions, six stations including the Guestbook VK04), shipping the v3.1–v3.3 backends early with their first UI: NOW, heatmap, departures, live weather, companion script, guestbook, friend links, note engagement and admin insights</td>
     </tr>
     <tr>
-      <td><strong>Phase 2 (<code>v2.2</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td>Reusable Cloudflare Turnstile module + <strong>Yui // Guide</strong> contextual site navigator backed by public D1 data &amp; benchmarked Workers AI atomic quotas</td>
+      <td><strong>Phase 1 (<code>v3.1</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>Live: note views/likes and RSS/Sitemap, <strong>NOW</strong> with the GitHub heatmap, split-flap departures, CI visual regression. To do: <code>/notes/:slug</code> routes with edge <code>HTMLRewriter</code> SEO, TOC, ticket share cards, stamp rally, portal-to-line transfer, Cloudflare Web Analytics</td>
     </tr>
     <tr>
-      <td><strong>Phase 3 (<code>v2.3</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td><strong>Guestbook</strong> (pre-moderated, Turnstile-protected, owner replies), <strong>Orbital Links</strong> (admin-curated), and <strong>Viikly // Control</strong> insights dashboard</td>
+      <td><strong>Phase 2 (<code>v3.2</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>Live: reusable Turnstile, live weather, companion script; <strong>Yui // Guide</strong> backend ready (off by default). To do: guide chat UI, photo mode, station melody and a unified sound system</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3 (<code>v3.3</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>Live: <strong>Guestbook</strong>, <strong>Orbital Links</strong>, <strong>Viikly // Control</strong> insights, plus note-network and webring backends. To do: <code>/notes/map</code> network map, webring front end, seasonal events</td>
     </tr>
     <tr>
       <td><strong>Future</strong></td>
@@ -255,7 +261,7 @@ viikly-space/
 | **[.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md)** | Branch naming, commit style, design rules & PR acceptance criteria |
 | **[.github/SECURITY.md](../../.github/SECURITY.md)** | Vulnerability reporting, Zero Trust isolation, WAF boundary &amp; defense-in-depth overview |
 | **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)** | Licensing boundaries for original code, SVGs, AI scenery, self-hosted fonts &amp; excluded third-party art |
-| **[docs/CHANGELOG.md](../CHANGELOG.md)** | Detailed release notes for `v2.0.0` and `v1.0.0` |
+| **[docs/CHANGELOG.md](../CHANGELOG.md)** | Detailed release notes for `v3.0.0`, `v2.x` and `v1.0.0` |
 | **[archive/ecs-docker/](../../archive/ecs-docker/README.md)** | Historical Aliyun ECS (`systemd` + Nginx + `node:sqlite`) &amp; Docker archive |
 
 ---
