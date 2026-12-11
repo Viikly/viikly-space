@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml"><img src="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg" alt="CI Quality & Security Gate" /></a>
-  <a href="https://github.com/Viikly/viikly-space/releases/tag/v2.0.1"><img src="https://img.shields.io/badge/Release-v2.0.1-0EA5E9?style=flat-square&logo=github" alt="Release v2.0.1" /></a>
+  <a href="https://github.com/Viikly/viikly-space/releases/tag/v3.0.0"><img src="https://img.shields.io/badge/Release-v3.0.0-0EA5E9?style=flat-square&logo=github" alt="Release v3.0.0" /></a>
   <img src="https://img.shields.io/badge/Cloudflare-Edge%20Stack-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Edge Stack" />
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -82,17 +82,17 @@
 
 | エリア / モジュール | 確定ネーミング | 現在の状態 | 設計コンセプトと境界 |
 | :--- | :--- | :---: | :--- |
-| **ポータル主サイト** | **Viikly Space** (`viikly.com`) | `v2.0.0 稼働中` | 澄み渡る晴空と水鏡の観測ポータル、白昼の透明感を重視 |
-| **パーソナル空間** | **Viikly // Me** (`me.viikly.com`) | `v3.0 晴空線` | 日本の鉄道をモチーフにした白昼 FUI「晴空線」（`#F2F5F9` 基調 × `#FFFFFF` パネル × `#0EA5E9` スカイシアン） |
-| **ステルス管理画面** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 稼働中` | `React.lazy()` で完全分離＋Zero Trust Access 保護（公開バンドルから除外） |
-| **記事＆ノート** | **观测手记 // FIELD NOTES** | `v2.0.0 稼働中` · `Phase 1 拡張` | 記事閲覧・R2画像挿入は稼働中；Phase 1 で独立URL・エッジSEO・いいねを追加 |
-| **近況＆草グラフ** | **此刻状态 // NOW** | `v2.0.0 カード` · `Phase 1 完全版` | Phase 1 で定期 GitHub GraphQL 同期 ＋ D1 永続ブルードットヒートマップを実装 |
-| **AI サイト案内役** | **晴空向导 // YUI GUIDE** | `Phase 2 計画中` | Yui のキャラクター性を維持しつつ、公開 D1 情報＋Workers AI（D1 日次上限保護）を連携 |
-| **ゲストブック＆リンク** | **晴空留言 // GUESTBOOK** &amp; **星轨友链 // ORBITAL LINKS** | `Phase 3 計画中` | 事前承認制ゲストブック（Turnstile 保護）、厳選リンク集＆管理分析ダッシュボード |
+| **ポータル主サイト** | **Viikly Space** (`viikly.com`) | `v3.0.0 稼働中` | 澄み渡る晴空と水鏡の観測ポータル、白昼の透明感を重視 |
+| **パーソナル空間** | **Viikly // Me** (`me.viikly.com`) | `v3.0.0 稼働中` | 日本の鉄道をモチーフにした白昼 FUI「晴空線」（`#F2F5F9` 基調 × `#FFFFFF` パネル × `#0EA5E9` スカイシアン） |
+| **ステルス管理画面** | **Viikly // Control** (`/manage-portal`) | `v3.0.0 稼働中` | `React.lazy()` で完全分離＋Zero Trust Access 保護（公開バンドルから除外） |
+| **記事＆ノート** | **观测手记 // FIELD NOTES** | `v3.0.0 稼働中` · `v3.1 拡張` | 記事閲覧・R2画像挿入・閲覧数/いいね・成長段階・`[[双方向リンク]]` は稼働中；v3.1 で独立URL・エッジSEOを追加 |
+| **近況＆草グラフ** | **此刻状态 // NOW** | `v3.0.0 稼働中` | NOW ティッカー ＋ 6 時間ごとの GitHub GraphQL D1 スナップショットによるブルードットヒートマップ |
+| **AI サイト案内役** | **晴空向导 // YUI GUIDE** | `v3.2 計画中` | バックエンド（公開 D1 情報＋Workers AI＋D1 日次上限）は準備済み・既定でオフ；対話 UI は v3.2 で公開 |
+| **ゲストブック＆リンク** | **晴空留言 // GUESTBOOK** &amp; **星轨友链 // ORBITAL LINKS** | `v3.0.0 稼働中` | 事前承認制ゲストブック（Turnstile 保護・管理者返信）、厳選リンク集＆管理分析ダッシュボード |
 
 ---
 
-## 主な機能（v2.0.0）
+## 主な機能（v3.0.0）
 
 <table>
   <tr>
@@ -109,6 +109,7 @@
       <h4>白昼 FUI パーソナル空間 · <code>apps/me</code></h4>
       <ul>
         <li><strong>晴空線 · Seikū Line（v3.0）</strong>：手描きの空イラスト4枚を現地時刻に合わせてクロスフェードし、WebGL シェーダーが色調・光芒・星空・流れ星を担当（ポインターには控えめな視差のみ）。高架をイラストの新幹線が定期的に走り、ポインター移動やクリックで小さな光片がはじけます。駅移動は列車とベールのトランジション。造物（車両編成）・手記（発車標）・星盤（路線図）・留言（駅ノート）・終点（沿線年表）の5駅構成。</li>
+        <li><strong>沿線ライブ情報</strong>：NOW ティッカー、GitHub ブルードットヒートマップ、反転フラップ式発車標、実況天気カプセルと状況に応じたセリフ；事前承認制・Turnstile 保護の駅ノート；手記の閲覧数・いいね・成長段階・<code>[[双方向リンク]]</code> の被リンク表示；駅内の縦型スクロール案内バー。</li>
         <li><strong>カスタマイズ可能なマスコット／案内役モジュール</strong>：白昼 FUI のオリジナル <strong>Observatory Companion</strong> を既定の案内役として内蔵し、管理画面から表示 ON/OFF、R2 立ち絵のアップロード・差し替え・削除、名称とセリフ設定が可能。画像未設定や読込失敗時は既定の案内役へ自動フォールバックし、Phase 2 AI 案内役拡張に対応。</li>
         <li><strong>R2 画像ドラッグ＆貼り付け対応</strong>：記事エディタからクリップボード貼付・ドロップで直接 Cloudflare R2 へアップロード（ブラウザ側 WebP 最適化対応）。</li>
         <li><strong>セルフホストフォント</strong>：<code>Noto Sans SC</code> / <code>Noto Serif SC</code> / <code>Plus Jakarta Sans</code> / <code>JetBrains Mono</code> を同梱し外部 CDN 遅延を排除。</li>
@@ -144,7 +145,7 @@
 
 ## ロードマップ（稼働中 vs 計画中）
 
-> 本リポジトリでは **稼働中の `v2.0.0` 機能** と **Phase 1–3・将来構想** を明確に区別し、フェーズごとに独立ブランチで開発・検証します。詳細は [docs/ROADMAP.md](../ROADMAP.md) を参照してください。
+> 本リポジトリでは **稼働中の `v3.0.0` 機能** と **Phase 1–3・将来構想** を明確に区別し、フェーズごとに独立ブランチで開発・検証します。詳細は [docs/ROADMAP.md](../ROADMAP.md) を参照してください。
 
 <table>
   <thead>
@@ -161,19 +162,24 @@
       <td>Cloudflare フルスタック移行、両サイトのビジュアル磨き上げ、Zero Trust＆ドメイン分離、D1/R2 バックアップ基盤とリリース完了</td>
     </tr>
     <tr>
-      <td><strong>Phase 1 (<code>v2.1</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td><strong>Field Notes</strong>（<code>/notes/:slug</code>・エッジ <code>HTMLRewriter</code> SEO・目次・RSS/Sitemap・軽量な閲覧/いいね）、<strong>NOW</strong>、定期 GitHub ヒートマップ、Web Analytics＆自動デプロイ認証情報</td>
+      <td><strong><code>v3.0.0</code> 晴空線</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/LIVE-10B981?style=flat-square" alt="LIVE" /></td>
+      <td>晴空線ビジュアル再構築（手描きの空＋WebGL シェーダー、高架を走る新幹線、列車とベールの駅移動、ゲストブック駅 VK04 を含む6駅）に加え、v3.1–v3.3 のバックエンドと最初の UI を前倒し公開：NOW、ヒートマップ、発車標、実況天気、セリフ、ゲストブック、リンク集、手記の反応、管理統計</td>
     </tr>
     <tr>
-      <td><strong>Phase 2 (<code>v2.2</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td>共通 Turnstile 基盤 ＋ <strong>Yui // Guide</strong>（公開 D1 データ参照型ガイド、Workers AI 実測消費に基づく日次アトミック上限付き）</td>
+      <td><strong>Phase 1 (<code>v3.1</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>稼働中：手記の閲覧数/いいねと RSS/Sitemap、<strong>NOW</strong> と GitHub ヒートマップ、発車標、CI ビジュアル回帰。残り：<code>/notes/:slug</code> とエッジ <code>HTMLRewriter</code> SEO、目次、切符シェアカード、スタンプラリー、ポータルからの乗換演出、Cloudflare Web Analytics</td>
     </tr>
     <tr>
-      <td><strong>Phase 3 (<code>v2.3</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td><strong>Guestbook</strong>（承認後公開・Turnstile 共有・管理者返信）、<strong>Orbital Links</strong>（管理者手動登録）および <strong>Viikly // Control</strong> 統合統計ダッシュボード</td>
+      <td><strong>Phase 2 (<code>v3.2</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>稼働中：共通 Turnstile、実況天気、状況セリフ；<strong>Yui // Guide</strong> バックエンド準備済み（既定でオフ）。残り：案内役の対話 UI、写真モード、発車メロディと統一サウンド</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3 (<code>v3.3</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>稼働中：<strong>Guestbook</strong>、<strong>Orbital Links</strong>、<strong>Viikly // Control</strong> 統計、手記ネットワークと webring のバックエンド。残り：<code>/notes/map</code> 路線図、webring フロント、季節イベント</td>
     </tr>
     <tr>
       <td><strong>Future（将来計画）</strong></td>
@@ -255,7 +261,7 @@ viikly-space/
 | **[.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md)** | ブランチ・コミット規約、ビジュアル原則＆ PR 受け入れ基準 |
 | **[.github/SECURITY.md](../../.github/SECURITY.md)** | 脆弱性報告窓口、Zero Trust 分離、WAF 境界および多層防御アーキテクチャ概要 |
 | **[ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)** | ソースコード・SVG・AI 背景画像・ローカルフォントおよび第三者素材の権利境界 |
-| **[docs/CHANGELOG.md](../CHANGELOG.md)** | `v2.0.0` および `v1.0.0` の変更履歴 |
+| **[docs/CHANGELOG.md](../CHANGELOG.md)** | `v3.0.0`・`v2.x`・`v1.0.0` の変更履歴 |
 | **[archive/ecs-docker/](../../archive/ecs-docker/README.md)** | 旧 Aliyun ECS (`systemd` + Nginx + `node:sqlite`) と Docker 構成のアーカイブ |
 
 ---

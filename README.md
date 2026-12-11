@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml"><img src="https://github.com/Viikly/viikly-space/actions/workflows/ci.yml/badge.svg" alt="CI Quality & Security Gate" /></a>
-  <a href="https://github.com/Viikly/viikly-space/releases/tag/v2.0.1"><img src="https://img.shields.io/badge/Release-v2.0.1-0EA5E9?style=flat-square&logo=github" alt="Release v2.0.1" /></a>
+  <a href="https://github.com/Viikly/viikly-space/releases/tag/v3.0.0"><img src="https://img.shields.io/badge/Release-v3.0.0-0EA5E9?style=flat-square&logo=github" alt="Release v3.0.0" /></a>
   <img src="https://img.shields.io/badge/Cloudflare-Edge%20Stack-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Edge Stack" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -82,17 +82,17 @@
 
 | 模块 / 域 | 定稿品牌命名 | 阶段状态 | 定位与视觉规范 |
 | :--- | :--- | :---: | :--- |
-| **主站门户** | **Viikly Space** (`viikly.com`) | `v2.0.0 已上线` | 新海诚式晴空水镜与光学棱镜观测站，坚持高明度白昼视觉 |
-| **个人主页** | **Viikly // Me** (`me.viikly.com`) | `v3.0 晴空线` | 日系铁路主题白昼机能风「晴空线」（`#F2F5F9` 底图 × `#FFFFFF` 切角面板 × `#0EA5E9` 晴空青） |
-| **管理后台** | **Viikly // Control** (`/manage-portal`) | `v2.0.0 已上线` | `React.lazy()` 独立分包并受 Zero Trust Access 保护，公开包零暴露 |
-| **技术与生活手记** | **观测手记 // FIELD NOTES** | `v2.0.0 已上线` · `Phase 1 升级` | 现已支持专栏阅读与 R2 传图；Phase 1 补全独立路由、边缘 SEO 与阅读点赞 |
-| **实时切片 & 热力图** | **此刻状态 // NOW** | `v2.0.0 状态卡` · `Phase 1 完整版` | Phase 1 接入定时 GitHub GraphQL + D1 快照蓝点阵热力图 |
-| **AI 站点向导** | **晴空向导 // YUI GUIDE** | `Phase 2 规划中` | 保留 Yui 人设与立绘，结合公开数据与 Workers AI（D1 全局日配额控制） |
-| **访客互动与友链** | **晴空留言 // GUESTBOOK** & **星轨友链 // ORBITAL LINKS** | `Phase 3 规划中` | 先审后发 + Turnstile 人机校验 + 后台手动管理友链与业务统计仪表盘 |
+| **主站门户** | **Viikly Space** (`viikly.com`) | `v3.0.0 已上线` | 新海诚式晴空水镜与光学棱镜观测站，坚持高明度白昼视觉 |
+| **个人主页** | **Viikly // Me** (`me.viikly.com`) | `v3.0.0 已上线` | 日系铁路主题白昼机能风「晴空线」（`#F2F5F9` 底图 × `#FFFFFF` 切角面板 × `#0EA5E9` 晴空青） |
+| **管理后台** | **Viikly // Control** (`/manage-portal`) | `v3.0.0 已上线` | `React.lazy()` 独立分包并受 Zero Trust Access 保护，公开包零暴露 |
+| **技术与生活手记** | **观测手记 // FIELD NOTES** | `v3.0.0 已上线` · `v3.1 升级` | 专栏阅读、R2 传图、阅读数/点赞、生长阶段与 `[[双链]]` 反链已上线；v3.1 补独立路由与边缘 SEO |
+| **实时切片 & 热力图** | **此刻状态 // NOW** | `v3.0.0 已上线` | NOW 跑马灯 + 每 6 小时 GitHub GraphQL D1 快照蓝点阵热力图 |
+| **AI 站点向导** | **晴空向导 // YUI GUIDE** | `v3.2 规划中` | 后端（公开数据上下文 + Workers AI + D1 全局日配额）已就绪、默认关闭；前端对话随 v3.2 上线 |
+| **访客互动与友链** | **晴空留言 // GUESTBOOK** & **星轨友链 // ORBITAL LINKS** | `v3.0.0 已上线` | 先审后发 + Turnstile 人机校验 + 后台审核回复、手动管理友链与业务统计 |
 
 ---
 
-## 核心特性（v2.0.0）
+## 核心特性（v3.0.0）
 
 <table>
   <tr>
@@ -109,6 +109,7 @@
       <h4>机能风个人空间 · <code>apps/me</code></h4>
       <ul>
         <li><strong>晴空线 · Seikū Line（v3.0）</strong>：四张手绘天空插画随本地时刻交叉切换，WebGL 着色器负责调色、丁达尔光束、星空与流星，只随鼠标轻微视差；高架上定时驶过插画新干线；鼠标移动与点击时溅出细小光片；换站有列车雾帘转场；造物（车厢编组）、手记（发车标）、星盘（能力路线图）、留言（駅ノート留言簿）、终点（沿线大事记）五站。</li>
+        <li><strong>沿线实况</strong>：NOW 跑马灯、GitHub 蓝点阵热力图、翻牌发车标、实况天气胶囊与情境台词；留言站先审后发并经 Turnstile 校验；手记支持阅读数、点赞、生长阶段与 <code>[[双链]]</code> 反向链接；站内竖向导览条随滚动高亮。</li>
         <li><strong>可定制看板娘模块（Mascot &amp; Guide）</strong>：默认呈现原创白昼机能风 <strong>Observatory Companion</strong> 晴空棱镜向导，支持在后台开关模块、上传/替换/删除 R2 自定义立绘、设置名称与互动台词，并在加载失败时自动优雅回退至默认向导，预留 Phase 2 智能向导扩展能力。</li>
         <li><strong>Markdown 传图与阅读</strong>：支持从剪贴板粘贴或拖拽图片直接上传至 Cloudflare R2（可选浏览端轻量化 WebP 预处理）。</li>
         <li><strong>自托管排印字体</strong>：内置 <code>Noto Sans SC</code>、<code>Noto Serif SC</code>、<code>Plus Jakarta Sans</code> 与 <code>JetBrains Mono</code>，无境外字体 CDN 阻塞。</li>
@@ -144,7 +145,7 @@
 
 ## 演进路线（已上线 vs 规划中）
 
-> 本仓库严格区分 **当前 `v2.0.0` 已投产能力** 与 **Phase 1–3 及远期规划**，按阶段独立分支推进与验收，完整技术边界见 [docs/ROADMAP.md](./docs/ROADMAP.md)。
+> 本仓库严格区分 **当前 `v3.0.0` 已投产能力** 与 **Phase 1–3 及远期规划**，按阶段独立分支推进与验收，完整技术边界见 [docs/ROADMAP.md](./docs/ROADMAP.md)。
 
 <table>
   <thead>
@@ -161,19 +162,24 @@
       <td>Cloudflare 全家桶迁移上线、双站视觉/交互固化、零默认域名与 Zero Trust 隔离、D1/R2 备份基线与 Release 发布</td>
     </tr>
     <tr>
-      <td><strong>Phase 1 (<code>v2.1</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td><code>观测手记 // FIELD NOTES</code>（<code>/notes/:slug</code>、边缘 <code>HTMLRewriter</code> SEO、TOC、RSS/Sitemap、轻量化阅读点赞）、<code>此刻状态 // NOW</code>、GitHub 定时蓝点阵热力图、Cloudflare Web Analytics 与自动化部署凭据</td>
+      <td><strong><code>v3.0.0</code> 晴空线</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/LIVE-10B981?style=flat-square" alt="LIVE" /></td>
+      <td>晴空线视觉重建（手绘天空 + WebGL 着色器、新干线高架、列车雾帘转场、留言站 VK04 在内的六站），并提前上线 v3.1–v3.3 的后端与首批前端：NOW、热力图、发车标、实况天气、情境台词、留言、友链、手记互动与后台统计</td>
     </tr>
     <tr>
-      <td><strong>Phase 2 (<code>v2.2</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td>通用 Cloudflare Turnstile 防刷基座；<code>晴空向导 // YUI GUIDE</code>（基于公开数据的站内导览推荐，实测 Workers AI 模型功耗并受 D1 全局每日原子配额保护）</td>
+      <td><strong>Phase 1 (<code>v3.1</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>已上线：手记阅读数/点赞与 RSS/Sitemap、<code>此刻状态 // NOW</code> 与 GitHub 热力图、翻牌发车标、CI 视觉回归。待做：<code>/notes/:slug</code> 独立路由与边缘 <code>HTMLRewriter</code> SEO、目录、手记车票分享卡、驿站印章、换乘转场、Cloudflare Web Analytics</td>
     </tr>
     <tr>
-      <td><strong>Phase 3 (<code>v2.3</code>)</strong></td>
-      <td align="center"><img src="https://img.shields.io/badge/PLANNED-0EA5E9?style=flat-square" alt="PLANNED" /></td>
-      <td><code>晴空留言 // GUESTBOOK</code>（先审后发 + 复用 Turnstile + 站长回复）、<code>星轨友链 // ORBITAL LINKS</code>（后台手动维护）与 <code>Viikly // Control</code> 业务统计仪表盘</td>
+      <td><strong>Phase 2 (<code>v3.2</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>已上线：通用 Turnstile、实况天气、情境台词；<code>晴空向导 // YUI GUIDE</code> 后端就绪（默认关闭）。待做：向导前端对话、写真模式、发车旋律与统一音效</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3 (<code>v3.3</code>)</strong></td>
+      <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
+      <td>已上线：<code>晴空留言 // GUESTBOOK</code>、<code>星轨友链 // ORBITAL LINKS</code>、<code>Viikly // Control</code> 业务统计，以及知识线网与晴空環状線后端。待做：<code>/notes/map</code> 线网图、环线前台入口、季节限定事件</td>
     </tr>
     <tr>
       <td><strong>Future（远期）</strong></td>
@@ -255,7 +261,7 @@ viikly-space/
 | **[.github/CONTRIBUTING.md](./.github/CONTRIBUTING.md)** | 分支、Commit 规范、设计红线与 PR 验收检查清单 |
 | **[.github/SECURITY.md](./.github/SECURITY.md)** | 漏洞披露通道、Zero Trust 隔离、WAF 边界与纵深防御摘要 |
 | **[ASSETS-LICENSE.md](./ASSETS-LICENSE.md)** | 原创代码、SVG、AI 插画、自托管字体与第三方素材的授权边界总览 |
-| **[docs/CHANGELOG.md](./docs/CHANGELOG.md)** | `v2.0.0` 与 `v1.0.0` 完整变更记录 |
+| **[docs/CHANGELOG.md](./docs/CHANGELOG.md)** | `v3.0.0`、`v2.x` 与 `v1.0.0` 完整变更记录 |
 | **[archive/ecs-docker/](./archive/ecs-docker/README.md)** | 原单机 ECS (`systemd` + Nginx + `node:sqlite`) 与 Docker 历史配置归档 |
 
 ---
