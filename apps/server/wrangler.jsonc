@@ -45,6 +45,7 @@
   "vars": {
     "R2_PUBLIC_BASE_URL": "https://assets.viikly.com",
     "CORS_ORIGINS": "https://viikly.com,https://me.viikly.com",
-    "ADMIN_ALLOWED_HOSTS": "me.viikly.com,localhost,127.0.0.1"
+    "ADMIN_ALLOWED_HOSTS": "me.viikly.com,localhost,127.0.0.1",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGrMowP8j0gxdHso"
   }
 }
