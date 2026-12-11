@@ -6,7 +6,7 @@ import { resolveSlotBlend } from './skyPlates';
 /**
  * 远景：富士山与层叠远山（Gemini 生成，已抠成透明底，见 public/images/sky/fuji-range.webp）。
  *
- * 插画只画中性的白天光，时段颜色在这里调：
+ * 插画只画中性的白天光，时段颜色、远近雾化在这里调：
  * 底图走 CSS filter（亮度 / 饱和度），再盖一层用同一张图做遮罩的乘色层，
  * 清晨偏粉、黄昏粉橙、夜里压成深蓝剪影（保持通透，不落入暗黑）。
  * 滚动时整条山脊缓慢下沉，形成视差；减弱动效时不做视差。
@@ -17,6 +17,20 @@ const SRC = '/images/sky/fuji-range.webp';
 const ASPECT = 2400 / 446;
 /** 富士山在插画中的水平位置，窄屏裁切时以它为中心 */
 const FOCUS_X = '61%';
+
+/**
+ * 整体调校：插画本身的“远近感”都在这里做，换图时只改这一组数。
+ * - contrast / saturate：底图对比度与饱和度
+ * - hazeTop / hazeBottom：空气雾化强度（山脊处 → 底部），用各时段的雾色覆盖
+ * - alpha：整层不透明度
+ */
+export const FUJI_TUNING = {
+  contrast: 1.22,
+  saturate: 1.35,
+  hazeTop: 0,
+  hazeBottom: 0.18,
+  alpha: 1,
+};
 
 interface FujiGrade {
   /** 底图亮度 */
@@ -32,6 +46,8 @@ interface FujiGrade {
   /** 雪顶受光色（screen 叠加，让富士山成为远景焦点） */
   glow: [number, number, number];
   glowAmt: number;
+  /** 空气雾色（与该时段天空地平线一致） */
+  haze: [number, number, number];
 }
 
 // 顺序与 SKY_SLOTS 一致：晨 / 午 / 薄暮 / 夜
@@ -41,27 +57,30 @@ const GRADES: FujiGrade[] = [
     sat: 0.95,
     tint: [246, 206, 218],
     tintAmt: 0.5,
-    alpha: 0.92,
+    alpha: 1,
     glow: [255, 214, 226],
     glowAmt: 0.55,
+    haze: [236, 214, 226],
   },
   {
     bright: 1.03,
     sat: 1.05,
     tint: [255, 255, 255],
     tintAmt: 0,
-    alpha: 0.95,
+    alpha: 1,
     glow: [255, 255, 255],
     glowAmt: 0.3,
+    haze: [214, 232, 248],
   },
   {
     bright: 1.0,
     sat: 1.0,
     tint: [244, 176, 156],
     tintAmt: 0.48,
-    alpha: 0.95,
+    alpha: 1,
     glow: [255, 196, 170],
     glowAmt: 0.75,
+    haze: [244, 200, 184],
   },
   {
     bright: 0.76,
@@ -71,6 +90,7 @@ const GRADES: FujiGrade[] = [
     alpha: 0.9,
     glow: [150, 176, 230],
     glowAmt: 0.6,
+    haze: [52, 76, 138],
   },
 ];
 
@@ -98,6 +118,11 @@ function gradeAt(hour: number): FujiGrade {
       lerp(A.glow[2], B.glow[2], mix),
     ],
     glowAmt: lerp(A.glowAmt, B.glowAmt, mix),
+    haze: [
+      lerp(A.haze[0], B.haze[0], mix),
+      lerp(A.haze[1], B.haze[1], mix),
+      lerp(A.haze[2], B.haze[2], mix),
+    ],
   };
 }
 
@@ -167,8 +192,12 @@ export function FujiRange({ hour, weather }: { hour: number; weather: Weather })
   const g = gradeAt(hour);
   // 雨天空气更浑：更淡、更灰
   const rain = weather === 'rain';
-  const sat = g.sat * (rain ? 0.7 : 1);
-  const alpha = g.alpha * (rain ? 0.7 : 1);
+  const T = FUJI_TUNING;
+  const sat = g.sat * T.saturate * (rain ? 0.7 : 1);
+  const alpha = g.alpha * T.alpha * (rain ? 0.8 : 1);
+  const hazeTop = Math.min(1, T.hazeTop + (rain ? 0.2 : 0));
+  const hazeBottom = Math.min(1, T.hazeBottom + (rain ? 0.25 : 0));
+  const [h0, h1, h2] = g.haze.map((v) => Math.round(v));
   const [r, gr, b] = g.tint.map((v) => Math.round(v));
   const [gr0, gr1, gr2] = g.glow.map((v) => Math.round(v));
 
@@ -184,7 +213,12 @@ export function FujiRange({ hour, weather }: { hour: number; weather: Weather })
         transition: 'opacity 900ms ease',
       }}
     >
-      <div style={{ ...PLATE, filter: `brightness(${g.bright.toFixed(3)}) saturate(${sat.toFixed(3)})` }} />
+      <div
+        style={{
+          ...PLATE,
+          filter: `brightness(${g.bright.toFixed(3)}) contrast(${T.contrast}) saturate(${sat.toFixed(3)})`,
+        }}
+      />
       {g.tintAmt > 0.01 ? (
         <div
           style={{
@@ -192,6 +226,14 @@ export function FujiRange({ hour, weather }: { hour: number; weather: Weather })
             mixBlendMode: 'multiply',
             backgroundColor: `rgb(${r}, ${gr}, ${b})`,
             opacity: g.tintAmt,
+          }}
+        />
+      ) : null}
+      {hazeTop > 0.01 || hazeBottom > 0.01 ? (
+        <div
+          style={{
+            ...MASK,
+            backgroundImage: `linear-gradient(180deg, rgba(${h0}, ${h1}, ${h2}, ${hazeTop}) 0%, rgba(${h0}, ${h1}, ${h2}, ${hazeBottom}) 100%)`,
           }}
         />
       ) : null}
