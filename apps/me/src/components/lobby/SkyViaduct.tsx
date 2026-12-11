@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { BulletTrain, PANTO_TOP, TRAIN_H, trainWidth } from '../line/BulletTrain';
+import { BulletTrain, CAR_GAP, PANTO_TOP, SLOT_W, TRAIN_H, trainWidth } from '../line/BulletTrain';
+import { emitSound } from '../../lib/soundBus';
 
 /**
  * Hero 底部的晴空高架：接触网立柱 + 导线、轨道、箱梁与桥墩，
@@ -14,6 +15,20 @@ const RAIL_Y = 100; // 轨面距组件顶部（px）
 const POLE_SPACING = 300;
 const CARS = 8;
 const SPEED = 760; // px/s
+
+/** 每节车两个转向架、每个转向架两根轴（车厢坐标，0–SLOT_W），给音景排“咔嗒”声用 */
+function axleOffsets(cars: number, scale: number): number[] {
+  const out: number[] = [];
+  const pitch = (SLOT_W + CAR_GAP) * scale;
+  const axle = SLOT_W * 0.032 * scale;
+  for (let i = 0; i < cars; i++) {
+    for (const bogie of [0.14, 0.86]) {
+      const c = i * pitch + bogie * SLOT_W * scale;
+      out.push(c - axle, c + axle);
+    }
+  }
+  return out;
+}
 
 function useTrainScale() {
   const [scale, setScale] = useState(0.85);
@@ -45,6 +60,22 @@ export function SkyViaduct({ lit = false }: { lit?: boolean }) {
   const wireY = trainTop + 3 * scale;
 
   const hasRunRef = useRef(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const presenceRef = useRef(1);
+
+  // 高架滚出视口后列车声变小（仍然隐约能听见远处驶过）
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        presenceRef.current = entry.isIntersecting ? 0.35 + 0.65 * entry.intersectionRatio : 0.18;
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const idle = run === null;
 
   useEffect(() => {
@@ -55,7 +86,19 @@ export function SkyViaduct({ lit = false }: { lit?: boolean }) {
         const vw = window.innerWidth;
         const from = vw + 40;
         const to = -trainPxW - 60;
-        setRun({ id: Date.now(), from, to, duration: (from - to) / SPEED });
+        const duration = (from - to) / SPEED;
+        setRun({ id: Date.now(), from, to, duration });
+        emitSound({
+          type: 'train-pass',
+          duration,
+          fromX: from,
+          toX: to,
+          length: trainPxW,
+          axles: axleOffsets(CARS, scale),
+          listenerX: vw / 2,
+          viewport: vw,
+          presence: presenceRef.current,
+        });
       }, delay);
     };
     schedule(hasRunRef.current ? 14000 + Math.random() * 14000 : 2200);
@@ -63,10 +106,11 @@ export function SkyViaduct({ lit = false }: { lit?: boolean }) {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     };
     // 每次一趟跑完（run 置空）后重新排班
-  }, [reduced, idle, trainPxW]);
+  }, [reduced, idle, trainPxW, scale]);
 
   return (
     <div
+      ref={boxRef}
       aria-hidden="true"
       className="pointer-events-none absolute bottom-0 left-1/2 z-[1] w-screen -translate-x-1/2 select-none"
       style={{ height: BOX_H }}

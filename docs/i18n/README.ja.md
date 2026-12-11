@@ -174,7 +174,7 @@
     <tr>
       <td><strong>Phase 2 (<code>v3.2</code>)</strong></td>
       <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
-      <td>稼働中：共通 Turnstile、実況天気、状況セリフ；<strong>Yui // Guide</strong> バックエンド準備済み（既定でオフ）。残り：案内役の対話 UI、写真モード、発車メロディと統一サウンド</td>
+      <td>稼働中：共通 Turnstile、実況天気、状況セリフ、サウンドスケープ（空の時間帯に合わせてクロスフェードする BGM、雨音・風音、列車の通過音。音源は管理画面からアップロード）；<strong>Yui // Guide</strong> バックエンド準備済み（既定でオフ）。残り：案内役の対話 UI、写真モード、発車メロディ</td>
     </tr>
     <tr>
       <td><strong>Phase 3 (<code>v3.3</code>)</strong></td>

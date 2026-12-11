@@ -10,6 +10,8 @@ import {
   NowStatusInputSchema,
   WeatherConfigSchema,
   CompanionScriptSchema,
+  SoundscapeConfigSchema,
+  normalizeSoundscapeConfig,
   defaultCompanionScript,
   PortalConfigSchema,
   ProfileConfigSchema,
@@ -55,6 +57,11 @@ import { communityAdminRoutes } from './community.js';
 import { rebuildNoteLinks } from '../db/notenet.js';
 import { getCompanionScript } from '../services/companion.js';
 import {
+  MAX_AUDIO_UPLOAD_BYTES,
+  detectAudioType,
+  getSoundscapeConfig,
+} from '../services/soundscape.js';
+import {
   WEATHER_REFRESH_COOLDOWN_MS,
   getWeatherConfig,
   getWeatherSyncStatus,
@@ -81,7 +88,7 @@ import {
 } from '../middleware/auth.js';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const SAFE_MEDIA_KEY_RE = /^(uploads\/\d{4}\/\d{2}\/)?[a-zA-Z0-9_-]+\.(webp|png|jpg|jpeg|gif)$/;
+const SAFE_MEDIA_KEY_RE = /^(uploads\/\d{4}\/\d{2}\/)?[a-zA-Z0-9_-]+\.(webp|png|jpg|jpeg|gif|mp3|ogg|m4a|wav)$/;
 
 export function detectImageType(buf: Uint8Array): { ext: string; mime: string } | null {
   if (buf.length < 12) return null;
@@ -176,6 +183,37 @@ export async function handleR2Upload(c: Context<AppEnv>): Promise<Response> {
   const detected = detectImageType(rawBytes);
   if (!detected) {
     return c.json({ error: '仅支持 PNG、JPEG、WebP 或 GIF 图片格式' }, 400);
+  }
+
+  const key = generateUploadKey(detected.ext);
+  const asset = await uploadToR2WithRollback(
+    c.env.BUCKET,
+    c.env.DB,
+    getR2PublicBaseUrl(c.env),
+    key,
+    rawBytes,
+    detected.mime
+  );
+  return c.json(asset, 201);
+}
+
+/** Audio for the soundscape (#91): admin-only, magic-byte checked, same R2 → D1 rollback path. */
+export async function handleAudioUpload(c: Context<AppEnv>): Promise<Response> {
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) return c.json({ error: '无效的表单上传请求' }, 400);
+
+  const file = formData.get('file');
+  if (!(file instanceof File)) {
+    return c.json({ error: '未检测到上传文件字段 file' }, 400);
+  }
+  if (file.size === 0 || file.size > MAX_AUDIO_UPLOAD_BYTES) {
+    return c.json({ error: '音频大小需在 1B 至 15MB 之间' }, 400);
+  }
+
+  const rawBytes = new Uint8Array(await file.arrayBuffer());
+  const detected = detectAudioType(rawBytes);
+  if (!detected) {
+    return c.json({ error: '仅支持 MP3、Ogg、M4A(AAC) 或 WAV 音频' }, 400);
   }
 
   const key = generateUploadKey(detected.ext);
@@ -368,6 +406,17 @@ adminRoutes.put('/config/companion-script', async (c) => {
   return c.json(await setConfigValue(c.env.DB, 'companion_script', parsed.data));
 });
 
+// --- Soundscape (#91) ---
+adminRoutes.get('/config/soundscape', async (c) => {
+  return c.json(await getSoundscapeConfig(c.env.DB));
+});
+
+adminRoutes.put('/config/soundscape', async (c) => {
+  const parsed = await parseJson(c.req.raw, SoundscapeConfigSchema);
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+  return c.json(await setConfigValue(c.env.DB, 'soundscape', normalizeSoundscapeConfig(parsed.data)));
+});
+
 // --- Live weather (#36) ---
 adminRoutes.get('/config/weather', async (c) => {
   const [config, status] = await Promise.all([getWeatherConfig(c.env.DB), getWeatherSyncStatus(c.env.DB)]);
@@ -558,6 +607,7 @@ adminRoutes.get('/uploads', async (c) => {
 });
 
 adminRoutes.post('/uploads', handleR2Upload);
+adminRoutes.post('/uploads/audio', handleAudioUpload);
 
 adminRoutes.get('/uploads/reconcile', async (c) => {
   const dbMedia = await listMediaAssets(c.env.DB);

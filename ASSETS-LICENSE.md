@@ -68,6 +68,12 @@ This open-source repository **does not include or redistribute** any third-party
 
 ---
 
+## 4a. Audio (Soundscape, #91) — Not Bundled
+
+The repository ships **no audio files**. Music, ambience and train recordings for the `me.viikly.com` soundscape are uploaded by the site owner through the admin panel into R2 at runtime, each under its own licence; the title, credit, licence and source link entered there are shown to visitors in the sound panel. When a slot is empty the site falls back to procedurally generated voices (`apps/me/src/lib/soundscape/voices.ts`, MIT, generated in the browser).
+
+---
+
 ## 5. Self-Hosted Third-Party Fonts (`SIL Open Font License 1.1`)
 
 To avoid overseas font CDN blocking, `@viikly/me` and `@viikly/portal` bundle open-source fonts via `@fontsource/*` packages (`@viikly/portal` uses the `@fontsource-variable/*` builds for Plus Jakarta Sans, JetBrains Mono and Noto Serif SC). These fonts remain licensed under the **SIL Open Font License, Version 1.1 (OFL-1.1)** by their respective copyright holders:

@@ -1194,6 +1194,87 @@ async function runCompanionScriptChecks(): Promise<void> {
   console.log('[16/16] COMPANION_SCRIPT_OK');
 }
 
+async function runSoundscapeChecks(): Promise<void> {
+  const { detectAudioType, serveAudioObject, toPublicSoundscape } = await import('../src/services/soundscape.js');
+  const { SoundscapeConfigSchema } = await import('@viikly/shared');
+
+  const pad = (head: number[]) => new Uint8Array([...head, ...new Array(16).fill(0)]);
+  assert.deepEqual(detectAudioType(pad([0x49, 0x44, 0x33, 0x04])), { ext: 'mp3', mime: 'audio/mpeg' });
+  assert.deepEqual(detectAudioType(pad([0xff, 0xfb, 0x90, 0x64])), { ext: 'mp3', mime: 'audio/mpeg' });
+  assert.deepEqual(detectAudioType(pad([0x4f, 0x67, 0x67, 0x53])), { ext: 'ogg', mime: 'audio/ogg' });
+  assert.deepEqual(
+    detectAudioType(pad([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x41, 0x56, 0x45])),
+    { ext: 'wav', mime: 'audio/wav' }
+  );
+  assert.deepEqual(
+    detectAudioType(pad([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20])),
+    { ext: 'm4a', mime: 'audio/mp4' }
+  );
+  // WebP (RIFF....WEBP), PNG and HTML are not audio
+  assert.equal(detectAudioType(pad([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50])), null);
+  assert.equal(detectAudioType(pad([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), null);
+  assert.equal(detectAudioType(new TextEncoder().encode('<html><script>alert(1)</script>')), null);
+
+  // Config: keys must be uploaded audio; text is plain; URLs http(s) only
+  assert.equal(SoundscapeConfigSchema.safeParse({ tracks: { 'music-noon': { key: '../secrets.mp3' } } }).success, false);
+  assert.equal(SoundscapeConfigSchema.safeParse({ tracks: { 'music-noon': { key: 'uploads/2026/12/a.png' } } }).success, false);
+  assert.equal(SoundscapeConfigSchema.safeParse({ tracks: { 'music-noon': { credit: '<img src=x onerror=1>' } } }).success, false);
+  assert.equal(SoundscapeConfigSchema.safeParse({ tracks: { 'music-noon': { sourceUrl: 'javascript:alert(1)' } } }).success, false);
+  assert.equal(SoundscapeConfigSchema.safeParse({ tracks: { 'music-bogus': {} } }).success, false);
+  const cfg = SoundscapeConfigSchema.parse({
+    tracks: { 'music-noon': { key: 'uploads/2026/12/1-abc.mp3', title: 'Noon', license: 'CC0' } },
+  });
+  // #95: a legacy single-track music slot is migrated into its period's playlist
+  const pub = toPublicSoundscape(cfg);
+  assert.equal(pub.tracks['music-noon'], undefined);
+  assert.deepEqual(pub.playlists.noon.map((t) => t.src), ['/api/public/audio/uploads/2026/12/1-abc.mp3']);
+  assert.equal(pub.playlists.noon[0].title, 'Noon');
+  assert.deepEqual(pub.playlists.dawn, []);
+  const { normalizeSoundscapeConfig } = await import('@viikly/shared');
+  const migrated = normalizeSoundscapeConfig(cfg);
+  assert.equal(migrated.tracks['music-noon'].key, '');
+  assert.equal(migrated.playlists.noon.length, 1);
+  assert.equal(normalizeSoundscapeConfig(migrated).playlists.noon.length, 1, 'migration is idempotent');
+  const list = SoundscapeConfigSchema.parse({
+    playlists: {
+      night: [
+        { key: 'uploads/2026/12/a.mp3', title: 'A' },
+        { key: '', title: 'empty slot is dropped' },
+        { key: 'uploads/2026/12/b.ogg', title: 'B' },
+      ],
+    },
+  });
+  assert.deepEqual(toPublicSoundscape(list).playlists.night.map((t) => t.title), ['A', 'B']);
+  assert.equal(
+    SoundscapeConfigSchema.safeParse({ playlists: { night: Array.from({ length: 9 }, () => ({})) } }).success,
+    false,
+    'playlists are capped'
+  );
+  assert.equal(SoundscapeConfigSchema.safeParse({ playlists: { night: [{ key: 'x/../../a.mp3' }] } }).success, false);
+  assert.deepEqual(toPublicSoundscape({ ...cfg, enabled: false }).tracks, {});
+  assert.deepEqual(toPublicSoundscape({ ...cfg, enabled: false }).playlists.noon, []);
+  assert.equal(toPublicSoundscape({ ...cfg, enabled: false }).fallbackVoices, false);
+
+  // Audio proxy only serves audio keys under uploads/
+  let fetched: string[] = [];
+  const bucket = {
+    async get(key: string) {
+      fetched.push(key);
+      return null;
+    },
+  } as unknown as R2Bucket;
+  const req = new Request('https://me.viikly.com/api/public/audio/x');
+  for (const bad of ['uploads/2026/12/a.png', 'notes/secret.mp3', 'uploads/2026/12/../../x.mp3', 'backup.json']) {
+    const res = await serveAudioObject(bucket, bad, req);
+    assert.equal(res.status, 404);
+  }
+  assert.deepEqual(fetched, []);
+  fetched = [];
+  assert.equal((await serveAudioObject(bucket, 'uploads/2026/12/ok-1.ogg', req)).status, 404);
+  assert.deepEqual(fetched, ['uploads/2026/12/ok-1.ogg']);
+  console.log('[17/17] SOUNDSCAPE_OK');
+}
+
 async function main(): Promise<void> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'viikly-sec-test-'));
   try {
@@ -1213,6 +1294,7 @@ async function main(): Promise<void> {
     await runWebringChecks();
     await runNoteNetworkChecks();
     await runCompanionScriptChecks();
+    await runSoundscapeChecks();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

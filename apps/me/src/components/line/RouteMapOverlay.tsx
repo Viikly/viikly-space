@@ -405,7 +405,7 @@ export function RouteMapOverlay({
                         ) : (
                           <VolumeX className="h-3.5 w-3.5 text-slate-400" />
                         )}
-                        <span>{soundEnabled ? '发车音：开' : '发车音：关'}</span>
+                        <span>{soundEnabled ? '音景：开' : '音景：关'}</span>
                       </button>
 
                       <a

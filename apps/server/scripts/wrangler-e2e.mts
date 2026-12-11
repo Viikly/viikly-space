@@ -102,6 +102,7 @@ interface WorkerResponse {
   };
   text(): Promise<string>;
   json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
 }
 
 async function workerRequest(
@@ -173,6 +174,9 @@ async function workerRequest(
             },
             async json(): Promise<unknown> {
               return JSON.parse(rawBody.toString('utf8'));
+            },
+            async arrayBuffer(): Promise<ArrayBuffer> {
+              return rawBody.buffer.slice(rawBody.byteOffset, rawBody.byteOffset + rawBody.byteLength) as ArrayBuffer;
             },
           });
         });
@@ -898,6 +902,95 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     ).json()) as { totalInDb: number; totalInR2: number };
     assert.equal(recAfterDel.totalInDb, 0);
     assert.equal(recAfterDel.totalInR2, 0);
+
+    // Soundscape (#91): audio upload is magic-checked, served same-origin with Range support
+    const soundscape0 = (await (await workerRequest('/api/public/soundscape')).json()) as {
+      enabled: boolean;
+      fallbackVoices: boolean;
+      tracks: Record<string, { src: string; title: string }>;
+    };
+    assert.equal(soundscape0.enabled, true);
+    assert.equal(soundscape0.fallbackVoices, true);
+    assert.deepEqual(soundscape0.tracks, {});
+    const fakeAudioForm = new FormData();
+    fakeAudioForm.append('file', new File([pngBytes], 'song.mp3', { type: 'audio/mpeg' }));
+    assert.equal(
+      (await workerRequest('/api/admin/uploads/audio', { method: 'POST', headers: authHeaders, body: fakeAudioForm })).status,
+      400,
+      'a PNG renamed to .mp3 is rejected'
+    );
+    const unauthAudioForm = new FormData();
+    unauthAudioForm.append('file', new File([new Uint8Array([0x4f, 0x67, 0x67, 0x53, ...new Array(60).fill(7)])], 'a.ogg'));
+    assert.equal(
+      (
+        await workerRequest('/api/admin/uploads/audio', {
+          method: 'POST',
+          headers: { Host: 'me.viikly.com', Origin: 'https://me.viikly.com' },
+          body: unauthAudioForm,
+        })
+      ).status,
+      401,
+      'audio upload requires the admin session'
+    );
+    const oggBytes = new Uint8Array([0x4f, 0x67, 0x67, 0x53, ...Array.from({ length: 96 }, (_, i) => i)]);
+    const audioForm = new FormData();
+    audioForm.append('file', new File([oggBytes], 'rain.ogg', { type: 'audio/ogg' }));
+    const audioUploadRes = await workerRequest('/api/admin/uploads/audio', {
+      method: 'POST',
+      headers: authHeaders,
+      body: audioForm,
+    });
+    assert.equal(audioUploadRes.status, 201);
+    const audioAsset = (await audioUploadRes.json()) as { filename: string; mimeType: string };
+    assert.match(audioAsset.filename, /^uploads\/\d{4}\/\d{2}\/[\w-]+\.ogg$/);
+    assert.equal(audioAsset.mimeType, 'audio/ogg');
+    const badSoundscape = await workerRequest('/api/admin/config/soundscape', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tracks: { 'amb-rain': { key: '../../etc/passwd' } } }),
+    });
+    assert.equal(badSoundscape.status, 400);
+    const putSoundscape = await workerRequest('/api/admin/config/soundscape', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tracks: { 'amb-rain': { key: audioAsset.filename, title: 'E2E Rain', license: 'CC0' } },
+        playlists: { dusk: [{ key: audioAsset.filename, title: 'E2E Dusk 1' }, { key: audioAsset.filename, title: 'E2E Dusk 2' }] },
+      }),
+    });
+    assert.equal(putSoundscape.status, 200);
+    const soundscape1 = (await (await workerRequest('/api/public/soundscape')).json()) as typeof soundscape0;
+    assert.equal(soundscape1.tracks['amb-rain'].title, 'E2E Rain');
+    assert.deepEqual(
+      (soundscape1 as unknown as { playlists: Record<string, Array<{ title: string }>> }).playlists.dusk.map((t) => t.title),
+      ['E2E Dusk 1', 'E2E Dusk 2']
+    );
+    const audioSrc = soundscape1.tracks['amb-rain'].src;
+    assert.equal(audioSrc, `/api/public/audio/${audioAsset.filename}`);
+    const fullAudio = await workerRequest(audioSrc);
+    assert.equal(fullAudio.status, 200);
+    assert.equal(fullAudio.headers.get('content-type'), 'audio/ogg');
+    assert.equal(new Uint8Array(await fullAudio.arrayBuffer()).length, oggBytes.length);
+    const rangeAudio = await workerRequest(audioSrc, { headers: { Range: 'bytes=4-9' } });
+    assert.equal(rangeAudio.status, 206);
+    assert.equal(rangeAudio.headers.get('content-range'), `bytes 4-9/${oggBytes.length}`);
+    assert.deepEqual(Array.from(new Uint8Array(await rangeAudio.arrayBuffer())), [0, 1, 2, 3, 4, 5]);
+    assert.equal((await workerRequest('/api/public/audio/uploads/2026/12/missing.ogg')).status, 404);
+    // Clean up so the media counts below stay as before
+    await workerRequest('/api/admin/config/soundscape', {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(
+      (
+        await workerRequest(`/api/admin/uploads?key=${encodeURIComponent(audioAsset.filename)}`, {
+          method: 'DELETE',
+          headers: authHeaders,
+        })
+      ).status,
+      200
+    );
 
     // Mascot & Open-Source Link Configuration Roundtrip + Legacy JSON Hydration
     const mascotPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 2]);

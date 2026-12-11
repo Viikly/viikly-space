@@ -303,7 +303,8 @@ export const BackupMediaEntrySchema = z.object({
   filename: z.string().trim().min(1).max(240),
   url: optionalImageUrlSchema.refine((val) => val.length > 0, 'Media URL must not be empty'),
   mimeType: z.string().trim().min(1).max(80),
-  sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024),
+  // 20 MB: audio uploads (#91) go up to 15 MB
+  sizeBytes: z.number().int().min(1).max(20 * 1024 * 1024),
   createdAt: z.string().trim().max(64).default(''),
 });
 
@@ -857,4 +858,143 @@ export const DEFAULT_COMPANION_LINES: Record<CompanionTrigger, string[]> = {
 
 export function defaultCompanionScript(): CompanionScript {
   return CompanionScriptSchema.parse({ lines: DEFAULT_COMPANION_LINES });
+}
+
+// ==========================================
+// Soundscape (#91): time-of-day music, weather ambience and train events for the me site.
+// Every audio file is uploaded by the owner to R2 at runtime; the open-source repo ships none.
+// ==========================================
+
+/** Music follows the four sky plates; ambience follows weather and night; sfx follow the trains. */
+export const SOUNDSCAPE_SLOTS = [
+  'music-dawn',
+  'music-noon',
+  'music-dusk',
+  'music-night',
+  'amb-rain',
+  'amb-day',
+  'amb-night',
+  'sfx-train-pass',
+  'sfx-train-arrive',
+] as const;
+export type SoundscapeSlot = (typeof SOUNDSCAPE_SLOTS)[number];
+
+/** R2 keys of uploaded audio: `uploads/YYYY/MM/<name>.<mp3|ogg|m4a|wav>`. */
+export const AUDIO_KEY_RE = /^uploads\/\d{4}\/\d{2}\/[a-zA-Z0-9_-]+\.(mp3|ogg|m4a|wav)$/;
+
+const plainText = (max: number) =>
+  z
+    .string()
+    .transform((v) => v.replace(CONTROL_CHARS, '').replace(/\s+/g, ' ').trim())
+    .pipe(
+      z
+        .string()
+        .max(max)
+        .refine((v) => !/<\s*\/?\s*[a-z!]/i.test(v), 'Plain text only: no HTML tags')
+    );
+
+export const SoundscapeTrackSchema = z.object({
+  /** Empty = slot unused (music stays silent, ambience/sfx fall back to the built-in voice). */
+  key: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || (AUDIO_KEY_RE.test(v) && !v.includes('..')), 'Invalid audio key')
+    .default(''),
+  title: plainText(80).default(''),
+  /** Author / source line shown to visitors, e.g. "Kevin MacLeod · incompetech". */
+  credit: plainText(160).default(''),
+  license: plainText(60).default(''),
+  sourceUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => v === '' || isHttpOrHttpsUrl(v), 'Source URL must be http(s)')
+    .default(''),
+  /** Per-file loudness trim. */
+  gain: z.number().min(0).max(2).default(1),
+});
+export type SoundscapeTrack = z.infer<typeof SoundscapeTrackSchema>;
+
+/** Music periods follow the four sky plates (#95: each one is a small playlist). */
+export const SOUNDSCAPE_PERIODS = ['dawn', 'noon', 'dusk', 'night'] as const;
+export type SoundscapePeriod = (typeof SOUNDSCAPE_PERIODS)[number];
+export const MAX_PLAYLIST_TRACKS = 8;
+
+const playlistSchema = z.array(SoundscapeTrackSchema).max(MAX_PLAYLIST_TRACKS).default([]);
+
+export const SoundscapeConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  musicVolume: z.number().min(0).max(1).default(0.55),
+  ambienceVolume: z.number().min(0).max(1).default(0.6),
+  sfxVolume: z.number().min(0).max(1).default(0.7),
+  /** Built-in procedural rain / wind / train voices when a slot has no upload. */
+  fallbackVoices: z.boolean().default(true),
+  tracks: z
+    .object(
+      Object.fromEntries(SOUNDSCAPE_SLOTS.map((s) => [s, SoundscapeTrackSchema.prefault({})])) as Record<
+        SoundscapeSlot,
+        z.ZodPrefault<typeof SoundscapeTrackSchema>
+      >
+    )
+    .strict()
+    .prefault({}),
+  /** One small line under the visitor sound panel, e.g. "音乐由 Gemini (Lyria) 生成". */
+  musicCredit: plainText(120).default(''),
+  /** #95: per-period playlists; tracks with an empty key are dropped on save. */
+  playlists: z
+    .object({
+      dawn: playlistSchema,
+      noon: playlistSchema,
+      dusk: playlistSchema,
+      night: playlistSchema,
+    })
+    .strict()
+    .prefault({}),
+});
+export type SoundscapeConfig = z.infer<typeof SoundscapeConfigSchema>;
+
+/**
+ * #95 migration: the single-track `music-*` slots of #91 move into their period's playlist
+ * (and are cleared), so old configs keep playing without a manual step.
+ */
+export function normalizeSoundscapeConfig(config: SoundscapeConfig): SoundscapeConfig {
+  const tracks = { ...config.tracks };
+  const playlists = { ...config.playlists };
+  for (const period of SOUNDSCAPE_PERIODS) {
+    const slot = `music-${period}` as const;
+    const legacy = tracks[slot];
+    let list = playlists[period].filter((t) => t.key);
+    if (legacy.key) {
+      if (!list.some((t) => t.key === legacy.key)) list = [legacy, ...list];
+      tracks[slot] = { ...legacy, key: '' };
+    }
+    playlists[period] = list.slice(0, MAX_PLAYLIST_TRACKS);
+  }
+  return { ...config, tracks, playlists };
+}
+
+export function defaultSoundscapeConfig(): SoundscapeConfig {
+  return SoundscapeConfigSchema.parse({});
+}
+
+export interface SoundscapePublicTrack {
+  /** Same-origin URL (`/api/public/audio/...`), so Web Audio needs no R2 CORS. */
+  src: string;
+  title: string;
+  credit: string;
+  license: string;
+  sourceUrl: string;
+  gain: number;
+}
+
+export interface SoundscapePublicPayload {
+  enabled: boolean;
+  /** #95: music per sky period, played track by track with crossfades. */
+  playlists: Record<SoundscapePeriod, SoundscapePublicTrack[]>;
+  musicCredit: string;
+  musicVolume: number;
+  ambienceVolume: number;
+  sfxVolume: number;
+  fallbackVoices: boolean;
+  tracks: Partial<Record<SoundscapeSlot, SoundscapePublicTrack>>;
 }

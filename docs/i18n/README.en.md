@@ -174,7 +174,7 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
     <tr>
       <td><strong>Phase 2 (<code>v3.2</code>)</strong></td>
       <td align="center"><img src="https://img.shields.io/badge/IN%20PROGRESS-F59E0B?style=flat-square" alt="IN PROGRESS" /></td>
-      <td>Live: reusable Turnstile, live weather, companion script; <strong>Yui // Guide</strong> backend ready (off by default). To do: guide chat UI, photo mode, station melody and a unified sound system</td>
+      <td>Live: reusable Turnstile, live weather, companion script, soundscape (time-of-day music crossfading with the sky, rain/wind ambience, train pass-by sounds; audio uploaded via admin); <strong>Yui // Guide</strong> backend ready (off by default). To do: guide chat UI, photo mode, station melody</td>
     </tr>
     <tr>
       <td><strong>Phase 3 (<code>v3.3</code>)</strong></td>

@@ -34,6 +34,7 @@ import { getGitHubSnapshot, getNowStatus } from '../services/github.js';
 import { getNoteBacklinks, getNoteNetwork } from '../db/notenet.js';
 import { getWeatherPublic } from '../services/weather.js';
 import { getCompanionScript, toPublicCompanionScript } from '../services/companion.js';
+import { AUDIO_PROXY_PREFIX, getSoundscapeConfig, serveAudioObject, toPublicSoundscape } from '../services/soundscape.js';
 import { DEPARTURES_CACHE_SECONDS, getDepartures } from '../services/departures.js';
 import { type ProbeExecutionContext, PROBE_HEADER, getSubdomainProbes } from '../services/probe.js';
 
@@ -211,6 +212,19 @@ publicRoutes.get('/public/now', async (c) => {
 publicRoutes.get('/public/companion-script', async (c) => {
   c.header('Cache-Control', 'public, max-age=300');
   return c.json(toPublicCompanionScript(await getCompanionScript(c.env.DB)));
+});
+
+// Soundscape (#91): which uploaded audio plays for each sky phase / weather / train event
+publicRoutes.get('/public/soundscape', async (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(toPublicSoundscape(await getSoundscapeConfig(c.env.DB)));
+});
+
+// Same-origin stream of uploaded audio, so Web Audio can route it without R2 CORS
+publicRoutes.get('/public/audio/*', async (c) => {
+  const path = new URL(c.req.url).pathname;
+  const key = decodeURIComponent(path.slice(AUDIO_PROXY_PREFIX.length));
+  return serveAudioObject(c.env.BUCKET, key, c.req.raw);
 });
 
 publicRoutes.get('/public/weather', async (c) => {
