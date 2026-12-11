@@ -14,6 +14,7 @@ import {
   type RainDrop,
 } from './skyCritters';
 import { MAX_METEORS, SKY_FRAGMENT, SKY_VERTEX } from './skyShader';
+import { FujiRange } from './FujiRange';
 import { SkyTrail } from './skyTrail';
 import { resolveSlotBlend, SKY_SLOTS } from './skyPlates';
 
@@ -498,6 +499,7 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
             style={{ opacity: 0 }}
           />
         )}
+        <FujiRange hour={hour} weather={weather} />
         <canvas ref={fgRef} className="absolute inset-0 h-full w-full" />
       </div>
       {interactive ? (
