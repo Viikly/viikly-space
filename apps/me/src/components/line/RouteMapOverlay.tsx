@@ -20,6 +20,8 @@ import {
   type Weather,
 } from '../../lib/skyClock';
 import { SPRING_SNAPPY } from '../fui/MotionTokens';
+import type { StampRecord } from '../../lib/stampRally';
+import { StampBook } from './StampBook';
 import { StationBadge } from './StationBadge';
 import { TimeDial } from './TimeDial';
 
@@ -38,6 +40,8 @@ interface RouteMapOverlayProps {
   onToggleSound: () => void;
   showOpenSourceLinks: boolean;
   openSourceUrl?: string;
+  /** 印章本（#33） */
+  stamps: StampRecord;
   counts: {
     projects: number;
     notes: number;
@@ -75,6 +79,7 @@ export function RouteMapOverlay({
   onToggleSound,
   showOpenSourceLinks,
   openSourceUrl,
+  stamps,
   counts,
 }: RouteMapOverlayProps) {
   const [now, setNow] = useState<Date>(() => new Date());
@@ -421,6 +426,8 @@ export function RouteMapOverlay({
                   </div>
                 </div>
               </div>
+
+              <StampBook stamps={stamps} />
             </motion.div>
           </div>
         </motion.div>
