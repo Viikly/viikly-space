@@ -77,7 +77,7 @@ class Deck {
     out: AudioNode
   ) {
     this.el = new Audio();
-    this.el.preload = 'metadata';
+    this.el.preload = 'auto';
     this.env = ctx.createGain();
     this.env.gain.value = 0;
     ctx.createMediaElementSource(this.el).connect(this.env);
@@ -86,8 +86,12 @@ class Deck {
 
   load(track: SoundscapePublicTrack, index: number): void {
     this.index = index;
-    this.el.src = apiUrl(track.src);
-    this.el.currentTime = 0;
+    const src = apiUrl(track.src);
+    if (this.el.getAttribute('src') !== src) {
+      this.el.src = src;
+    } else {
+      this.el.currentTime = 0;
+    }
   }
 
   fadeTo(level: number, seconds: number): void {
@@ -125,6 +129,8 @@ class PlaylistPlayer {
   private pauseTimer: number | null = null;
   private tick: number | null = null;
   private crossing = false;
+  /** 提前缓冲好的下一首（在另一个 deck 上） */
+  private queued: number | null = null;
   private listeners = new Set<() => void>();
 
   constructor(
@@ -143,6 +149,14 @@ class PlaylistPlayer {
       });
       deck.el.addEventListener('error', () => {
         if (deck === this.decks[this.current]) this.advance(1.5);
+      });
+      // 后台标签页里定时器会被节流，timeupdate 仍按播放进度触发，用它来掐换曲时机
+      deck.el.addEventListener('timeupdate', () => {
+        if (deck === this.decks[this.current]) this.check();
+      });
+      // 首次 play() 被自动播放策略挡下后，数据到了 / 用户一点击就重试
+      deck.el.addEventListener('canplay', () => {
+        if (deck === this.decks[this.current]) this.resume();
       });
     }
   }
@@ -168,7 +182,25 @@ class PlaylistPlayer {
   }
 
   private play(deck: Deck): void {
-    if (this.running && deck.el.paused) void deck.el.play().catch(() => undefined);
+    if (this.running && deck.el.paused && deck.index >= 0) void deck.el.play().catch(() => undefined);
+  }
+
+  /** 结尾前 30 秒把下一首装到另一个 deck 上缓冲，结尾前 ~7 秒交叉淡化 */
+  private check(): void {
+    if (!this.running || !this.wantPlay || this.crossing) return;
+    const deck = this.decks[this.current];
+    const d = deck.el.duration;
+    if (!Number.isFinite(d)) return;
+    const remaining = deck.remaining;
+    if (this.queued === null && remaining <= 30) {
+      const next = this.pickNext(deck.index);
+      this.queued = next;
+      const other = this.decks[1 - this.current];
+      other.env.gain.setValueAtTime(0, this.ctx.currentTime);
+      other.load(this.tracks[next], next);
+    }
+    const xfade = Math.min(TRACK_XFADE, d / 3);
+    if (remaining <= xfade) this.advance(xfade);
   }
 
   private advance(fade: number): void {
@@ -176,9 +208,11 @@ class PlaylistPlayer {
     const from = this.decks[this.current];
     const toIdx = 1 - this.current;
     const to = this.decks[toIdx];
-    const nextIndex = this.pickNext(from.index);
+    const nextIndex = this.queued ?? this.pickNext(from.index);
+    this.queued = null;
     const track = this.tracks[nextIndex];
-    to.load(track, nextIndex);
+    if (to.index !== nextIndex || to.el.ended) to.load(track, nextIndex);
+    else to.el.currentTime = 0;
     to.env.gain.setValueAtTime(0, this.ctx.currentTime);
     to.fadeTo(track.gain, fade);
     from.fadeTo(0, fade);
@@ -199,21 +233,15 @@ class PlaylistPlayer {
     const deck = this.decks[this.current];
     deck.load(this.tracks[first], first);
     deck.env.gain.setValueAtTime(0, this.ctx.currentTime);
-    deck.fadeTo(this.tracks[first].gain, 2.5);
+    deck.fadeTo(this.tracks[first].gain, 1.2);
     for (const l of this.listeners) l();
-    this.tick = window.setInterval(() => {
-      if (!this.running || !this.wantPlay || this.crossing) return;
-      const deck = this.decks[this.current];
-      const d = deck.el.duration;
-      if (!Number.isFinite(d)) return;
-      const xfade = Math.min(TRACK_XFADE, d / 3);
-      if (deck.remaining <= xfade) this.advance(xfade);
-    }, 250);
+    this.tick = window.setInterval(() => this.check(), 250);
   }
 
   setLevel(level: number, running: boolean): void {
     this.running = running;
-    this.gain.gain.setTargetAtTime(level, this.ctx.currentTime, MUSIC_FADE);
+    // 第一次进场淡入快一些，之后跟着天空慢慢变
+    this.gain.gain.setTargetAtTime(level, this.ctx.currentTime, this.started ? MUSIC_FADE : 0.5);
     if (level > SILENT) {
       if (this.pauseTimer !== null) {
         window.clearTimeout(this.pauseTimer);
@@ -396,8 +424,27 @@ export class SoundscapeEngine {
 
   // ---------- 内部 ----------
 
+  /**
+   * 桌面端切到别的标签页时音乐继续放（和音乐播放器一样）；
+   * 手机切到后台时才暂停，免得锁屏 / 切应用后还在响。
+   */
+  private readonly pauseWhenHidden =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+
   private get running(): boolean {
-    return this.active && !this.hidden;
+    return this.active && !(this.hidden && this.pauseWhenHidden);
+  }
+
+  /**
+   * 在用户点击 / 按键的同一调用栈里调用：恢复 AudioContext 并重试被自动播放策略挡下的 play()。
+   * Safari 只认手势里的 play()，Chrome 回访时也要先有一次点击。
+   */
+  kick(): void {
+    if (!this.running) return;
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+    for (const v of this.music.values()) v.resume();
   }
 
   private onVisibility = (): void => {
