@@ -454,7 +454,7 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
         if (drops.length > dropTarget) drops.length = dropTarget;
         if (drops.length) stepAndDrawRain(fg, drops, dt, width, height, rainW);
 
-        const flakeTarget = snowW > 0.02 ? Math.round((width < 720 ? 90 : 220) * snowW) : 0;
+        const flakeTarget = snowW > 0.02 ? Math.round((width < 720 ? 110 : 260) * snowW) : 0;
         while (flakes.length < flakeTarget) flakes.push(makeSnowflake(width, height, true));
         if (flakes.length > flakeTarget) flakes.length = flakeTarget;
         if (flakes.length) stepAndDrawSnow(fg, flakes, dt, now, width, height, snowW);
