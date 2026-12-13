@@ -17,6 +17,7 @@ import { adminRoutes, handleR2Upload } from './routes/admin.js';
 import { communityPublicRoutes } from './routes/community.js';
 import { feedRoutes } from './routes/feeds.js';
 import { guideRoutes } from './routes/guide.js';
+import { notePageRoutes } from './routes/notePages.js';
 import { publicRoutes } from './routes/public.js';
 import { GITHUB_CRON, syncGitHubActivity } from './services/github.js';
 import { syncWeather } from './services/weather.js';
@@ -74,6 +75,8 @@ app.route('/api/admin', adminRoutes);
 
 // me.viikly.com feeds (needs explicit Worker routes, see routes/feeds.ts)
 app.route('/', feedRoutes);
+// me.viikly.com/notes and /notes/:slug: SPA shell + article-level <head> (#3, routes/notePages.ts)
+app.route('/', notePageRoutes);
 
 app.notFound((c) => c.json({ error: 'Not Found' }, 404));
 

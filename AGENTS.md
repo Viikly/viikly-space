@@ -11,7 +11,7 @@
 - **运行目标**：**Cloudflare 边缘全栈（双 Pages + Hono Worker + D1 + R2）**：
   - `apps/portal`（Cloudflare Pages → `viikly.com`）：新海诚式晴空水镜 WebGL 着色器、三时段天光切换、Web Audio 湖畔音景、`PortalCard.tsx` 3D 折射棱镜与 `SpotlightModal.tsx`。
   - `apps/me`（Cloudflare Pages → `me.viikly.com`）：「晴空线 · Seikū Line」日系白昼机能风个人站（`components/sky/SkyStage.tsx` 四张天空插画 + WebGL 着色器的连续时刻天空、`BulletTrain.tsx` + `SkyViaduct.tsx` 插画新干线与高架、`StationTransition.tsx` 列车雾帘换站转场、`RouteBar.tsx` 路线图导航、`PlatformHero.tsx` 站台大厅 + 看板娘车内广播、`TrainFormation.tsx` 车厢编组、`DepartureBoard.tsx` 翻牌时刻表、`MetroMap.tsx` 能力路网、`LineHistory.tsx` 沿线轨迹与 `StationSignFooter.tsx` 站名牌页脚），以及懒加载 `ManagePortal.tsx` + `NotesEditor.tsx`（含 R2 粘贴/拖拽传图）。
-  - `apps/server`（Cloudflare Workers → 挂载 `viikly.com/api/*` 与 `me.viikly.com/api/*`）：`Hono` 统一 API、Cloudflare **D1 (`env.DB`)** 持久化、**R2 (`env.BUCKET`)** 图床（自定义域名 `https://assets.viikly.com`）、边缘探针 `services/probe.ts`、安全回归与真实 Wrangler 本地 E2E 套件。
+  - `apps/server`（Cloudflare Workers → 挂载 `viikly.com/api/*` 与 `me.viikly.com/api/*`，另有 `me.viikly.com` 的 `/rss.xml`、`/sitemap.xml`、`/notes`、`/notes/*` 四条路由）：`Hono` 统一 API、Cloudflare **D1 (`env.DB`)** 持久化、**R2 (`env.BUCKET`)** 图床（自定义域名 `https://assets.viikly.com`）、边缘探针 `services/probe.ts`、安全回归与真实 Wrangler 本地 E2E 套件。
   - `archive/ecs-docker`：原阿里云 2C2G ECS (`systemd` + Nginx + `node:sqlite`) 与 Docker Compose 归档配置。
 
 ## 2. 不可违背的核心护栏（Guardrails）
@@ -35,7 +35,7 @@
 
 ## 3. Workers 与 D1/R2 工程细节
 
-- **Wrangler 类型生成与部署细节**：修改 `apps/server/wrangler.jsonc` 中的绑定或环境变量后，务必执行 `corepack pnpm --filter @viikly/server run types` 重新生成 `worker-configuration.d.ts`；生产环境保持 `"workers_dev": false` 与 `"preview_urls": false`，仅开放 `viikly.com/api/*` 与 `me.viikly.com/api/*`；Wrangler 4.x 新建 Pages 项目若需经典模式需附带 `--force`。
+- **Wrangler 类型生成与部署细节**：修改 `apps/server/wrangler.jsonc` 中的绑定或环境变量后，务必执行 `corepack pnpm --filter @viikly/server run types` 重新生成 `worker-configuration.d.ts`；生产环境保持 `"workers_dev": false` 与 `"preview_urls": false`，仅开放 `viikly.com/api/*`、`me.viikly.com/api/*` 与 me 站的 `/rss.xml`、`/sitemap.xml`、`/notes`、`/notes/*`（#3：`routes/notePages.ts` 从同主机未被路由的 `/` 取 Pages SPA 壳，用 `HTMLRewriter` 注入文章级标题、描述、Canonical、Open Graph 与 JSON-LD，带 `X-Viikly-Shell` 防环头，不存在的手记返回 `404 + noindex`）；Wrangler 4.x 新建 Pages 项目若需经典模式需附带 `--force`。
 - **D1 事务、查询限制与幂等性**：批量写入/全量恢复必须使用 `db.batch([...])`；Cloudflare D1 存在严格的 `SQLITE_MAX_COMPOUND_SELECT` 限制，因此 `apps/server/seed.sql` 必须采用 `_viikly_seed_lock` + 单行 `INSERT ... SELECT`（禁止多行 `UNION ALL`）并保持严格幂等，重复执行不得覆盖已有用户数据。
 - **Pages 缓存策略**：`_headers` 中**仅对带内容哈希的 `/assets/*`** 使用 `public, max-age=31536000, immutable`；未带哈希的 `/images/*` 使用 `public, max-age=604800, stale-while-revalidate=86400`，HTML 路由保持 `no-cache`。
 - **数据模型修改流程**：先更新 `packages/shared/src/index.ts` 中的 Zod Schema 与 TypeScript 类型并编译，再同步调整 `apps/server`、`apps/portal` 和 `apps/me`。

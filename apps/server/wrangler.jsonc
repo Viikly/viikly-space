@@ -26,7 +26,12 @@
   },
   "routes": [
     { "pattern": "viikly.com/api/*", "zone_name": "viikly.com" },
-    { "pattern": "me.viikly.com/api/*", "zone_name": "viikly.com" }
+    { "pattern": "me.viikly.com/api/*", "zone_name": "viikly.com" },
+    // #3: dynamic feeds + article-level SEO (HTMLRewriter over the Pages SPA shell fetched from "/")
+    { "pattern": "me.viikly.com/rss.xml", "zone_name": "viikly.com" },
+    { "pattern": "me.viikly.com/sitemap.xml", "zone_name": "viikly.com" },
+    { "pattern": "me.viikly.com/notes", "zone_name": "viikly.com" },
+    { "pattern": "me.viikly.com/notes/*", "zone_name": "viikly.com" }
   ],
   "d1_databases": [
     {

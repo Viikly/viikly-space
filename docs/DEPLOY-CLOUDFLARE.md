@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | 主站传送门 (`apps/portal`) | Cloudflare Pages (`viikly-portal`) | `viikly.com`（`www.viikly.com` 重定向） | 纯静态高并发白昼晴空门户 |
 | 个人档案与隐身后台 (`apps/me`) | Cloudflare Pages (`viikly-me`) | `me.viikly.com` | Bento 主页、学习手记与 `/manage-portal` |
-| 统一 API 后端 (`apps/server`) | Cloudflare Worker (`viikly-api`) | 路由 `viikly.com/api/*` + `me.viikly.com/api/*` | Worker 路由优先级高于 Pages 静态回退 |
+| 统一 API 后端 (`apps/server`) | Cloudflare Worker (`viikly-api`) | 路由 `viikly.com/api/*` + `me.viikly.com/api/*`，以及 me 站 `/rss.xml`、`/sitemap.xml`、`/notes`、`/notes/*` | Worker 路由优先级高于 Pages 静态回退 |
 | 关系型数据库 | Cloudflare D1 (`viikly-db`) | Worker 绑定 `env.DB` | 异步 SQLite 存储配置、手记、项目等 |
 | 图片对象存储 | Cloudflare R2 (`viikly-assets`) | `assets.viikly.com` | 全站图床自定义域名，全球边缘缓存 |
 
@@ -126,9 +126,14 @@ npx wrangler r2 bucket create viikly-assets
    ```jsonc
    "routes": [
      { "pattern": "viikly.com/api/*", "zone_name": "viikly.com" },
-     { "pattern": "me.viikly.com/api/*", "zone_name": "viikly.com" }
+     { "pattern": "me.viikly.com/api/*", "zone_name": "viikly.com" },
+     { "pattern": "me.viikly.com/rss.xml", "zone_name": "viikly.com" },
+     { "pattern": "me.viikly.com/sitemap.xml", "zone_name": "viikly.com" },
+     { "pattern": "me.viikly.com/notes", "zone_name": "viikly.com" },
+     { "pattern": "me.viikly.com/notes/*", "zone_name": "viikly.com" }
    ]
    ```
+   后四条是 #3 的动态订阅与手记文章级 SEO：Worker 从同主机的 `/`（不在任何 Worker 路由里，直接由 Pages 返回）取 SPA 壳，再用 `HTMLRewriter` 换成文章自己的标题、描述、Canonical、Open Graph 与 JSON-LD，正文仍由前端渲染。部署后可用 `curl -s https://me.viikly.com/notes/<slug> | grep og:title` 验证。
 3. 部署 Worker：
    ```bash
    pnpm --filter @viikly/server run build

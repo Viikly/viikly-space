@@ -24,6 +24,11 @@ export interface AppBindings extends Cloudflare.Env {
   YUI_GUIDE_MODEL?: string;
   /** Global calls per UTC day (default 50). */
   YUI_GUIDE_DAILY_LIMIT?: string;
+  /**
+   * Optional origin serving the me SPA shell for /notes SEO (#3), e.g. a local Vite/Pages dev
+   * server in tests. Unset in production: the shell is fetched from `/` on the request host.
+   */
+  ME_SHELL_ORIGIN?: string;
 }
 
 export type AppEnv = {
