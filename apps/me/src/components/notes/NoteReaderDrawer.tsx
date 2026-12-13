@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import type { NoteGrowthStage, NoteItem } from '@viikly/shared';
 import { useNoteEngagement } from '../../hooks/useNoteEngagement';
 import { noteSlugFromPath, rewriteWikiLinks } from '../../lib/wikiLinks';
+import { NoteRouteMap } from './NoteRouteMap';
 
 const GROWTH_META: Record<NoteGrowthStage, { icon: string; label: string; cls: string }> = {
   seedling: { icon: '🌱', label: '种子', cls: 'border-lime-200 bg-lime-50 text-lime-700' },
@@ -99,7 +100,6 @@ export function NoteReaderDrawer({
   activeSlug,
   onActiveSlugChange,
 }: NoteReaderDrawerProps) {
-  const [readProgress, setReadProgress] = useState(0);
   const drawerBodyRef = useRef<HTMLDivElement | null>(null);
 
   const activeIndex = useMemo(() => {
@@ -128,7 +128,6 @@ export function NoteReaderDrawer({
 
   useEffect(() => {
     if (!selectedSlug) return;
-    setReadProgress(0);
     if (drawerBodyRef.current) {
       drawerBodyRef.current.scrollTop = 0;
     }
@@ -143,17 +142,6 @@ export function NoteReaderDrawer({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [selectedSlug]);
-
-  const handleDrawerScroll = () => {
-    const el = drawerBodyRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollHeight - el.clientHeight;
-    if (maxScroll <= 0) {
-      setReadProgress(100);
-      return;
-    }
-    setReadProgress(Math.min(100, Math.round((el.scrollTop / maxScroll) * 100)));
-  };
 
   return (
     <AnimatePresence>
@@ -176,14 +164,6 @@ export function NoteReaderDrawer({
             aria-label={selectedNote.title}
             className="relative flex h-full w-full max-w-2xl flex-col border-l border-sky-100 bg-white shadow-2xl"
           >
-            {/* Reading Progress Strip */}
-            <div className="h-1 w-full bg-sky-50">
-              <div
-                className="h-full bg-gradient-to-r from-sky-400 to-cyan-500 transition-[width] duration-150"
-                style={{ width: `${readProgress}%` }}
-              />
-            </div>
-
             <div className="flex items-center justify-between gap-3 border-b border-sky-100 px-5 py-4 sm:px-7">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
@@ -210,9 +190,15 @@ export function NoteReaderDrawer({
               </button>
             </div>
 
+            {/* 阅读进度 = 路线图（#37）：标题是车站，列车开到哪里就读到哪里 */}
+            <NoteRouteMap
+              scrollRef={drawerBodyRef}
+              contentKey={`${selectedNote.slug}:${renderedMd.length}`}
+              title={selectedNote.title}
+            />
+
             <div
               ref={drawerBodyRef}
-              onScroll={handleDrawerScroll}
               className="daylight-scroll flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8"
             >
               <h2 className="font-editorial text-2xl font-bold tracking-[0.01em] leading-tight text-slate-900 [text-wrap:balance] sm:text-3xl">
