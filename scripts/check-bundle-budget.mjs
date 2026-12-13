@@ -6,12 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-// KiB, gzip. Targets from #44 are js 180 / css 40; current values act as a ratchet so
-// nothing regresses while the oversized CSS (inlined CJK @font-face rules) is fixed separately.
+// KiB, gzip. Targets from #44 are js 180 / css 40. CJK @font-face rules load as a separate
+// stylesheet after first paint since #57, so the CSS budgets are ratcheted down to just above
+// the measured entry CSS (portal ~14.5, me ~16.6).
 // `enforce: false` reports only: apps/me is being rebuilt in #23 and gets real budgets then.
 const BUDGETS = {
-  portal: { js: 180, css: 175, enforce: true },
-  me: { js: 300, css: 380, enforce: false },
+  portal: { js: 180, css: 20, enforce: true },
+  me: { js: 300, css: 25, enforce: false },
 };
 
 const root = process.cwd();
