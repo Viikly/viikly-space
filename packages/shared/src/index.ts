@@ -242,13 +242,18 @@ export interface NoteSummaryItem {
   publishedAt: string;
 }
 
+/** Paths under /notes/ that are pages, not notes. */
+export const RESERVED_NOTE_SLUGS: readonly string[] = ['map'];
+
 export const NoteInputSchema = z.object({
   slug: z
     .string()
     .trim()
     .min(1)
     .max(80)
-    .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens'),
+    .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens')
+    // `/notes/map` is the note network page (#40)
+    .refine((slug) => !RESERVED_NOTE_SLUGS.includes(slug), 'This slug is reserved'),
   title: z.string().trim().min(1).max(120),
   summary: z.string().trim().min(1).max(300),
   contentMd: z.string().trim().min(1).max(50000),
