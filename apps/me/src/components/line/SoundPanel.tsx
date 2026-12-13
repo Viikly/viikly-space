@@ -30,10 +30,11 @@ const SLIDERS: Array<{ key: keyof SoundMix; label: string; hint: string }> = [
   { key: 'master', label: '总音量', hint: 'MASTER' },
   { key: 'music', label: '背景音乐', hint: 'MUSIC' },
   { key: 'ambience', label: '环境与列车', hint: 'AMBIENCE' },
+  { key: 'cues', label: '提示音', hint: 'CUES' },
 ];
 
 /**
- * 右上角喇叭下方的小面板（#91）：静音开关、三条音量滑块、当前曲目与署名。
+ * 右上角喇叭下方的小面板（#91）：声音开关、四条音量滑块、当前时段与署名。
  */
 export function SoundPanel({
   open,
@@ -102,18 +103,31 @@ export function SoundPanel({
                 <p className="font-mono-tech text-[9px] tracking-[0.2em] text-sky-600">ON-BOARD AUDIO</p>
                 <p className="text-sm font-semibold text-slate-800">车内音景</p>
               </div>
+              {/* #114：真正的开关只在这里，喇叭按钮只开面板 */}
               <button
                 type="button"
+                role="switch"
                 onClick={onToggleSound}
-                aria-pressed={soundEnabled}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  soundEnabled
-                    ? 'border-sky-300 bg-sky-50 text-sky-700'
-                    : 'border-slate-200 bg-white text-slate-500 hover:border-sky-300'
-                }`}
+                aria-checked={soundEnabled}
+                aria-label="声音开关"
+                className="inline-flex items-center gap-2 rounded-lg px-1 py-1 text-xs font-semibold text-slate-600"
               >
-                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                {soundEnabled ? '开' : '静音'}
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5 text-sky-600" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                )}
+                <span className={soundEnabled ? 'text-sky-700' : 'text-slate-500'}>{soundEnabled ? '开' : '静音'}</span>
+                <span
+                  aria-hidden
+                  className={`relative h-5 w-9 rounded-full transition-colors ${soundEnabled ? 'bg-sky-500' : 'bg-slate-300'}`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      soundEnabled ? 'translate-x-4' : ''
+                    }`}
+                  />
+                </span>
               </button>
             </div>
 
@@ -161,7 +175,7 @@ export function SoundPanel({
             ) : null}
 
             <p className="mt-2.5 text-[10px] leading-snug text-slate-400">
-              音乐随天空时段交替，下雨时会有雨声，列车驶过时能听见轨道声。手机切到后台时自动暂停。
+              音乐随天空时段交替，下雨时会有雨声，列车驶过时能听见轨道声。提示音是点击天空、换站时的声音。手机切到后台时自动暂停。
             </p>
             {nowPlaying?.credit ? (
               <p className="mt-1 text-[10px] leading-snug text-slate-400">{nowPlaying.credit}</p>

@@ -1,7 +1,7 @@
 import type { SoundscapePublicPayload, SoundscapePublicTrack, SoundscapeSlot } from '@viikly/shared';
 import { resolveSlotBlend, SKY_SLOTS, type SkySlotId } from '../../components/sky/skyPlates';
 import { apiUrl } from '../api';
-import { setLineAudioOutput } from '../lineAudio';
+import { setCueSampler, setLineAudioOutput, type CueId } from '../lineAudio';
 import type { Weather } from '../skyClock';
 import { onSound, setMeterReader, type SoundEvent, type SoundMix } from '../soundBus';
 import {
@@ -334,14 +334,20 @@ class LoopVoice {
   }
 }
 
+const CUE_IDS: CueId[] = ['click', 'depart', 'arrive'];
+
 export class SoundscapeEngine {
   private readonly master: GainNode;
   private readonly musicBus: GainNode;
   private readonly ambBus: GainNode;
   private readonly sfxBus: GainNode;
+  /** 点击/发车/到站提示音（#114），与列车音分开调节 */
+  private readonly cueBus: GainNode;
+  /** 已解码的提示音录音；还没解码好时这一次先用合成音 */
+  private cueBuffers = new Map<CueId, AudioBuffer>();
   private payload: SoundscapePublicPayload | null = null;
   private scene: SoundScene = { hour: 12, weather: 'clear', heavyRain: false };
-  private mix: SoundMix = { master: 0.7, music: 0.8, ambience: 0.8 };
+  private mix: SoundMix = { master: 0.7, music: 0.8, ambience: 0.8, cues: 0.8 };
   private active = false;
   private hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
   private music = new Map<SkySlotId, PlaylistPlayer>();
@@ -378,7 +384,10 @@ export class SoundscapeEngine {
     setMeterReader((out) => this.readMeter(out));
     this.ambBus.connect(this.master);
     this.sfxBus.connect(this.master);
-    setLineAudioOutput(this.sfxBus);
+    this.cueBus = ctx.createGain();
+    this.cueBus.connect(this.master);
+    setLineAudioOutput(this.cueBus);
+    setCueSampler((cue) => this.playCue(cue));
 
     this.unsubscribe = onSound((e) => this.handleEvent(e));
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -395,7 +404,9 @@ export class SoundscapeEngine {
     this.music.clear();
     this.ambience.clear();
     this.buffers.clear();
+    this.cueBuffers.clear();
     this.payload = payload;
+    this.preloadCues();
     this.update();
   }
 
@@ -426,6 +437,7 @@ export class SoundscapeEngine {
     this.unsubscribe();
     document.removeEventListener('visibilitychange', this.onVisibility);
     setLineAudioOutput(null);
+    setCueSampler(null);
     setMeterReader(null);
     for (const v of this.music.values()) v.dispose();
     for (const v of this.ambience.values()) v.dispose();
@@ -524,7 +536,8 @@ export class SoundscapeEngine {
     if (p && !p.enabled) {
       this.musicBus.gain.setTargetAtTime(0, now, 0.3);
       this.ambBus.gain.setTargetAtTime(0, now, 0.3);
-      this.sfxBus.gain.setTargetAtTime(this.mix.ambience, now, 0.3);
+      this.sfxBus.gain.setTargetAtTime(0, now, 0.3);
+      this.cueBus.gain.setTargetAtTime(this.mix.cues, now, 0.3);
       this.setNowPlaying(null);
       return;
     }
@@ -532,6 +545,8 @@ export class SoundscapeEngine {
     this.musicBus.gain.setTargetAtTime(this.mix.music * (p?.musicVolume ?? 0.55), now, 0.25);
     this.ambBus.gain.setTargetAtTime(this.mix.ambience * (p?.ambienceVolume ?? 0.6), now, 0.25);
     this.sfxBus.gain.setTargetAtTime(this.mix.ambience * (p?.sfxVolume ?? 0.7), now, 0.25);
+    const cuesOn = p?.cuesEnabled ?? true;
+    this.cueBus.gain.setTargetAtTime(cuesOn ? this.mix.cues * (p?.cueVolume ?? 0.7) : 0, now, 0.05);
 
     const weights = slotWeights(this.scene.hour);
     const raining = this.scene.weather === 'rain';
@@ -671,6 +686,37 @@ export class SoundscapeEngine {
     } else if (this.fallbackVoices) {
       this.playBuffer(buildTransitBuffer(this.ctx, e.duration), 0.45);
     }
+  }
+
+  /** 提示音录音很短，载入音景时就预先解码，点击时才能零延迟 */
+  private preloadCues(): void {
+    const p = this.payload;
+    if (!p || !p.enabled) return;
+    for (const cue of CUE_IDS) {
+      const track = p.tracks[`cue-${cue}`];
+      if (!track) continue;
+      void this.loadBuffer(track.src).then((buffer) => {
+        if (buffer && this.payload === p) this.cueBuffers.set(cue, buffer);
+      });
+    }
+  }
+
+  private playCue(cue: CueId): boolean {
+    const p = this.payload;
+    if (!p || !p.enabled) return false;
+    const track = p.tracks[`cue-${cue}`];
+    const buffer = this.cueBuffers.get(cue);
+    if (!track || !buffer) return false;
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const g = this.ctx.createGain();
+    g.gain.value = track.gain;
+    src.connect(g);
+    g.connect(this.cueBus);
+    src.onended = () => g.disconnect();
+    src.start();
+    return true;
   }
 
   private playBuffer(buffer: AudioBuffer, gain: number, pan?: StereoPannerNode): AudioBufferSourceNode {

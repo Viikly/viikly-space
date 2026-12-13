@@ -184,19 +184,12 @@ export function RouteBar({
                 ref={soundBtnRef}
                 type="button"
                 data-sound-toggle
-                onClick={() => {
-                  // 静音时：一键开启并展开面板；已开启时：开关面板
-                  if (!soundEnabled) {
-                    onToggleSound();
-                    setSoundPanelOpen(true);
-                  } else {
-                    setSoundPanelOpen((v) => !v);
-                  }
-                }}
-                aria-pressed={soundEnabled}
+                // #114：按钮只负责展开/收起面板，声音开关在面板里
+                onClick={() => setSoundPanelOpen((v) => !v)}
+                aria-haspopup="dialog"
                 aria-expanded={soundPanelOpen}
-                aria-label={soundEnabled ? '音景设置' : '开启音景'}
-                title={soundEnabled ? '音景：开（点击调节音量）' : '音景：静音（点击开启）'}
+                aria-label={soundEnabled ? '音景设置（声音已开启）' : '音景设置（静音中）'}
+                title={soundEnabled ? '音景：开' : '音景：静音'}
                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors sm:h-8.5 sm:w-8.5 ${
                   soundEnabled
                     ? 'border-sky-300 bg-sky-50 text-sky-700'
