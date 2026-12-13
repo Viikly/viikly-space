@@ -1,6 +1,7 @@
-import { Clock, CloudRain, Compass, Radio, RotateCcw, Sparkles, Sun } from 'lucide-react';
+import { Clock, Compass, Radio, RotateCcw } from 'lucide-react';
 import type { WeatherNow } from '@viikly/shared';
 import { useEffect, useState } from 'react';
+import { WeatherIcon } from '../sky/WeatherIcon';
 import { interpolateSky, LIVE_CONDITION_ZH, mapLiveCondition, WEATHER_OPTIONS, type Weather } from '../../lib/skyClock';
 import { TimeDial } from '../line/TimeDial';
 
@@ -144,13 +145,7 @@ export function TodayOperations({
                       : 'border-slate-200 bg-white text-slate-600 hover:border-sky-300'
                   }`}
                 >
-                  {wOpt.id === 'rain' ? (
-                    <CloudRain className="h-3 w-3" />
-                  ) : wOpt.id === 'petals' ? (
-                    <Sparkles className="h-3 w-3" />
-                  ) : (
-                    <Sun className="h-3 w-3" />
-                  )}
+                  <WeatherIcon weather={wOpt.id} className="h-3 w-3" />
                   <span>{wOpt.zhLabel}</span>
                 </button>
               );

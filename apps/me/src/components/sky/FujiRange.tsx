@@ -190,13 +190,15 @@ export function FujiRange({ hour, weather }: { hour: number; weather: Weather })
   }, [reduced]);
 
   const g = gradeAt(hour);
-  // 雨天空气更浑：更淡、更灰
+  // 雨天空气更浑：更淡、更灰；雪天更白；雾天远山几乎隐去，只剩轮廓
   const rain = weather === 'rain';
+  const snow = weather === 'snow';
+  const fog = weather === 'fog';
   const T = FUJI_TUNING;
-  const sat = g.sat * T.saturate * (rain ? 0.7 : 1);
-  const alpha = g.alpha * T.alpha * (rain ? 0.8 : 1);
-  const hazeTop = Math.min(1, T.hazeTop + (rain ? 0.2 : 0));
-  const hazeBottom = Math.min(1, T.hazeBottom + (rain ? 0.25 : 0));
+  const sat = g.sat * T.saturate * (rain ? 0.7 : snow ? 0.75 : fog ? 0.6 : 1);
+  const alpha = g.alpha * T.alpha * (rain ? 0.8 : fog ? 0.5 : 1);
+  const hazeTop = Math.min(1, T.hazeTop + (rain ? 0.2 : snow ? 0.15 : fog ? 0.35 : 0));
+  const hazeBottom = Math.min(1, T.hazeBottom + (rain ? 0.25 : snow ? 0.2 : fog ? 0.45 : 0));
   const [h0, h1, h2] = g.haze.map((v) => Math.round(v));
   const [r, gr, b] = g.tint.map((v) => Math.round(v));
   const [gr0, gr1, gr2] = g.glow.map((v) => Math.round(v));
@@ -242,7 +244,7 @@ export function FujiRange({ hour, weather }: { hour: number; weather: Weather })
           ...MASK,
           mixBlendMode: 'screen',
           backgroundImage: `radial-gradient(ellipse 42cqh 16cqh at ${FOCUS_X} 9cqh, rgb(${gr0}, ${gr1}, ${gr2}) 0%, rgba(${gr0}, ${gr1}, ${gr2}, 0.35) 45%, transparent 100%)`,
-          opacity: g.glowAmt * (rain ? 0.5 : 1),
+          opacity: g.glowAmt * (rain || fog ? 0.5 : 1),
         }}
       />
     </div>

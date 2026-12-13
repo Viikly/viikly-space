@@ -2,10 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
   Clock,
-  CloudRain,
   Compass,
-  Sparkles,
-  Sun,
   Volume2,
   VolumeX,
   X,
@@ -22,6 +19,7 @@ import {
 import { SPRING_SNAPPY } from '../fui/MotionTokens';
 import type { StampRecord } from '../../lib/stampRally';
 import { StampBook } from './StampBook';
+import { WeatherIcon } from '../sky/WeatherIcon';
 import { StationBadge } from './StationBadge';
 import { TimeDial } from './TimeDial';
 
@@ -386,13 +384,7 @@ export function RouteMapOverlay({
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
                             }`}
                           >
-                            {wOpt.id === 'rain' ? (
-                              <CloudRain className="h-3.5 w-3.5" />
-                            ) : wOpt.id === 'petals' ? (
-                              <Sparkles className="h-3.5 w-3.5" />
-                            ) : (
-                              <Sun className="h-3.5 w-3.5" />
-                            )}
+                            <WeatherIcon weather={wOpt.id} />
                             <span>{wOpt.zhLabel}</span>
                           </button>
                         );

@@ -311,3 +311,128 @@ export function stepAndDrawRain(
   }
   ctx.restore();
 }
+
+// ---------------------------------------------------------------------------
+// 细雪：远近三层，近处大而快、远处小而慢，左右轻摆；预渲染一张柔光雪花贴图复用
+// ---------------------------------------------------------------------------
+
+export interface Snowflake {
+  x: number;
+  y: number;
+  r: number;
+  speed: number;
+  sway: number;
+  swayAmp: number;
+  alpha: number;
+}
+
+let flakeSprite: HTMLCanvasElement | null = null;
+
+function getFlakeSprite(): HTMLCanvasElement | null {
+  if (flakeSprite) return flakeSprite;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  g.addColorStop(0.45, 'rgba(250, 253, 255, 0.85)');
+  g.addColorStop(0.7, 'rgba(214, 230, 246, 0.35)');
+  g.addColorStop(1, 'rgba(214, 230, 246, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  flakeSprite = c;
+  return c;
+}
+
+export function makeSnowflake(w: number, h: number, initial: boolean): Snowflake {
+  const depth = Math.random();
+  return {
+    x: rand(-0.05, 1.05) * w,
+    y: initial ? rand(-0.05, 1) * h : rand(-0.12, -0.02) * h,
+    r: 1.8 + depth * depth * 4.6,
+    speed: 22 + depth * 58,
+    sway: rand(0, 100),
+    swayAmp: rand(8, 22),
+    alpha: 0.55 + depth * 0.4,
+  };
+}
+
+export function stepAndDrawSnow(
+  ctx: CanvasRenderingContext2D,
+  flakes: Snowflake[],
+  dt: number,
+  time: number,
+  w: number,
+  h: number,
+  strength: number
+) {
+  const sprite = getFlakeSprite();
+  if (!sprite) return;
+  ctx.save();
+  // 微弱的冷色投影，让雪花在白云上也看得见
+  ctx.shadowColor = 'rgba(80, 112, 150, 0.45)';
+  ctx.shadowBlur = 3;
+  for (const f of flakes) {
+    f.y += f.speed * dt;
+    const x = f.x + Math.sin(time * 0.8 + f.sway) * f.swayAmp;
+    if (f.y - f.r > h) Object.assign(f, makeSnowflake(w, h, false));
+    ctx.globalAlpha = f.alpha * strength;
+    const d = f.r * 2.6;
+    ctx.drawImage(sprite, x - d / 2, f.y - d / 2, d, d);
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// 朝雾：地平线附近最浓、往上渐淡，三条低雾带缓慢横向漂移；夜里雾色转为蓝灰
+// ---------------------------------------------------------------------------
+
+const FOG_BANDS = [
+  { y: 0.78, h: 0.16, speed: 9, phase: 0.1, alpha: 0.55 },
+  { y: 0.88, h: 0.2, speed: -6, phase: 0.55, alpha: 0.7 },
+  { y: 0.64, h: 0.12, speed: 4, phase: 0.8, alpha: 0.35 },
+];
+
+export function drawFog(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  strength: number,
+  time: number,
+  night: number
+) {
+  if (strength <= 0.01) return;
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * night);
+  const rgb = `${mix(232, 64)}, ${mix(238, 80)}, ${mix(244, 108)}`;
+
+  ctx.save();
+  const base = ctx.createLinearGradient(0, 0, 0, h);
+  base.addColorStop(0, `rgba(${rgb}, ${0.1 * strength})`);
+  base.addColorStop(0.45, `rgba(${rgb}, ${0.28 * strength})`);
+  base.addColorStop(1, `rgba(${rgb}, ${0.62 * strength})`);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+
+  // 雾带：横向拉伸的径向渐变，两份首尾相接实现无缝循环
+  for (const band of FOG_BANDS) {
+    const span = w * 1.6;
+    const offset = (((time * band.speed + band.phase * span) % span) + span) % span;
+    const cy = band.y * h;
+    const ry = band.h * h;
+    for (const cx of [offset - span / 2, offset + span / 2]) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(span / 2 / ry, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
+      g.addColorStop(0, `rgba(${rgb}, ${band.alpha * strength})`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-ry, -ry, ry * 2, ry * 2);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
