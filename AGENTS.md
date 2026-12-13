@@ -31,7 +31,7 @@
    - `services/probe.ts` 必须保持 `*.viikly.com` 白名单、拒绝 `/api/*` 自递归、`X-Viikly-Probe` 防环、禁用自动重定向跟随。
    - 文件上传（`POST /api/upload` / `/api/admin/uploads`）必须在服务端校验 `1B–5MB` 与二进制魔数（PNG/JPEG/WebP/GIF），先写 R2 后写 D1 并带 D1 失败回滚删除 R2 的补偿机制；客户端 WebP 压缩仅作体验优化。
    - 手记分享车票（#35，`PUT /api/admin/notes/:id/ticket`）只收 `≤2MB`、`1200×630` 的 PNG（校验魔数与 IHDR 尺寸），固定写到 R2 `og/notes/<slug>.png`（覆盖写，不进媒体库），改 slug 或删手记时同步删除；图片由后台浏览器 Canvas 生成（`apps/me/src/lib/noteTicketCanvas.ts`），Worker 不渲染图片，只在 `/notes/:slug` 注入 `og:image`。
-   - 音景音频上传（`POST /api/admin/uploads/audio`，#91）单独校验 `1B–15MB` 与音频魔数（MP3/Ogg/M4A/WAV），同样先写 R2 后写 D1；访客经同源 `/api/public/audio/uploads/...`（仅放行音频扩展名、支持 Range）播放。**仓库不提交任何音频文件**，音乐/环境音/列车录音一律后台上传并登记署名与许可。
+   - 音景音频上传（`POST /api/admin/uploads/audio`，#91）单独校验 `1B–15MB` 与音频魔数（MP3/Ogg/M4A/WAV），同样先写 R2 后写 D1；访客经同源 `/api/public/audio/uploads/...`（仅放行音频扩展名、支持 Range）播放。**仓库不提交任何音频文件**，音乐/环境音/列车录音/提示音（`cue-*`，#114）一律后台上传并登记署名与许可。
    - 严禁在源码、文档、Commit、Issue 或 PR 中出现真实姓名、证件信息、任何密钥/Token/`ADMIN_SECRET` 或私有环境配置。
 
 ## 3. Workers 与 D1/R2 工程细节

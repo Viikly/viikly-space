@@ -9,6 +9,19 @@ export function setLineAudioOutput(node: AudioNode | null): void {
   outputNode = node;
 }
 
+/** 可被后台上传录音替换的提示音（#114） */
+export type CueId = 'click' | 'depart' | 'arrive';
+/** 音景引擎注册：有上传录音就播录音并返回 true，否则返回 false 走合成音 */
+let cueSampler: ((cue: CueId) => boolean) | null = null;
+
+export function setCueSampler(sampler: ((cue: CueId) => boolean) | null): void {
+  cueSampler = sampler;
+}
+
+function playSample(cue: CueId): boolean {
+  return cueSampler ? cueSampler(cue) : false;
+}
+
 function output(ctx: AudioContext): AudioNode {
   return outputNode && outputNode.context === ctx ? outputNode : ctx.destination;
 }
@@ -66,6 +79,7 @@ function playTone(
  */
 export function playDepartureMelody(enabled: boolean): void {
   if (!enabled) return;
+  if (playSample('depart')) return;
   const sequence = [1046.5, 1318.51, 1567.98, 1318.51, 1760.0, 1567.98];
   sequence.forEach((freq, idx) => {
     playTone(freq, 0.24, 'sine', 0.028, idx * 0.16);
@@ -77,6 +91,7 @@ export function playDepartureMelody(enabled: boolean): void {
  */
 export function playArrivalChime(enabled: boolean): void {
   if (!enabled) return;
+  if (playSample('arrive')) return;
   playTone(783.99, 0.2, 'sine', 0.028, 0);
   playTone(659.25, 0.34, 'sine', 0.026, 0.14);
 }
@@ -123,6 +138,7 @@ export function playTicketPunch(enabled: boolean): void {
  */
 export function playSkyRipple(weather: Weather, enabled: boolean): void {
   if (!enabled) return;
+  if (playSample('click')) return;
   if (weather === 'rain') {
     const droplets = [880, 1046.5, 1174.66, 1318.51];
     const base = droplets[Math.floor(Math.random() * droplets.length)];

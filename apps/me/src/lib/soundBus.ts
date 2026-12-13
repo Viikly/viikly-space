@@ -52,10 +52,12 @@ export interface SoundMix {
   music: number;
   /** 环境音与列车 */
   ambience: number;
+  /** 点击、发车、到站等提示音（#114） */
+  cues: number;
 }
 
 const MIX_KEY = 'viikly_me_mix';
-export const DEFAULT_MIX: SoundMix = { master: 0.7, music: 0.8, ambience: 0.8 };
+export const DEFAULT_MIX: SoundMix = { master: 0.7, music: 0.8, ambience: 0.8, cues: 0.8 };
 
 const clamp01 = (v: unknown, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
@@ -69,6 +71,7 @@ export function readSoundMix(): SoundMix {
       master: clamp01(raw.master, DEFAULT_MIX.master),
       music: clamp01(raw.music, DEFAULT_MIX.music),
       ambience: clamp01(raw.ambience, DEFAULT_MIX.ambience),
+      cues: clamp01(raw.cues, DEFAULT_MIX.cues),
     };
   } catch {
     return DEFAULT_MIX;

@@ -1287,6 +1287,16 @@ async function runSoundscapeChecks(): Promise<void> {
   assert.deepEqual(toPublicSoundscape({ ...cfg, enabled: false }).tracks, {});
   assert.deepEqual(toPublicSoundscape({ ...cfg, enabled: false }).playlists.noon, []);
   assert.equal(toPublicSoundscape({ ...cfg, enabled: false }).fallbackVoices, false);
+  // #114: UI cue slots share the same key rules and default to synth cues on their own bus
+  assert.equal(SoundscapeConfigSchema.safeParse({ tracks: { 'cue-click': { key: '../x.mp3' } } }).success, false);
+  assert.equal(SoundscapeConfigSchema.safeParse({ cueVolume: 2 }).success, false);
+  const cues = toPublicSoundscape(
+    SoundscapeConfigSchema.parse({ tracks: { 'cue-arrive': { key: 'uploads/2026/12/chime.wav', gain: 0.5 } } })
+  );
+  assert.equal(cues.tracks['cue-arrive']?.src, '/api/public/audio/uploads/2026/12/chime.wav');
+  assert.equal(cues.tracks['cue-click'], undefined);
+  assert.equal(cues.cuesEnabled, true);
+  assert.equal(cues.cueVolume, 0.7);
 
   // Audio proxy only serves audio keys under uploads/
   let fetched: string[] = [];

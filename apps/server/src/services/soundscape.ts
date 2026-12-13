@@ -56,6 +56,8 @@ export function toPublicSoundscape(input: SoundscapeConfig): SoundscapePublicPay
     musicVolume: config.musicVolume,
     ambienceVolume: config.ambienceVolume,
     sfxVolume: config.sfxVolume,
+    cueVolume: config.cueVolume,
+    cuesEnabled: config.cuesEnabled,
     fallbackVoices: config.enabled && config.fallbackVoices,
     tracks,
   };

@@ -42,6 +42,13 @@ const SLOT_META: Record<AmbSlot, { label: string; hint: string; group: string }>
   'amb-night': { label: '夜晚：虫鸣与夜风', hint: '入夜后的底噪', group: '' },
   'sfx-train-pass': { label: '列车驶过', hint: '首页高架列车经过，录音中点会对齐“车在面前”的时刻', group: '列车事件音' },
   'sfx-train-arrive': { label: '换站穿屏', hint: '切换站台时的列车呼啸，约 1–2 秒', group: '' },
+  'cue-click': {
+    label: '点击音效',
+    hint: '点击天空空白处，越短越好（< 0.5 秒）',
+    group: '提示音（不上传则使用内置合成音，不受「兜底音色」开关影响）',
+  },
+  'cue-depart': { label: '发车旋律', hint: '点击换站时，约 1–2 秒', group: '' },
+  'cue-arrive': { label: '到站提示音', hint: '到达新站台、打开声音或路线图时，约 0.5–1 秒', group: '' },
 };
 
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
@@ -76,7 +83,11 @@ function previewLevel(config: SoundscapeConfig, id: string): number {
     level = config.musicVolume * (t?.gain ?? 1);
   } else if ((AMB_SLOTS as string[]).includes(id)) {
     const slot = id as AmbSlot;
-    const base = slot.startsWith('sfx-') ? config.sfxVolume : config.ambienceVolume;
+    const base = slot.startsWith('cue-')
+      ? config.cueVolume
+      : slot.startsWith('sfx-')
+        ? config.sfxVolume
+        : config.ambienceVolume;
     level = base * config.tracks[slot].gain;
   }
   return Math.min(1, Math.max(0, level));
@@ -248,7 +259,7 @@ export function SoundscapeEditor({ onNotify }: { onNotify: Notify }) {
     setPlaying(id);
   };
 
-  const volume = (key: 'musicVolume' | 'ambienceVolume' | 'sfxVolume', label: string) => (
+  const volume = (key: 'musicVolume' | 'ambienceVolume' | 'sfxVolume' | 'cueVolume', label: string) => (
     <label className="block">
       <span className={LABEL_CLASS}>
         {label} <span className="font-mono-tech text-slate-400">{Math.round(config[key] * 100)}%</span>
@@ -276,7 +287,7 @@ export function SoundscapeEditor({ onNotify }: { onNotify: Notify }) {
         请只上传你有权公开播放的音频。访客面板不显示单曲名，只显示当前时段和下面这行音乐说明。
       </p>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
           <input type="checkbox" checked={config.enabled} onChange={(e) => setConfig({ ...config, enabled: e.target.checked })} />
           启用音景
@@ -289,13 +300,22 @@ export function SoundscapeEditor({ onNotify }: { onNotify: Notify }) {
           />
           未上传时用兜底音色
         </label>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+          <input
+            type="checkbox"
+            checked={config.cuesEnabled}
+            onChange={(e) => setConfig({ ...config, cuesEnabled: e.target.checked })}
+          />
+          点击 / 换站提示音
+        </label>
         {volume('musicVolume', '音乐音量')}
         {volume('ambienceVolume', '环境音量')}
         {volume('sfxVolume', '列车音量')}
+        {volume('cueVolume', '提示音音量')}
       </div>
 
       <p className="-mt-2 text-[11px] text-slate-400">
-        这三个音量是访客页面的默认混音，保存后生效（访客端最多 5 分钟缓存），访客还能在喇叭面板里再调大调小。下面的试听也按这里的音量 × 单曲音量修正播放。
+        「列车音量」只管列车驶过和换站呼啸；点击天空、发车旋律、到站叮咚归「提示音音量」。这四个音量是访客页面的默认混音，保存后生效（访客端最多 5 分钟缓存），访客还能在喇叭面板里再调大调小。下面的试听也按这里的音量 × 单曲音量修正播放。
       </p>
 
       <div>

@@ -881,6 +881,10 @@ export const SOUNDSCAPE_SLOTS = [
   'amb-night',
   'sfx-train-pass',
   'sfx-train-arrive',
+  // #114: UI cues; without an upload the built-in synth tones play
+  'cue-click',
+  'cue-depart',
+  'cue-arrive',
 ] as const;
 export type SoundscapeSlot = (typeof SOUNDSCAPE_SLOTS)[number];
 
@@ -932,6 +936,9 @@ export const SoundscapeConfigSchema = z.object({
   musicVolume: z.number().min(0).max(1).default(0.55),
   ambienceVolume: z.number().min(0).max(1).default(0.6),
   sfxVolume: z.number().min(0).max(1).default(0.7),
+  /** #114: click ripple, departure melody and arrival chime have their own bus. */
+  cueVolume: z.number().min(0).max(1).default(0.7),
+  cuesEnabled: z.boolean().default(true),
   /** Built-in procedural rain / wind / train voices when a slot has no upload. */
   fallbackVoices: z.boolean().default(true),
   tracks: z
@@ -1000,6 +1007,8 @@ export interface SoundscapePublicPayload {
   musicVolume: number;
   ambienceVolume: number;
   sfxVolume: number;
+  cueVolume: number;
+  cuesEnabled: boolean;
   fallbackVoices: boolean;
   tracks: Partial<Record<SoundscapeSlot, SoundscapePublicTrack>>;
 }
