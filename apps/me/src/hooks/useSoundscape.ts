@@ -59,20 +59,25 @@ export function useSoundscape({ enabled, hour, weather, heavyRain, mix }: Option
 
   useEffect(() => (engine ? engine.onNowPlaying(setNowPlaying) : undefined), [engine]);
 
-  // 记住了“开”的回访者：浏览器要等第一次点击/按键才允许出声
+  // 自动播放策略：回访者（记住了“开”）要等第一次点击 / 按键才能出声；Safari 每次 play() 都要在手势里。
+  // 所以只要声音开着，每次手势都顺手“踢”一下引擎（很便宜：已经在放就什么都不做）。
+  const engineRef = useRef<SoundscapeEngine | null>(null);
+  engineRef.current = engine;
   useEffect(() => {
     if (!enabled) return undefined;
-    const unlock = () => {
+    const kick = () => {
       const ctx = ensureContext();
-      if (ctx && ctx.state === 'running') cleanup();
+      if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+      engineRef.current?.kick();
     };
-    const cleanup = () => {
-      window.removeEventListener('pointerdown', unlock, true);
-      window.removeEventListener('keydown', unlock, true);
+    window.addEventListener('pointerdown', kick, true);
+    window.addEventListener('keydown', kick, true);
+    window.addEventListener('touchend', kick, true);
+    return () => {
+      window.removeEventListener('pointerdown', kick, true);
+      window.removeEventListener('keydown', kick, true);
+      window.removeEventListener('touchend', kick, true);
     };
-    window.addEventListener('pointerdown', unlock, true);
-    window.addEventListener('keydown', unlock, true);
-    return cleanup;
   }, [enabled]);
 
   return { nowPlaying: enabled ? nowPlaying : null };
