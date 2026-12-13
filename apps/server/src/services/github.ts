@@ -130,11 +130,15 @@ export async function fetchGitHubActivity(
       },
       body: JSON.stringify({ query: ACTIVITY_QUERY, variables: { login: cfg.login } }),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      redirect: 'error',
+      // Workers reject redirect: 'error' unless the fetch_redirect_error flag is on (#116);
+      // 'manual' never follows either, and a 3xx fails the res.ok check below.
+      redirect: 'manual',
     });
   } catch (err) {
     const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-    throw new GitHubSyncError(timedOut ? 'GitHub request timed out' : 'GitHub request failed');
+    throw new GitHubSyncError(
+      timedOut ? 'GitHub request timed out' : `GitHub request failed (${err instanceof Error ? err.name : 'unknown'})`
+    );
   }
   if (!res.ok) {
     throw new GitHubSyncError(
