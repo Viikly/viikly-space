@@ -10,6 +10,7 @@ import {
   noteArticleSeo,
   notFoundSeo,
   notesIndexSeo,
+  notesMapSeo,
 } from '../services/noteSeo.js';
 
 /**
@@ -106,6 +107,7 @@ notePageRoutes.get('/notes/*', async (c) => {
   const ctx = await siteContext(c);
   const rest = new URL(c.req.url).pathname.slice('/notes/'.length).replace(/\/+$/, '');
   if (!rest) return renderShell(c, notesIndexSeo(ctx));
+  if (rest === 'map') return renderShell(c, notesMapSeo(ctx));
 
   let slug = '';
   try {

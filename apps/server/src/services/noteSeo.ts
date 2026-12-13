@@ -81,6 +81,17 @@ export function notesIndexSeo(ctx: { siteUrl: string; siteName: string; author: 
   };
 }
 
+export function notesMapSeo(ctx: { siteUrl: string; siteName: string; author: string }): PageSeo {
+  return {
+    title: `手记线网图 · ${NOTES_STATION_LABEL} // ${ctx.siteName}`,
+    description: clipDescription(`${ctx.author} 的手记线网图：标签是线路，手记是车站，同属多个标签的手记是换乘站。`),
+    canonical: `${ctx.siteUrl.replace(/\/+$/, '')}/notes/map`,
+    notFound: false,
+    ogType: 'website',
+    siteName: ctx.siteName,
+  };
+}
+
 export function notFoundSeo(siteName: string): PageSeo {
   return {
     title: `VK?? · 此站不存在 // ${siteName}`,
