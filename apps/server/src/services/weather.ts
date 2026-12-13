@@ -64,11 +64,15 @@ export async function fetchWeather(
     res = await fetchImpl(url.toString(), {
       headers: { Accept: 'application/json', 'User-Agent': 'viikly-space-worker' },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      redirect: 'error',
+      // Workers reject redirect: 'error' unless the fetch_redirect_error flag is on (#116);
+      // 'manual' never follows either, and a 3xx fails the res.ok check below.
+      redirect: 'manual',
     });
   } catch (err) {
     const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-    throw new WeatherSyncError(timedOut ? 'Open-Meteo request timed out' : 'Open-Meteo request failed');
+    throw new WeatherSyncError(
+      timedOut ? 'Open-Meteo request timed out' : `Open-Meteo request failed (${err instanceof Error ? err.name : 'unknown'})`
+    );
   }
   if (!res.ok) throw new WeatherSyncError(`Open-Meteo responded with HTTP ${res.status}`);
   const body = (await res.json()) as OpenMeteoCurrent;

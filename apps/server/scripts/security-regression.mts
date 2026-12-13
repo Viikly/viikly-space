@@ -590,6 +590,17 @@ async function runNoteEngagementAndFeedChecks(): Promise<void> {
 }
 
 async function runGitHubSnapshotChecks(): Promise<void> {
+  // #116: Workers throw on redirect: 'error' (without the fetch_redirect_error flag) before any
+  // request is sent, so outbound syncs silently always fail. Node's fetch accepts it, hence a static guard.
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.ts') ? [path.join(dir, e.name)] : []
+    );
+  for (const file of walk(path.join(SERVER_DIR, 'src'))) {
+    const code = fs.readFileSync(file, 'utf8').replace(/\/\/.*$/gm, '');
+    assert.ok(!/redirect:\s*['"]error['"]/.test(code), `${path.relative(SERVER_DIR, file)} uses redirect: 'error'`);
+  }
+
   const gqlBody = {
     data: {
       user: {
@@ -949,7 +960,7 @@ async function runWeatherChecks(): Promise<void> {
   const okFetch = (async (url: string | URL | Request, init?: RequestInit) => {
     calls++;
     lastUrl = String(url);
-    assert.equal(init?.redirect, 'error');
+    assert.equal(init?.redirect, 'manual');
     return new Response(
       JSON.stringify({ current: { time: '2026-06-15T04:15', temperature_2m: 27.46, weather_code: 61, wind_speed_10m: 9.04, is_day: 1 } })
     );
