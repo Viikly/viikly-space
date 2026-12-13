@@ -6,6 +6,7 @@ import { interpolateSky, type Weather } from '../../lib/skyClock';
 import type { NowPlaying } from '../../lib/soundscape/engine';
 import type { SoundMix } from '../../lib/soundBus';
 import { useRef, useState } from 'react';
+import { SoundMeter } from './SoundMeter';
 import { SoundPanel } from './SoundPanel';
 import { StationBadge } from './StationBadge';
 import { TrainGlyph } from './TrainGlyph';
@@ -203,7 +204,14 @@ export function RouteBar({
                 }`}
               >
                 {soundEnabled ? (
-                  <Volume2 className="h-3.5 w-3.5" />
+                  // 放音乐时喇叭变成 5 根随节拍起伏的信号灯竖条（#112）
+                  <SoundMeter
+                    bars={5}
+                    active={soundEnabled}
+                    className="h-3.5 gap-[2px]"
+                    barClassName="w-[2px] rounded-full bg-sky-500"
+                    idle={<Volume2 className="h-3.5 w-3.5" />}
+                  />
                 ) : (
                   <VolumeX className="h-3.5 w-3.5" />
                 )}

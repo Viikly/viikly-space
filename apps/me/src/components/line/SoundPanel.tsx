@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Music2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { SoundMeter } from './SoundMeter';
 import type { NowPlaying } from '../../lib/soundscape/engine';
 import type { SoundMix } from '../../lib/soundBus';
 
@@ -140,7 +141,16 @@ export function SoundPanel({
             </div>
 
             {soundEnabled && nowPlaying ? (
-              <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
+              <SoundMeter
+                bars={24}
+                active={open && soundEnabled}
+                className="mt-3 h-7 w-full justify-between gap-[3px] border-t border-slate-100 pt-2.5"
+                barClassName="flex-1 rounded-[1px] bg-gradient-to-t from-sky-500 to-sky-300"
+              />
+            ) : null}
+
+            {soundEnabled && nowPlaying ? (
+              <div className="mt-2 flex items-center gap-2">
                 <Music2 className="h-3.5 w-3.5 shrink-0 text-sky-500" />
                 <p className="min-w-0 text-[11px] leading-snug text-slate-700">
                   <span className="font-mono-tech mr-1.5 text-[9px] tracking-[0.14em] text-sky-600">車内 BGM</span>
@@ -151,7 +161,7 @@ export function SoundPanel({
             ) : null}
 
             <p className="mt-2.5 text-[10px] leading-snug text-slate-400">
-              音乐随天空时段交替，下雨时会有雨声，列车驶过时能听见轨道声。切到后台自动暂停。
+              音乐随天空时段交替，下雨时会有雨声，列车驶过时能听见轨道声。手机切到后台时自动暂停。
             </p>
             {nowPlaying?.credit ? (
               <p className="mt-1 text-[10px] leading-snug text-slate-400">{nowPlaying.credit}</p>

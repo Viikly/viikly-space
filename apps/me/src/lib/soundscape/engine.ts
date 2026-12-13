@@ -3,7 +3,7 @@ import { resolveSlotBlend, SKY_SLOTS, type SkySlotId } from '../../components/sk
 import { apiUrl } from '../api';
 import { setLineAudioOutput } from '../lineAudio';
 import type { Weather } from '../skyClock';
-import { onSound, type SoundEvent, type SoundMix } from '../soundBus';
+import { onSound, setMeterReader, type SoundEvent, type SoundMix } from '../soundBus';
 import {
   buildDayBuffer,
   buildNightBuffer,
@@ -352,6 +352,9 @@ export class SoundscapeEngine {
   private nowListeners = new Set<(now: NowPlaying | null) => void>();
   private suspendTimer: number | null = null;
   private readonly unsubscribe: () => void;
+  /** 只接在音乐总线后面的分析器（#112），不改变音量 */
+  private readonly analyser: AnalyserNode;
+  private spectrum: Uint8Array<ArrayBuffer>;
 
   constructor(private readonly ctx: AudioContext) {
     this.master = ctx.createGain();
@@ -367,6 +370,12 @@ export class SoundscapeEngine {
     this.ambBus = ctx.createGain();
     this.sfxBus = ctx.createGain();
     this.musicBus.connect(this.master);
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 256;
+    this.analyser.smoothingTimeConstant = 0.78;
+    this.spectrum = new Uint8Array(this.analyser.frequencyBinCount);
+    this.musicBus.connect(this.analyser);
+    setMeterReader((out) => this.readMeter(out));
     this.ambBus.connect(this.master);
     this.sfxBus.connect(this.master);
     setLineAudioOutput(this.sfxBus);
@@ -417,9 +426,37 @@ export class SoundscapeEngine {
     this.unsubscribe();
     document.removeEventListener('visibilitychange', this.onVisibility);
     setLineAudioOutput(null);
+    setMeterReader(null);
     for (const v of this.music.values()) v.dispose();
     for (const v of this.ambience.values()) v.dispose();
     this.master.disconnect();
+  }
+
+  /**
+   * 把背景音乐频谱按对数频段压成 out.length 段（0–1）。
+   * 只取约 60 Hz–8 kHz，低频段权重略低，免得底鼓把整排都顶满。
+   */
+  private readMeter(out: Float32Array): boolean {
+    if (!this.running || !this.nowPlaying || this.ctx.state !== 'running') return false;
+    this.analyser.getByteFrequencyData(this.spectrum);
+    const bins = this.spectrum.length;
+    const nyquist = this.ctx.sampleRate / 2;
+    const lo = Math.log(60);
+    const hi = Math.log(8000);
+    const n = out.length;
+    for (let i = 0; i < n; i++) {
+      const f0 = Math.exp(lo + ((hi - lo) * i) / n);
+      const f1 = Math.exp(lo + ((hi - lo) * (i + 1)) / n);
+      const b0 = Math.max(1, Math.floor((f0 / nyquist) * bins));
+      const b1 = Math.min(bins, Math.max(b0 + 1, Math.ceil((f1 / nyquist) * bins)));
+      let sum = 0;
+      for (let b = b0; b < b1; b++) sum += this.spectrum[b];
+      const v = sum / (b1 - b0) / 255;
+      // 高频能量天然小，往上补一点；整体做个柔和的压缩
+      const tilt = 0.85 + (0.5 * i) / Math.max(1, n - 1);
+      out[i] = Math.min(1, Math.pow(v * tilt, 1.6) * 1.3);
+    }
+    return true;
   }
 
   // ---------- 内部 ----------
