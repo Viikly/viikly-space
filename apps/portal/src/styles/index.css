@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --font-serif: "Noto Serif SC Variable", "Plus Jakarta Sans Variable", "Songti SC", "STSong", serif;
-  --font-editorial: "Noto Serif SC Variable", "Plus Jakarta Sans Variable", "Songti SC", "STSong", serif;
-  --font-display: "Plus Jakarta Sans Variable", "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: "Noto Serif SC Variable", "Plus Jakarta Sans Variable", "Songti SC", "STSong", "SimSun", serif;
+  --font-editorial: "Noto Serif SC Variable", "Plus Jakarta Sans Variable", "Songti SC", "STSong", "SimSun", serif;
+  --font-display: "Plus Jakarta Sans Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono Variable", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 

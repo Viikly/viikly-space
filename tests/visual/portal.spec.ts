@@ -23,6 +23,16 @@ async function openPortal(page: Page, theme: (typeof THEMES)[number], path = '/'
   // software, and ticking 4 s of frames one by one at 1280×800 blows the test timeout.
   await page.clock.runFor(500);
   await page.clock.fastForward(3_500);
+  // CJK @font-face rules arrive as a separate stylesheet after first paint (#57)
+  const cjk = page.locator('link[rel="stylesheet"][href*="fonts-cjk"]');
+  await cjk.waitFor({ state: 'attached' });
+  await cjk.evaluate(
+    (link: HTMLLinkElement) =>
+      new Promise<void>((resolve) => {
+        if (link.sheet) resolve();
+        else link.addEventListener('load', () => resolve(), { once: true });
+      }),
+  );
   await page.evaluate(() => document.fonts.ready);
   await page.clock.runFor(500);
 }
