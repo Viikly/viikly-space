@@ -8,6 +8,7 @@ import type { NoteGrowthStage, NoteItem } from '@viikly/shared';
 import { useNoteEngagement } from '../../hooks/useNoteEngagement';
 import { noteSlugFromPath, rewriteWikiLinks } from '../../lib/wikiLinks';
 import { NoteRouteMap } from './NoteRouteMap';
+import { NoteTicket } from './NoteTicket';
 
 const GROWTH_META: Record<NoteGrowthStage, { icon: string; label: string; cls: string }> = {
   seedling: { icon: '🌱', label: '种子', cls: 'border-lime-200 bg-lime-50 text-lime-700' },
@@ -267,6 +268,8 @@ export function NoteReaderDrawer({
                   {renderedMd}
                 </ReactMarkdown>
               </div>
+
+              <NoteTicket note={selectedNote} />
 
               {engagement ? (
                 <div className="flex items-center justify-center border-t border-sky-100 py-5">

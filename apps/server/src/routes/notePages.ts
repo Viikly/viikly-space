@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { getComplianceConfig, getNoteBySlug, getProfileConfig } from '../db/database.js';
-import { type AppEnv, getRequestHostname, isLocalRequestHost } from '../env.js';
+import { type AppEnv, getR2PublicBaseUrl, getRequestHostname, isLocalRequestHost } from '../env.js';
+import { ticketImageUrl } from '../services/noteTicket.js';
 import { DEFAULT_ME_SITE_URL } from '../services/feeds.js';
 import {
   NOTE_PAGE_SLUG_RE,
@@ -119,5 +120,7 @@ notePageRoutes.get('/notes/*', async (c) => {
     ? await getNoteBySlug(c.env.DB, slug, { publishedOnly: true })
     : null;
   if (!note) return renderShell(c, notFoundSeo(ctx.siteName));
-  return renderShell(c, noteArticleSeo(note, ctx));
+  // #35: per-note share ticket, once the admin editor has uploaded one
+  const image = (await ticketImageUrl(c.env.BUCKET, getR2PublicBaseUrl(c.env), note.slug)) ?? undefined;
+  return renderShell(c, noteArticleSeo(note, { ...ctx, image }));
 });

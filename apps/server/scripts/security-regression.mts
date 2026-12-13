@@ -51,6 +51,7 @@ import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../sr
 import type { NoteItem, ProjectItem } from '@viikly/shared';
 import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
 import { buildNotesRss, buildSitemap, escapeXml, parseD1Date } from '../src/services/feeds.js';
+import { pngSize, ticketKey } from '../src/services/noteTicket.js';
 import { buildHeadTags, clipDescription, jsonLdScript, noteArticleSeo, notFoundSeo } from '../src/services/noteSeo.js';
 import { Hono } from 'hono';
 import type { AppEnv } from '../src/env.js';
@@ -572,6 +573,19 @@ async function runNoteEngagementAndFeedChecks(): Promise<void> {
   assert.equal(missingHead, '<meta name="robots" content="noindex" />');
   assert.equal(clipDescription('a\n\n b'), 'a b');
   assert.equal(clipDescription('x'.repeat(200)).length, 160);
+  // #35 ticket PNG header parsing
+  const ihdr = new Uint8Array(32);
+  ihdr.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  new DataView(ihdr.buffer).setUint32(16, 1200);
+  new DataView(ihdr.buffer).setUint32(20, 630);
+  assert.deepEqual(pngSize(ihdr), { width: 1200, height: 630 });
+  assert.equal(pngSize(new TextEncoder().encode('\u0089PNG fake but not really')), null);
+  assert.equal(ticketKey('a-b'), 'og/notes/a-b.png');
+  const withImage = buildHeadTags(
+    noteArticleSeo(evil, { siteUrl: 'https://me.viikly.com', siteName: 'V', author: 'V', image: 'https://assets.viikly.com/og/notes/evil.png?v=1' })
+  );
+  assert.ok(withImage.includes('<meta property="og:image" content="https://assets.viikly.com/og/notes/evil.png?v=1" />'));
+  assert.ok(withImage.includes('"image":"https://assets.viikly.com/og/notes/evil.png?v=1"'));
   console.log('[8/8] NOTE_ENGAGEMENT_FEEDS_AND_SEO_OK');
 }
 
