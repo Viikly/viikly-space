@@ -286,8 +286,11 @@ export function HomePage() {
   useEffect(() => {
     const station = STATIONS.find((s) => s.deck === route.deck);
     const prefix = station && station.deck !== 'lobby' ? `${station.code} ${station.zh} · ` : '';
-    document.title = `${prefix}${data.profile.name} // ${data.compliance.siteName}`;
-  }, [route.deck, data.profile.name, data.compliance.siteName]);
+    // 与边缘 SEO（#3，apps/server/src/services/noteSeo.ts）注入的文章标题保持同一格式
+    document.title = readingNote
+      ? `${readingNote.title} · ${station?.code ?? 'VK02'} ${station?.zh ?? '手记'} // ${data.compliance.siteName}`
+      : `${prefix}${data.profile.name} // ${data.compliance.siteName}`;
+  }, [route.deck, readingNote, data.profile.name, data.compliance.siteName]);
 
   const emailSocial = data.socials.find(
     (s) => s.actionType === 'COPY' && (s.iconKey === 'mail' || s.urlOrValue.includes('@'))

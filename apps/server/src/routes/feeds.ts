@@ -5,8 +5,8 @@ import { DEFAULT_ME_SITE_URL, buildNotesRss, buildSitemap } from '../services/fe
 
 /**
  * Dynamic /rss.xml and /sitemap.xml for me.viikly.com.
- * Only reachable in production once `me.viikly.com/rss.xml` and `me.viikly.com/sitemap.xml`
- * Worker routes are added (planned together with the v3 `/notes/:slug` page, #23).
+ * Served through the `me.viikly.com/rss.xml` and `me.viikly.com/sitemap.xml` Worker routes
+ * (wrangler.jsonc, #3).
  */
 export const feedRoutes = new Hono<AppEnv>();
 

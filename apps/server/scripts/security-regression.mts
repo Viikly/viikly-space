@@ -51,6 +51,7 @@ import { GITHUB_GRAPHQL_URL, mapGitHubResponse, syncGitHubActivity } from '../sr
 import type { NoteItem, ProjectItem } from '@viikly/shared';
 import { type DedupeStore, hashVisitor, recordNoteEngagement } from '../src/services/engagement.js';
 import { buildNotesRss, buildSitemap, escapeXml, parseD1Date } from '../src/services/feeds.js';
+import { buildHeadTags, clipDescription, jsonLdScript, noteArticleSeo, notFoundSeo } from '../src/services/noteSeo.js';
 import { Hono } from 'hono';
 import type { AppEnv } from '../src/env.js';
 import { requireTurnstile } from '../src/middleware/turnstile.js';
@@ -553,7 +554,25 @@ async function runNoteEngagementAndFeedChecks(): Promise<void> {
   assert.ok(rss.includes('<title>T &amp; T</title>'));
   const sitemap = buildSitemap('https://me.viikly.com', [note('older', '2026-01-01 00:00:00')]);
   assert.ok(sitemap.includes('<loc>https://me.viikly.com/notes/older</loc><lastmod>2026-01-01</lastmod>'));
-  console.log('[8/8] NOTE_ENGAGEMENT_AND_FEEDS_OK');
+
+  // #3 article-level SEO head tags: every value escaped, JSON-LD cannot break out of <script>
+  const evil = note('evil', '2026-06-01 00:00:00', '"><script>alert(1)</script>');
+  evil.summary = '</script><img src=x onerror=1> & "q"';
+  evil.tags = ['a"b', '</script>'];
+  const head = buildHeadTags(
+    noteArticleSeo(evil, { siteUrl: 'https://me.viikly.com', siteName: 'Viikly', author: 'V' })
+  );
+  assert.ok(!head.includes('<script>alert') && !head.includes('<img'), 'no raw markup from note fields');
+  assert.equal(head.match(/<\/script>/g)?.length, 1, 'only the JSON-LD closing tag');
+  assert.ok(head.includes('<link rel="canonical" href="https://me.viikly.com/notes/evil" />'));
+  assert.ok(head.includes('content="a&quot;b"'));
+  assert.ok(head.includes('"datePublished":"2026-06-01T00:00:00.000Z"'));
+  assert.ok(!jsonLdScript({ x: '</script><!--' }).slice(35, -9).includes('<'));
+  const missingHead = buildHeadTags(notFoundSeo('Viikly'));
+  assert.equal(missingHead, '<meta name="robots" content="noindex" />');
+  assert.equal(clipDescription('a\n\n b'), 'a b');
+  assert.equal(clipDescription('x'.repeat(200)).length, 160);
+  console.log('[8/8] NOTE_ENGAGEMENT_FEEDS_AND_SEO_OK');
 }
 
 async function runGitHubSnapshotChecks(): Promise<void> {

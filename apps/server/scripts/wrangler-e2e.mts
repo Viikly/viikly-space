@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import https from 'node:https';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -20,6 +21,11 @@ const ME_PAGES_PORT = 8792;
 const WORKER_INSPECTOR_PORT = 9231;
 const PORTAL_INSPECTOR_PORT = 9232;
 const ME_INSPECTOR_PORT = 9233;
+// Stand-in for the me Pages SPA shell that /notes SEO (#3) rewrites (ME_SHELL_ORIGIN in .dev.vars)
+const SHELL_PORT = 8793;
+const SHELL_HTML =
+  '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8" /><title>Shell Title</title>' +
+  '<meta name="description" content="Shell description" /></head><body><div id="root"></div></body></html>';
 const TEST_SECRET = 'wrangler-e2e-strong-secret-2026-11-27';
 
 function runWranglerSync(args: string[], cwd = SERVER_DIR): string {
@@ -342,9 +348,17 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
   const prevDevVars = hadDevVars ? fs.readFileSync(devVarsPath, 'utf8') : null;
   fs.writeFileSync(
     devVarsPath,
-    `ADMIN_SECRET=${TEST_SECRET}\nNOTES_ENGAGEMENT_SECRET=e2e-engagement-secret-0123456789\n`,
+    `ADMIN_SECRET=${TEST_SECRET}\nNOTES_ENGAGEMENT_SECRET=e2e-engagement-secret-0123456789\nME_SHELL_ORIGIN=http://127.0.0.1:${SHELL_PORT}\n`,
     'utf8'
   );
+  let shellHits = 0;
+  const shellServer = http.createServer((req, res) => {
+    shellHits += 1;
+    assert.equal(req.headers['x-viikly-shell'], '1');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Strict-Transport-Security': 'max-age=60' });
+    res.end(SHELL_HTML);
+  });
+  await new Promise<void>((resolve) => shellServer.listen(SHELL_PORT, '127.0.0.1', resolve));
 
   const worker = spawnWrangler([
     'dev',
@@ -453,6 +467,38 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.equal(sitemapRes.status, 200);
     assert.ok((await sitemapRes.text()).includes(`/notes/${noteSlug}</loc>`));
     assert.equal((await workerRequest('/rss.xml', { headers: { Host: 'viikly.com' } })).status, 404);
+
+    // Article-level SEO (#3): the SPA shell gets the note's own <head>
+    const notePage = await workerRequest(`/notes/${noteSlug}`);
+    assert.equal(notePage.status, 200);
+    assert.match(notePage.headers.get('content-type') || '', /text\/html/);
+    assert.equal(notePage.headers.get('cache-control'), 'no-cache');
+    assert.equal(notePage.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(notePage.headers.get('strict-transport-security'), 'max-age=60');
+    const noteHtml = await notePage.text();
+    assert.ok(noteHtml.includes('<div id="root"></div>'), 'shell body kept');
+    assert.ok(!noteHtml.includes('Shell Title') && !noteHtml.includes('Shell description'));
+    assert.match(noteHtml, /<title>[^<]+ · VK02 手记 \/\/ [^<]+<\/title>/);
+    assert.ok(noteHtml.includes(`<link rel="canonical" href="https://127.0.0.1:${WORKER_PORT}/notes/${noteSlug}" />`));
+    assert.ok(noteHtml.includes('<meta property="og:type" content="article" />'));
+    assert.ok(noteHtml.includes('"@type":"BlogPosting"'));
+    assert.equal(noteHtml.match(/<title>/g)?.length, 1);
+
+    const notesIndex = await workerRequest('/notes');
+    assert.equal(notesIndex.status, 200);
+    assert.ok((await notesIndex.text()).includes('<meta property="og:type" content="website" />'));
+
+    for (const missing of ['/notes/no-such-note', '/notes/Bad_Slug', '/notes/a/b', '/notes/%E0%A4%A']) {
+      const res = await workerRequest(missing);
+      assert.equal(res.status, 404, missing);
+      assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+      const html = await res.text();
+      assert.ok(html.includes('<meta name="robots" content="noindex" />'), missing);
+      assert.ok(!html.includes('rel="canonical"'), missing);
+    }
+    assert.equal((await workerRequest(`/notes/${noteSlug}`, { headers: { Host: 'viikly.com' } })).status, 404);
+    assert.equal((await workerRequest(`/notes/${noteSlug}`, { headers: { 'X-Viikly-Shell': '1' } })).status, 508);
+    assert.ok(shellHits >= 6);
 
     // Probe anti-recursion header check
     const recRes = await workerRequest('/api/public/probe', {
@@ -1141,6 +1187,7 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     console.log('[6/7] WRANGLER_CRUD_R2_AND_BACKUP_RESTORE_OK');
   } finally {
     await stopChild(worker.proc);
+    await new Promise<void>((resolve) => shellServer.close(() => resolve()));
     if (prevDevVars !== null) {
       fs.writeFileSync(devVarsPath, prevDevVars, 'utf8');
     } else if (fs.existsSync(devVarsPath)) {
