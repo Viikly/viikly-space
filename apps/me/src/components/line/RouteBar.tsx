@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { CloudRain, Map, Moon, Search, Sparkles, Sun, Volume2, VolumeX } from 'lucide-react';
+import { CloudFog, CloudRain, Map, Moon, Search, Snowflake, Sparkles, Sun, Volume2, VolumeX } from 'lucide-react';
 import { LINE, STATIONS } from '../../lib/lineConfig';
 import type { ObservatoryDeck } from '../../lib/router';
 import { interpolateSky, type Weather } from '../../lib/skyClock';
@@ -30,6 +30,8 @@ interface RouteBarProps {
 function SkyClockIcon({ hour, weather }: { hour: number; weather: Weather }) {
   if (weather === 'rain') return <CloudRain className="h-3.5 w-3.5 text-cyan-600" />;
   if (weather === 'petals') return <Sparkles className="h-3.5 w-3.5 text-pink-500" />;
+  if (weather === 'snow') return <Snowflake className="h-3.5 w-3.5 text-sky-500" />;
+  if (weather === 'fog') return <CloudFog className="h-3.5 w-3.5 text-slate-500" />;
   if (hour >= 19 || hour < 5.5) return <Moon className="h-3.5 w-3.5 text-indigo-500" />;
   return <Sun className="h-3.5 w-3.5 text-amber-500" />;
 }

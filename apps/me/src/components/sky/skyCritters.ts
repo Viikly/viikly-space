@@ -311,3 +311,270 @@ export function stepAndDrawRain(
   }
   ctx.restore();
 }
+
+// ---------------------------------------------------------------------------
+// 细雪（动漫画法）：三层视差
+// - 远景：虚化的小光点，慢、淡，铺出「空气里都是雪」的密度
+// - 中景：六角星结晶（三种花样），缓慢自转、左右摇曳，是画面的主角
+// - 近景：极少数大片虚焦雪（散景圆片），快速斜着划过镜头前
+// 所有贴图只在首次使用时预渲染一次，之后每帧只做 drawImage
+// ---------------------------------------------------------------------------
+
+type SnowLayer = 0 | 1 | 2;
+
+export interface Snowflake {
+  layer: SnowLayer;
+  x: number;
+  y: number;
+  /** 绘制尺寸（px） */
+  size: number;
+  speed: number;
+  sway: number;
+  swayAmp: number;
+  swayFreq: number;
+  rot: number;
+  rotSpeed: number;
+  alpha: number;
+  /** 中景结晶花样 0–2 */
+  variant: number;
+}
+
+const SPRITE = 96;
+let snowSprites: { dot: HTMLCanvasElement; crystals: HTMLCanvasElement[]; bokeh: HTMLCanvasElement } | null =
+  null;
+
+function makeCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+  const c = document.createElement('canvas');
+  c.width = SPRITE;
+  c.height = SPRITE;
+  const ctx = c.getContext('2d');
+  return ctx ? [c, ctx] : null;
+}
+
+/** 六角星结晶：六条主臂 + 枝杈 + 中心小六边形；白色线条，外圈一层淡青描边让它在白云上也看得见 */
+function drawCrystal(ctx: CanvasRenderingContext2D, variant: number) {
+  const R = SPRITE * 0.42;
+  const arm = (pass: 'shadow' | 'body') => {
+    ctx.save();
+    ctx.translate(SPRITE / 2, SPRITE / 2);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = pass === 'shadow' ? 'rgba(120, 166, 214, 0.32)' : 'rgba(255, 255, 255, 0.98)';
+    ctx.lineWidth = pass === 'shadow' ? 6 : 3.2;
+    for (let i = 0; i < 6; i++) {
+      ctx.save();
+      ctx.rotate((Math.PI / 3) * i);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -R);
+      // 枝杈：花样 0 两对短枝，1 一对长枝 + 末端小叉，2 羽毛状三对
+      const branches =
+        variant === 0
+          ? [
+              [0.45, 0.26],
+              [0.72, 0.18],
+            ]
+          : variant === 1
+            ? [
+                [0.55, 0.36],
+                [0.88, 0.12],
+              ]
+            : [
+                [0.32, 0.2],
+                [0.56, 0.24],
+                [0.78, 0.16],
+              ];
+      for (const [at, len] of branches) {
+        const y = -R * at;
+        const l = R * len;
+        ctx.moveTo(0, y);
+        ctx.lineTo(-l * 0.87, y - l * 0.5);
+        ctx.moveTo(0, y);
+        ctx.lineTo(l * 0.87, y - l * 0.5);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    // 中心小六边形
+    ctx.beginPath();
+    const hr = R * (variant === 1 ? 0.2 : 0.14);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i - Math.PI / 2;
+      if (i === 0) ctx.moveTo(Math.cos(a) * hr, Math.sin(a) * hr);
+      else ctx.lineTo(Math.cos(a) * hr, Math.sin(a) * hr);
+    }
+    ctx.closePath();
+    if (pass === 'body') {
+      ctx.fillStyle = 'rgba(236, 246, 255, 0.95)';
+      ctx.fill();
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+  arm('shadow');
+  arm('body');
+  // 中心一点高光
+  const g = ctx.createRadialGradient(SPRITE / 2, SPRITE / 2, 0, SPRITE / 2, SPRITE / 2, R * 0.5);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, SPRITE, SPRITE);
+}
+
+function getSnowSprites() {
+  if (snowSprites) return snowSprites;
+  if (typeof document === 'undefined') return null;
+
+  const dotC = makeCanvas();
+  const bokehC = makeCanvas();
+  if (!dotC || !bokehC) return null;
+
+  // 远景：柔光小点
+  {
+    const [, ctx] = dotC;
+    const g = ctx.createRadialGradient(SPRITE / 2, SPRITE / 2, 0, SPRITE / 2, SPRITE / 2, SPRITE / 2);
+    g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    g.addColorStop(0.35, 'rgba(248, 252, 255, 0.8)');
+    g.addColorStop(1, 'rgba(220, 234, 248, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, SPRITE, SPRITE);
+  }
+
+  // 近景：散景圆片（平顶、边缘一圈稍亮，像镜头前虚焦的雪）
+  {
+    const [, ctx] = bokehC;
+    const c = SPRITE / 2;
+    const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+    g.addColorStop(0.62, 'rgba(255, 255, 255, 0.6)');
+    g.addColorStop(0.8, 'rgba(255, 255, 255, 0.72)');
+    g.addColorStop(0.9, 'rgba(240, 248, 255, 0.3)');
+    g.addColorStop(1, 'rgba(240, 248, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, SPRITE, SPRITE);
+  }
+
+  const crystals: HTMLCanvasElement[] = [];
+  for (let v = 0; v < 3; v++) {
+    const made = makeCanvas();
+    if (!made) return null;
+    drawCrystal(made[1], v);
+    crystals.push(made[0]);
+  }
+
+  snowSprites = { dot: dotC[0], crystals, bokeh: bokehC[0] };
+  return snowSprites;
+}
+
+export function makeSnowflake(w: number, h: number, initial: boolean): Snowflake {
+  const roll = Math.random();
+  // 约 72% 远景、25% 中景结晶、3% 近景虚焦
+  const layer: SnowLayer = roll < 0.72 ? 0 : roll < 0.97 ? 1 : 2;
+  const base = {
+    layer,
+    x: rand(-0.05, 1.05) * w,
+    y: initial ? rand(-0.05, 1) * h : rand(-0.15, -0.03) * h,
+    sway: rand(0, 100),
+    rot: rand(0, Math.PI * 2),
+    variant: Math.floor(rand(0, 3)),
+  };
+  if (layer === 0) {
+    return { ...base, size: rand(3.5, 7), speed: rand(18, 34), swayAmp: rand(4, 10), swayFreq: rand(0.5, 0.9), rotSpeed: 0, alpha: rand(0.6, 0.9) };
+  }
+  if (layer === 1) {
+    return { ...base, size: rand(14, 26), speed: rand(34, 62), swayAmp: rand(12, 26), swayFreq: rand(0.4, 0.75), rotSpeed: rand(-0.6, 0.6), alpha: rand(0.85, 1) };
+  }
+  return { ...base, size: rand(34, 62), speed: rand(120, 190), swayAmp: rand(20, 40), swayFreq: rand(0.3, 0.5), rotSpeed: 0, alpha: rand(0.3, 0.45) };
+}
+
+export function stepAndDrawSnow(
+  ctx: CanvasRenderingContext2D,
+  flakes: Snowflake[],
+  dt: number,
+  time: number,
+  w: number,
+  h: number,
+  strength: number
+) {
+  const sprites = getSnowSprites();
+  if (!sprites) return;
+  ctx.save();
+  // 按层从远到近画，近景压在最上面
+  for (let layer = 0; layer < 3; layer++) {
+    for (const f of flakes) {
+      if (f.layer !== layer) continue;
+      f.y += f.speed * dt;
+      // 近景大片带一点斜向，像被风吹着掠过镜头
+      if (f.layer === 2) f.x += f.speed * 0.18 * dt;
+      f.rot += f.rotSpeed * dt;
+      if (f.y - f.size > h || f.x - f.size > w) Object.assign(f, makeSnowflake(w, h, false));
+      const x = f.x + Math.sin(time * f.swayFreq + f.sway) * f.swayAmp;
+      ctx.globalAlpha = f.alpha * strength;
+      const s = f.size;
+      if (f.layer === 1) {
+        // 结晶在摇曳时略微倾斜（压扁一侧），比单纯旋转更像在空中翻
+        const tilt = 0.75 + 0.25 * Math.cos(time * f.swayFreq * 1.7 + f.sway);
+        ctx.save();
+        ctx.translate(x, f.y);
+        ctx.rotate(f.rot);
+        ctx.scale(1, tilt);
+        ctx.drawImage(sprites.crystals[f.variant] ?? sprites.crystals[0], -s / 2, -s / 2, s, s);
+        ctx.restore();
+      } else {
+        ctx.drawImage(layer === 0 ? sprites.dot : sprites.bokeh, x - s / 2, f.y - s / 2, s, s);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// 朝雾：地平线附近最浓、往上渐淡，三条低雾带缓慢横向漂移；夜里雾色转为蓝灰
+// ---------------------------------------------------------------------------
+
+const FOG_BANDS = [
+  { y: 0.78, h: 0.16, speed: 9, phase: 0.1, alpha: 0.55 },
+  { y: 0.88, h: 0.2, speed: -6, phase: 0.55, alpha: 0.7 },
+  { y: 0.64, h: 0.12, speed: 4, phase: 0.8, alpha: 0.35 },
+];
+
+export function drawFog(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  strength: number,
+  time: number,
+  night: number
+) {
+  if (strength <= 0.01) return;
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * night);
+  const rgb = `${mix(232, 64)}, ${mix(238, 80)}, ${mix(244, 108)}`;
+
+  ctx.save();
+  const base = ctx.createLinearGradient(0, 0, 0, h);
+  base.addColorStop(0, `rgba(${rgb}, ${0.1 * strength})`);
+  base.addColorStop(0.45, `rgba(${rgb}, ${0.28 * strength})`);
+  base.addColorStop(1, `rgba(${rgb}, ${0.62 * strength})`);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+
+  // 雾带：横向拉伸的径向渐变，两份首尾相接实现无缝循环
+  for (const band of FOG_BANDS) {
+    const span = w * 1.6;
+    const offset = (((time * band.speed + band.phase * span) % span) + span) % span;
+    const cy = band.y * h;
+    const ry = band.h * h;
+    for (const cx of [offset - span / 2, offset + span / 2]) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(span / 2 / ry, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
+      g.addColorStop(0, `rgba(${rgb}, ${band.alpha * strength})`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-ry, -ry, ry * 2, ry * 2);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}

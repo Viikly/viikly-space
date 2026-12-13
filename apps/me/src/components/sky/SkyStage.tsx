@@ -4,14 +4,18 @@ import { playSkyRipple } from '../../lib/lineAudio';
 import { interpolateSky, wrapHour, type Weather } from '../../lib/skyClock';
 import {
   drawFlock,
+  drawFog,
   makePetal,
   makeRainDrop,
+  makeSnowflake,
   spawnFlock,
   stepAndDrawPetal,
   stepAndDrawRain,
+  stepAndDrawSnow,
   type Flock,
   type Petal,
   type RainDrop,
+  type Snowflake,
 } from './skyCritters';
 import { MAX_METEORS, SKY_FRAGMENT, SKY_VERTEX } from './skyShader';
 import { FujiRange } from './FujiRange';
@@ -321,12 +325,15 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
     // ---------- 状态 ----------
     let displayHour = wrapHour(hourRef.current);
     let rainW = weatherRef.current === 'rain' ? 1 : 0;
+    let snowW = weatherRef.current === 'snow' ? 1 : 0;
+    let fogW = weatherRef.current === 'fog' ? 1 : 0;
     const meteors: MeteorState[] = [];
     let nextMeteorAt = performance.now() / 1000 + rand(1, 3);
     const flocks: Flock[] = [];
     let nextFlockAt = performance.now() / 1000 + rand(1.5, 4);
     const petals: Petal[] = [];
     const drops: RainDrop[] = [];
+    const flakes: Snowflake[] = [];
     const meteorBuf = new Float32Array(MAX_METEORS * 4);
     const t0 = performance.now() / 1000;
     let lastNow = t0;
@@ -347,6 +354,13 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
           ? hourRef.current
           : wrapHour(displayHour + delta * Math.min(1, dt * 3));
       rainW += ((w === 'rain' ? 1 : 0) - rainW) * Math.min(1, dt * 2);
+      // 雪、雾淡入淡出得更慢一些，像天气真的在变
+      snowW += ((w === 'snow' ? 1 : 0) - snowW) * Math.min(1, dt * 1.2);
+      fogW += ((w === 'fog' ? 1 : 0) - fogW) * Math.min(1, dt * 0.8);
+      if (reduced) {
+        snowW = w === 'snow' ? 1 : 0;
+        fogW = w === 'fog' ? 1 : 0;
+      }
 
       const blend = resolveSlotBlend(displayHour);
       const A = SKY_SLOTS[blend.a];
@@ -407,7 +421,7 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
         const light = lerp3([A.light[0], A.light[1], 0], [B.light[0], B.light[1], 0], m);
         gl.uniform2f(U.u_light, light[0], light[1]);
         gl.uniform3fv(U.u_lightColor, lerp3(A.lightColor, B.lightColor, m));
-        gl.uniform1f(U.u_rays, lerp(A.rays, B.rays, m) * (1 - rainW * 0.5));
+        gl.uniform1f(U.u_rays, lerp(A.rays, B.rays, m) * (1 - rainW * 0.5) * (1 - snowW * 0.45) * (1 - fogW * 0.7));
         gl.uniform1f(U.u_night, night);
         gl.uniform4fv(U.u_meteors, meteorBuf);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -416,8 +430,11 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
       // ---------- 前景：鸟群 / 花瓣 ----------
       fg.setTransform(fgDpr, 0, 0, fgDpr, 0, 0);
       fg.clearRect(0, 0, width, height);
+      // 雾是静态也成立的效果，减弱动效时同样绘制（只是不漂移）
+      // 雪天也带一层较淡的冷白雾气，让晴空插画像是阴下来了
+      drawFog(fg, width, height, Math.max(fogW, snowW * 0.4), reduced ? 0 : now - t0, night);
       if (!reduced) {
-        const birdsAllowed = night < 0.4 && w !== 'rain';
+        const birdsAllowed = night < 0.4 && w !== 'rain' && w !== 'snow' && w !== 'fog';
         if (birdsAllowed && now > nextFlockAt && flocks.length < 2) {
           flocks.push(spawnFlock(now, width, height));
           nextFlockAt = now + rand(9, 20);
@@ -436,6 +453,11 @@ export function SkyStage({ hour, weather, soundEnabled, interactive = true }: Sk
         while (drops.length < dropTarget) drops.push(makeRainDrop(width, height, true));
         if (drops.length > dropTarget) drops.length = dropTarget;
         if (drops.length) stepAndDrawRain(fg, drops, dt, width, height, rainW);
+
+        const flakeTarget = snowW > 0.02 ? Math.round((width < 720 ? 110 : 260) * snowW) : 0;
+        while (flakes.length < flakeTarget) flakes.push(makeSnowflake(width, height, true));
+        if (flakes.length > flakeTarget) flakes.length = flakeTarget;
+        if (flakes.length) stepAndDrawSnow(fg, flakes, dt, now, width, height, snowW);
       }
 
       // 拖尾画在页面最上层（不拦截指针），面板上方也能看见

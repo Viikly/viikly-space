@@ -1,4 +1,10 @@
-export type Weather = 'clear' | 'rain' | 'petals';
+export type Weather = 'clear' | 'rain' | 'petals' | 'snow' | 'fog';
+
+const WEATHER_IDS: readonly Weather[] = ['clear', 'rain', 'petals', 'snow', 'fog'];
+
+function isWeather(value: string | null | undefined): value is Weather {
+  return Boolean(value) && (WEATHER_IDS as readonly string[]).includes(value as string);
+}
 
 const WEATHER_STORAGE_KEY = 'viikly_me_weather';
 
@@ -177,12 +183,10 @@ export function readInitialWeather(): Weather {
   if (typeof window === 'undefined') return 'clear';
   try {
     const skyParam = new URLSearchParams(window.location.search).get('sky')?.toLowerCase().trim();
-    if (skyParam === 'rain') return 'rain';
-    if (skyParam === 'petals' || skyParam === 'afterschool') return 'petals';
+    if (skyParam === 'afterschool') return 'petals';
+    if (skyParam !== 'clear' && isWeather(skyParam)) return skyParam;
     const stored = window.localStorage.getItem(WEATHER_STORAGE_KEY);
-    if (stored === 'clear' || stored === 'rain' || stored === 'petals') {
-      return stored;
-    }
+    if (isWeather(stored)) return stored;
   } catch {
     // ignore storage errors
   }
@@ -218,14 +222,19 @@ export const WEATHER_OPTIONS: Array<{
   { id: 'clear', zhLabel: '晴', enLabel: 'CLEAR', hint: '新海诚积雨云 · 飞鸟 · 飞机云' },
   { id: 'rain', zhLabel: '太阳雨', enLabel: 'SUN SHOWER', hint: '斜落银色雨丝 · 地面水环涟漪' },
   { id: 'petals', zhLabel: '放课后', enLabel: 'PETALS', hint: '樱色花瓣旋转飘落 · 温暖光尘' },
+  { id: 'snow', zhLabel: '细雪', enLabel: 'SNOW', hint: '细雪缓缓飘落 · 远山更白' },
+  { id: 'fog', zhLabel: '朝雾', enLabel: 'MIST', hint: '低雾漫过高架 · 远山隐去' },
 ];
 
 // ===== 实况天气（#36）=====
 const WEATHER_MANUAL_KEY = 'viikly_me_weather_manual';
 
-/** 实况天气 → 天空舞台现有的雨景；雪 / 雾 / 多云暂按晴天渲染，胶囊里仍显示真实天气 */
+/** 实况天气 → 天空舞台的天气效果；多云按晴天渲染（插画本身就是积云），胶囊里仍显示真实天气 */
 export function mapLiveCondition(condition: string | undefined): Weather {
-  return condition === 'rain' || condition === 'heavy-rain' ? 'rain' : 'clear';
+  if (condition === 'rain' || condition === 'heavy-rain') return 'rain';
+  if (condition === 'snow') return 'snow';
+  if (condition === 'fog') return 'fog';
+  return 'clear';
 }
 
 export const LIVE_CONDITION_ZH: Record<string, string> = {
@@ -242,7 +251,7 @@ export function isWeatherManual(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const sky = new URLSearchParams(window.location.search).get('sky')?.toLowerCase().trim();
-    if (sky === 'rain' || sky === 'petals' || sky === 'afterschool') return true;
+    if (sky === 'afterschool' || (sky !== 'clear' && isWeather(sky))) return true;
     return window.sessionStorage.getItem(WEATHER_MANUAL_KEY) === '1';
   } catch {
     return false;
