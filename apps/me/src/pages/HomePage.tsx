@@ -19,6 +19,7 @@ import { BroadcastToast } from '../components/line/BroadcastToast';
 import { MobileRouteBar } from '../components/line/MobileRouteBar';
 import { RouteBar } from '../components/line/RouteBar';
 import { RouteMapOverlay } from '../components/line/RouteMapOverlay';
+import { StampToast } from '../components/line/StampToast';
 import { StationGuide } from '../components/line/StationGuide';
 import { StationSignFooter } from '../components/line/StationSignFooter';
 import { STATION_TRANSITION_TIMING, StationTransition } from '../components/line/StationTransition';
@@ -26,6 +27,7 @@ import { SkyStage } from '../components/sky/SkyStage';
 import { DEFAULT_ME_PAYLOAD } from '../defaults';
 import { useCompanionDirector } from '../hooks/useCompanionDirector';
 import { usePublicJson } from '../hooks/usePublicJson';
+import { useStampRally } from '../hooks/useStampRally';
 import { useSoundscape } from '../hooks/useSoundscape';
 import { apiUrl } from '../lib/api';
 import {
@@ -101,6 +103,9 @@ export function HomePage() {
     weatherCondition: liveWeather?.condition,
   });
   const isLive = overrideHour === null;
+
+  // 駅スタンプラリー（#33）：站台停留盖章 + 隐藏章，只存本机
+  const stampRally = useStampRally({ deck: route.deck, hour, weather, paused: transition !== null });
 
   // 音景（#91）：背景音乐跟天空时段，雨声跟天气，开启后才懒加载
   const { nowPlaying } = useSoundscape({
@@ -403,6 +408,7 @@ export function HomePage() {
         onToggleSound={handleToggleSound}
         showOpenSourceLinks={Boolean(data.compliance.showOpenSourceLinks)}
         openSourceUrl={data.compliance.openSourceUrl}
+        stamps={stampRally.stamps}
         counts={{
           projects: data.projects.length,
           notes: data.notes.length,
@@ -436,6 +442,13 @@ export function HomePage() {
         onSelectDeck={handleSelectDeck}
         onSelectWeather={handleSelectWeather}
         onSelectHour={(h) => setOverrideHour(h)}
+      />
+
+      <StampToast
+        latest={routeMapOpen ? null : stampRally.latest}
+        stamps={stampRally.stamps}
+        onDismiss={stampRally.dismissLatest}
+        onOpenBook={() => setRouteMapOpen(true)}
       />
 
       <BackToTopButton />

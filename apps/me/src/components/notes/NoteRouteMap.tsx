@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { collectStamp } from '../../lib/stampRally';
 
 /**
  * 手记路线图目录（#37）
@@ -80,6 +81,8 @@ export function NoteRouteMap({ scrollRef, contentKey, title }: NoteRouteMapProps
 
     setActive(idx);
     setProgress(maxScroll > 0 ? Math.min(1, y / maxScroll) : 1);
+    // 真正往下读到底（不是短到一屏放得下）才算「読了」隐藏章（#33）
+    if (maxScroll > box.clientHeight * 0.5 && y >= maxScroll - 4) collectStamp('read-through');
     setMarks((prev) => (sameMarks(prev, nextMarks) ? prev : nextMarks));
   }, [scrollRef]);
 
