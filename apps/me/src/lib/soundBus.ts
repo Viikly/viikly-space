@@ -82,3 +82,21 @@ export function persistSoundMix(mix: SoundMix): void {
     // ignore storage errors
   }
 }
+
+// ===== 律动频谱（#112）=====
+
+/**
+ * 懒加载的引擎把“读取当前背景音乐频谱”的函数登记在这里，喇叭按钮按帧读取。
+ * 返回 false 表示此刻没有在放音乐（按钮显示普通喇叭图标）。
+ */
+export type MeterReader = (out: Float32Array) => boolean;
+
+let meterReader: MeterReader | null = null;
+
+export function setMeterReader(reader: MeterReader | null): void {
+  meterReader = reader;
+}
+
+export function readMeter(out: Float32Array): boolean {
+  return meterReader ? meterReader(out) : false;
+}
