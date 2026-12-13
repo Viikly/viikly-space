@@ -891,6 +891,32 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     });
     assert.equal(dupNoteRes.status, 409);
 
+    // #35 share ticket: PNG 1200×630 only, lands at og/notes/<slug>.png, shows up as og:image
+    const pngHeader = (w: number, h: number) => {
+      const buf = new Uint8Array(64);
+      buf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+      new DataView(buf.buffer).setUint32(16, w);
+      new DataView(buf.buffer).setUint32(20, h);
+      return buf;
+    };
+    const ticketUpload = (bytes: Uint8Array, id = createdNote.id, headers: Record<string, string> = authHeaders) => {
+      const form = new FormData();
+      form.append('file', new File([bytes], 'ticket.png', { type: 'image/png' }));
+      return workerRequest(`/api/admin/notes/${id}/ticket`, { method: 'PUT', headers, body: form });
+    };
+    assert.ok([401, 403].includes((await ticketUpload(pngHeader(1200, 630), createdNote.id, {})).status));
+    assert.equal((await ticketUpload(new TextEncoder().encode('GIF89a-not-a-png'))).status, 400);
+    assert.equal((await ticketUpload(pngHeader(800, 600))).status, 400);
+    assert.equal((await ticketUpload(pngHeader(1200, 630), 999999)).status, 404);
+    const ticketRes = await ticketUpload(pngHeader(1200, 630));
+    assert.equal(ticketRes.status, 200);
+    assert.equal(((await ticketRes.json()) as { key: string }).key, 'og/notes/e2e-test-note.png');
+    const ticketPage = await (await workerRequest('/notes/e2e-test-note')).text();
+    assert.match(ticketPage, /<meta property="og:image" content="https:\/\/assets\.viikly\.com\/og\/notes\/e2e-test-note\.png\?v=[a-z0-9]+" \/>/);
+    assert.ok(ticketPage.includes('<meta name="twitter:card" content="summary_large_image" />'));
+    const noTicketPage = await (await workerRequest(`/notes/${'cloudflare-pages-workers-d1-r2-migration'}`)).text();
+    assert.ok(!noTicketPage.includes('og:image'), 'no ticket uploaded → no og:image');
+
     // Reject fake image bytes
     const fakeForm = new FormData();
     fakeForm.append('file', new File([new TextEncoder().encode('not-a-real-png-header')], 'bad.png', { type: 'image/png' }));

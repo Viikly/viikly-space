@@ -1,10 +1,19 @@
-import { BookOpen, Edit3, Eye, ImagePlus, Plus, Trash2, UploadCloud } from 'lucide-react';
+import { BookOpen, Edit3, Eye, ImagePlus, Plus, Ticket, Trash2, UploadCloud } from 'lucide-react';
 import { useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
 import type { NoteGrowthStage, NoteInput, NoteItem } from '@viikly/shared';
+import { renderTicketPng } from '../../lib/noteTicketCanvas';
 import { apiRequest, uploadImageAsset } from './adminApi';
+
+/** #35：在浏览器里画好车票 PNG，上传为这篇手记的 og:image。 */
+async function uploadNoteTicket(note: NoteItem): Promise<void> {
+  const png = await renderTicketPng(note);
+  const form = new FormData();
+  form.append('file', new File([png], `${note.slug}.png`, { type: 'image/png' }));
+  await apiRequest(`/api/admin/notes/${note.id}/ticket`, { method: 'PUT', body: form });
+}
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-sky-400 focus:ring-2 focus:ring-sky-100';
@@ -158,24 +167,56 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
         .filter(Boolean),
     };
     try {
+      let saved: NoteItem;
       if (editingId) {
-        await apiRequest(`/api/admin/notes/${editingId}`, {
+        saved = await apiRequest<NoteItem>(`/api/admin/notes/${editingId}`, {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
-        onNotify('学习手记已更新');
       } else {
-        await apiRequest('/api/admin/notes', {
+        saved = await apiRequest<NoteItem>('/api/admin/notes', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        onNotify('新学习手记已发布');
       }
+      // 分享车票失败不影响手记本身：提示一下，之后可用「补发全部车票」重试
+      let ticketNote = '';
+      try {
+        await uploadNoteTicket(saved);
+        ticketNote = '，分享车票已更新';
+      } catch {
+        ticketNote = '（分享车票生成失败，可稍后补发）';
+      }
+      onNotify(`${editingId ? '学习手记已更新' : '新学习手记已发布'}${ticketNote}`);
       resetForm();
       await onRefresh();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : '保存手记失败', true);
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const [ticketProgress, setTicketProgress] = useState<string | null>(null);
+  const handleRegenerateTickets = async () => {
+    setBusy(true);
+    let ok = 0;
+    try {
+      for (const [i, note] of items.entries()) {
+        setTicketProgress(`生成中 ${i + 1}/${items.length}`);
+        try {
+          await uploadNoteTicket(note);
+          ok += 1;
+        } catch {
+          // 单篇失败继续下一篇
+        }
+      }
+      onNotify(
+        ok === items.length ? `已为 ${ok} 篇手记生成分享车票` : `车票生成完成 ${ok}/${items.length}，失败的可再试一次`,
+        ok !== items.length
+      );
+    } finally {
+      setTicketProgress(null);
       setBusy(false);
     }
   };
@@ -389,6 +430,20 @@ export function NotesEditor({ items, onNotify, onRefresh }: NotesEditorProps) {
       </form>
 
       <div className="space-y-3 lg:col-span-6">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-2.5">
+          <p className="text-xs text-slate-600">
+            每篇手记保存时会自动生成分享车票（og:image）。旧手记可以一键补发。
+          </p>
+          <button
+            type="button"
+            disabled={busy || items.length === 0}
+            onClick={handleRegenerateTickets}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:border-sky-400 disabled:opacity-50"
+          >
+            <Ticket className="h-3.5 w-3.5" />
+            {ticketProgress ?? '补发全部车票'}
+          </button>
+        </div>
         {items.map((item) => (
           <div
             key={item.id}

@@ -1,4 +1,5 @@
 import { type Context, Hono } from 'hono';
+import { TICKET_MAX_BYTES, pngSize, ticketKey } from '../services/noteTicket.js';
 import { z } from 'zod';
 import {
   type AdminSnapshotPayload,
@@ -29,6 +30,7 @@ import {
   createTimeline,
   deleteMediaAssetByFilename,
   deleteNote,
+  getNoteById,
   deleteProject,
   deleteSkill,
   deleteSocial,
@@ -503,8 +505,13 @@ adminRoutes.put('/notes/:id', async (c) => {
   const parsed = await parseJson(c.req.raw, NoteInputSchema);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
   try {
+    const previous = await getNoteById(c.env.DB, id);
     const updated = await updateNote(c.env.DB, id, parsed.data);
     if (!updated) return c.json({ error: 'Note not found' }, 404);
+    // #35: a renamed note's old ticket would be orphaned; the editor uploads a fresh one
+    if (previous && previous.slug !== updated.slug) {
+      await c.env.BUCKET.delete(ticketKey(previous.slug)).catch(() => undefined);
+    }
     return c.json(updated);
   } catch (err) {
     const message =
@@ -525,8 +532,37 @@ adminRoutes.post('/notes/links/rebuild', async (c) => {
 adminRoutes.delete('/notes/:id', async (c) => {
   const id = parseIdParam(c.req.param('id'));
   if (!id) return c.json({ error: 'Invalid note id' }, 400);
+  const note = await getNoteById(c.env.DB, id);
   if (!(await deleteNote(c.env.DB, id))) return c.json({ error: 'Note not found' }, 404);
+  if (note) await c.env.BUCKET.delete(ticketKey(note.slug)).catch(() => undefined);
   return c.json({ ok: true });
+});
+
+// #35: share ticket PNG drawn by the admin browser (lib/noteTicket.ts) → og/notes/<slug>.png
+adminRoutes.put('/notes/:id/ticket', async (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  if (!id) return c.json({ error: 'Invalid note id' }, 400);
+  const note = await getNoteById(c.env.DB, id);
+  if (!note) return c.json({ error: 'Note not found' }, 404);
+
+  const formData = await c.req.formData().catch(() => null);
+  const file = formData?.get('file');
+  if (!(file instanceof File)) return c.json({ error: '未检测到上传文件字段 file' }, 400);
+  if (file.size === 0 || file.size > TICKET_MAX_BYTES) {
+    return c.json({ error: '车票图片大小需在 1B 至 2MB 之间' }, 400);
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const size = pngSize(bytes);
+  if (!size) return c.json({ error: '车票图片必须是 PNG' }, 400);
+  if (size.width !== 1200 || size.height !== 630) {
+    return c.json({ error: '车票图片尺寸必须是 1200×630' }, 400);
+  }
+
+  const key = ticketKey(note.slug);
+  await c.env.BUCKET.put(key, bytes, {
+    httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=86400' },
+  });
+  return c.json({ key, url: `${getR2PublicBaseUrl(c.env)}/${key}` });
 });
 
 // --- Skills CRUD ---
