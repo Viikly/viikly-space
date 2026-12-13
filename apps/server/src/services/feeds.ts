@@ -75,6 +75,9 @@ export function buildSitemap(siteUrl: string, notes: NoteItem[]): string {
   const site = siteUrl.replace(/\/+$/, '');
   const urls = [
     `  <url><loc>${escapeXml(site)}/</loc></url>`,
+    ...['/works', '/notes', '/notes/map', '/radar', '/guestbook', '/log'].map(
+      (p) => `  <url><loc>${escapeXml(site)}${p}</loc></url>`
+    ),
     ...notes.map((n) => {
       const lastmod = parseD1Date(n.updatedAt || n.createdAt).toISOString().slice(0, 10);
       return `  <url><loc>${escapeXml(notePermalink(site, n.slug))}</loc><lastmod>${lastmod}</lastmod></url>`;

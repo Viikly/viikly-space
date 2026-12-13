@@ -488,6 +488,10 @@ async function testWorkerLiveEndpoints(persistDir: string): Promise<void> {
     assert.equal(notesIndex.status, 200);
     assert.ok((await notesIndex.text()).includes('<meta property="og:type" content="website" />'));
 
+    const mapPage = await workerRequest('/notes/map');
+    assert.equal(mapPage.status, 200);
+    assert.ok((await mapPage.text()).includes('<title>手记线网图 · VK02 手记'));
+
     for (const missing of ['/notes/no-such-note', '/notes/Bad_Slug', '/notes/a/b', '/notes/%E0%A4%A']) {
       const res = await workerRequest(missing);
       assert.equal(res.status, 404, missing);

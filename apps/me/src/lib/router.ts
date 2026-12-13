@@ -20,7 +20,11 @@ export interface ParsedObservatoryRoute {
   valid: boolean;
   deck: ObservatoryDeck;
   noteSlug: string | null;
+  /** `/notes/map`：手记线网图（#40）。`map` 因此是保留字，不能作为手记 slug。 */
+  notesView?: 'map';
 }
+
+export const NOTES_MAP_PATH = '/notes/map';
 
 export function normalizePathname(pathname: string): string {
   const trimmed = pathname.replace(/\/+$/, '');
@@ -37,6 +41,9 @@ export function parseObservatoryRoute(pathname: string): ParsedObservatoryRoute 
   }
   if (normalized === '/notes') {
     return { valid: true, deck: 'notes', noteSlug: null };
+  }
+  if (normalized === NOTES_MAP_PATH) {
+    return { valid: true, deck: 'notes', noteSlug: null, notesView: 'map' };
   }
   if (normalized.startsWith('/notes/')) {
     const rawSlug = normalized.slice('/notes/'.length);
@@ -161,9 +168,15 @@ export function useObservatoryRouter() {
     [pushPath]
   );
 
+  const navigateNotesView = useCallback(
+    (view: 'board' | 'map') => pushPath(view === 'map' ? NOTES_MAP_PATH : '/notes', false),
+    [pushPath]
+  );
+
   return {
     route,
     navigateDeck,
     navigateNote,
+    navigateNotesView,
   };
 }
