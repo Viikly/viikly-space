@@ -64,6 +64,24 @@ function blankTrack(key: string, title: string): SoundscapeTrack {
   return { key, title, credit: '', license: '', sourceUrl: '', gain: 1 };
 }
 
+/**
+ * 试听音量 = 该类目的默认音量 × 这首的音量修正，和访客页面的默认混音一致
+ * （访客还会再乘上自己面板里的滑块）。浏览器 <audio> 音量上限为 1。
+ */
+function previewLevel(config: SoundscapeConfig, id: string): number {
+  let level = 0.6;
+  const m = /^(dawn|noon|dusk|night)-(\d+)$/.exec(id);
+  if (m) {
+    const t = config.playlists[m[1] as SoundscapePeriod][Number(m[2])];
+    level = config.musicVolume * (t?.gain ?? 1);
+  } else if ((AMB_SLOTS as string[]).includes(id)) {
+    const slot = id as AmbSlot;
+    const base = slot.startsWith('sfx-') ? config.sfxVolume : config.ambienceVolume;
+    level = base * config.tracks[slot].gain;
+  }
+  return Math.min(1, Math.max(0, level));
+}
+
 /** 一首曲子的登记信息（仅后台可见，方便管理） */
 function TrackFields({
   track,
@@ -123,6 +141,11 @@ export function SoundscapeEditor({ onNotify }: { onNotify: Notify }) {
   const [uploading, setUploading] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // 试听时拖动音量滑块，正在播放的声音立即跟着变
+  useEffect(() => {
+    if (config && playing && audioRef.current) audioRef.current.volume = previewLevel(config, playing);
+  }, [config, playing]);
 
   useEffect(() => {
     apiRequest<SoundscapeConfig>('/api/admin/config/soundscape')
@@ -218,7 +241,7 @@ export function SoundscapeEditor({ onNotify }: { onNotify: Notify }) {
       return;
     }
     const el = new Audio(apiUrl(`/api/public/audio/${key}`));
-    el.volume = 0.6;
+    el.volume = previewLevel(config, id);
     el.onended = () => setPlaying(null);
     void el.play().catch(() => setPlaying(null));
     audioRef.current = el;
@@ -270,6 +293,10 @@ export function SoundscapeEditor({ onNotify }: { onNotify: Notify }) {
         {volume('ambienceVolume', '环境音量')}
         {volume('sfxVolume', '列车音量')}
       </div>
+
+      <p className="-mt-2 text-[11px] text-slate-400">
+        这三个音量是访客页面的默认混音，保存后生效（访客端最多 5 分钟缓存），访客还能在喇叭面板里再调大调小。下面的试听也按这里的音量 × 单曲音量修正播放。
+      </p>
 
       <div>
         <label className={LABEL_CLASS}>音乐说明（显示在访客音景面板底部）</label>
