@@ -54,12 +54,16 @@ const STATION_CONTENT_TRANSITION = {
   ease: [0.22, 1, 0.36, 1] as const,
 };
 
+/**
+ * #119：声音默认开启，只有访客自己关过（存了 '0'）才保持静音。
+ * 浏览器拦截自动播放时，useSoundscape 会在访客第一次点击 / 按键 / 触摸时立刻开始播放。
+ */
 function readInitialSoundEnabled(): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem('viikly_me_sound') === '1';
+    return window.localStorage.getItem('viikly_me_sound') !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 

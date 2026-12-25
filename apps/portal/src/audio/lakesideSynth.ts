@@ -845,6 +845,34 @@ export class LakesideSoundscape {
     }
   }
 
+  /**
+   * 标签页切到后台时立刻静音并挂起（#121）：iOS Safari 从首页开新标签去个人站时，
+   * 后台标签的 Web Audio 会继续出声。这里不改 playing，回到前台再 resumeAfterHidden()。
+   */
+  public pauseForHidden(): void {
+    if (!this.ctx || !this.masterGain || !this.playing) return;
+    if (this.stopTimer !== null) {
+      window.clearTimeout(this.stopTimer);
+      this.stopTimer = null;
+    }
+    const now = this.ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(0.0001, now);
+    if (this.ctx.state === 'running') this.ctx.suspend().catch(() => undefined);
+  }
+
+  /** 回到前台：恢复播放；浏览器不让恢复时返回 false。 */
+  public async resumeAfterHidden(): Promise<boolean> {
+    if (!this.ctx || !this.masterGain || !this.playing) return false;
+    if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => undefined);
+    if ((this.ctx.state as AudioContextState) !== 'running') return false;
+    const now = this.ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(0.0001, now);
+    this.masterGain.gain.linearRampToValueAtTime(0.85, now + 0.35);
+    return true;
+  }
+
   public dispose(): void {
     this.playing = false;
     if (this.stopTimer !== null) {
