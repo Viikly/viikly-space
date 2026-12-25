@@ -283,7 +283,7 @@ export function SoundscapeEditor({ onNotify }: { onNotify: Notify }) {
         </h3>
       </div>
       <p className="text-[11px] leading-relaxed text-slate-500">
-        访客点右上角喇叭后才会加载。支持 MP3 / Ogg / M4A / WAV，单个 ≤ 15MB（建议 128–192 kbps MP3）。
+        访客进站默认开启（浏览器拦截自动播放时，在访客第一次点击或按键时开始），访客在喇叭面板里关掉后会被记住。支持 MP3 / Ogg / M4A / WAV，单个 ≤ 15MB（建议 128–192 kbps MP3）。
         请只上传你有权公开播放的音频。访客面板不显示单曲名，只显示当前时段和下面这行音乐说明。
       </p>
 

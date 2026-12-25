@@ -59,7 +59,7 @@ export function useSoundscape({ enabled, hour, weather, heavyRain, mix }: Option
 
   useEffect(() => (engine ? engine.onNowPlaying(setNowPlaying) : undefined), [engine]);
 
-  // 自动播放策略：回访者（记住了“开”）要等第一次点击 / 按键才能出声；Safari 每次 play() 都要在手势里。
+  // 自动播放策略：声音默认开启（#119），但浏览器通常要等第一次点击 / 按键才允许出声；Safari 每次 play() 都要在手势里。
   // 所以只要声音开着，每次手势都顺手“踢”一下引擎（很便宜：已经在放就什么都不做）。
   const engineRef = useRef<SoundscapeEngine | null>(null);
   engineRef.current = engine;
