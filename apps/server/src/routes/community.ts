@@ -16,6 +16,7 @@ import {
   deleteGuestbookMessage,
   getAdminInsights,
   insertGuestbookMessage,
+  insertGuestbookReply,
   isMissingSchemaError,
   listApprovedGuestbook,
   listFriendLinks,
@@ -79,12 +80,15 @@ communityPublicRoutes.post(
     const ip = c.req.header('cf-connecting-ip')?.trim() || 'local';
     const visitorHash = await hmacHex(secret, `guestbook\n${ip}`);
     try {
-      const limit = await checkGuestbookLimits(c.env.DB, visitorHash);
+      const limit = await checkGuestbookLimits(c.env.DB, visitorHash, input.parentId ? 'reply' : 'message');
       if (!limit.ok) {
         c.header('Retry-After', String(GUESTBOOK_LIMITS.windowMinutes * 60));
-        return c.json({ error: limit.reason === 'global' ? '留言审核队列已满，请稍后再来' : '留言太频繁啦，请稍后再试' }, 429);
+        return c.json({ error: limit.reason === 'global' ? '留言审核队列已满，请稍后再来' : input.parentId ? '回复太频繁啦，请稍后再试' : '留言太频繁啦，请稍后再试' }, 429);
       }
-      const id = await insertGuestbookMessage(c.env.DB, input, visitorHash);
+      const id = input.parentId
+        ? await insertGuestbookReply(c.env.DB, input, input.parentId, visitorHash)
+        : await insertGuestbookMessage(c.env.DB, input, visitorHash);
+      if (id === null) return c.json({ error: '这条留言已经不在了' }, 404);
       c.header('Cache-Control', 'no-store');
       return c.json({ id, status: 'PENDING' as const }, 201);
     } catch (err) {
@@ -99,11 +103,11 @@ communityPublicRoutes.get('/public/guestbook', async (c) => {
   const pageSize = Math.min(Math.max(Number.parseInt(c.req.query('pageSize') ?? '20', 10) || 20, 1), 50);
   let payload: GuestbookPublicPayload;
   try {
-    const { items, total } = await listApprovedGuestbook(c.env.DB, page, pageSize);
-    payload = { enabled: true, items, page, pageSize, total };
+    const { items, total, repliesEnabled } = await listApprovedGuestbook(c.env.DB, page, pageSize);
+    payload = { enabled: true, repliesEnabled, items, page, pageSize, total };
   } catch (err) {
     if (!isMissingSchemaError(err)) throw err;
-    payload = { enabled: false, items: [], page, pageSize, total: 0 };
+    payload = { enabled: false, repliesEnabled: false, items: [], page, pageSize, total: 0 };
   }
   c.header('Cache-Control', 'public, max-age=60');
   return c.json(payload);

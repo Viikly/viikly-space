@@ -502,12 +502,18 @@ const guestbookText = (min: number, max: number) =>
     );
 
 export const GuestbookSubmitSchema = z.object({
-  nickname: guestbookText(1, 24).refine((v) => !v.includes('\n'), 'Nickname must be a single line'),
+  nickname: guestbookText(1, 24)
+    .refine((v) => !v.includes('\n'), 'Nickname must be a single line')
+    // Owner replies are signed "Viikly"; visitors must not be able to post under that name
+    .refine((v) => v.normalize('NFKC').replace(/\s+/g, '').toLowerCase() !== 'viikly', 'Nickname is reserved'),
   content: guestbookText(2, 500),
+  /** Top-level message being replied to; omitted for a new message. */
+  parentId: z.number().int().positive().optional(),
 });
 export type GuestbookSubmitInput = z.infer<typeof GuestbookSubmitSchema>;
 
-export interface GuestbookPublicItem {
+/** One visitor entry. `reply` is the owner's reply to this very entry ('' when none). */
+export interface GuestbookEntry {
   id: number;
   nickname: string;
   content: string;
@@ -516,16 +522,26 @@ export interface GuestbookPublicItem {
   createdAt: string;
 }
 
+export interface GuestbookPublicItem extends GuestbookEntry {
+  /** Approved visitor replies, oldest first. */
+  replies: GuestbookEntry[];
+}
+
 export interface GuestbookPublicPayload {
   enabled: boolean;
+  /** False until migration 0006 is applied; the reply entry point stays hidden. */
+  repliesEnabled: boolean;
   items: GuestbookPublicItem[];
   page: number;
   pageSize: number;
+  /** Top-level messages only. */
   total: number;
 }
 
-export interface GuestbookAdminItem extends GuestbookPublicItem {
+export interface GuestbookAdminItem extends GuestbookEntry {
   status: GuestbookStatus;
+  /** The message this one replies to; null for a top-level message. */
+  parent: { id: number; nickname: string; content: string; status: GuestbookStatus } | null;
   updatedAt: string;
 }
 
