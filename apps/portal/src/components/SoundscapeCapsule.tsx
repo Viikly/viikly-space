@@ -30,6 +30,33 @@ export function SoundscapeCapsule({ skyTheme }: SoundscapeCapsuleProps) {
     synthRef.current?.setTheme(skyTheme);
   }, [skyTheme]);
 
+  // #121：切到别的标签页（比如从首页开新标签去个人站）时暂停，回来再接着放。
+  useEffect(() => {
+    if (!active) return undefined;
+    const onHide = () => synthRef.current?.pauseForHidden();
+    const onVisibility = () => {
+      const synth = synthRef.current;
+      if (!synth) return;
+      if (document.visibilityState === 'hidden') {
+        synth.pauseForHidden();
+        return;
+      }
+      void synth.resumeAfterHidden().then((ok) => {
+        // 浏览器不允许无手势恢复时，按钮回到“未播放”，访客再点一下即可
+        if (!ok) {
+          synth.stop();
+          setActive(false);
+        }
+      });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onHide);
+    };
+  }, [active]);
+
   const handleToggle = async () => {
     const synth = synthRef.current;
     if (!synth) return;
