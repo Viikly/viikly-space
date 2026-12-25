@@ -683,10 +683,12 @@ async function runGitHubSnapshotChecks(): Promise<void> {
   console.log('[9/9] GITHUB_SNAPSHOT_SYNC_OK');
 }
 
-function createSqliteD1(): D1Database {
+/** `before` stops ahead of that migration to test an un-migrated production database. */
+function createSqliteD1(before?: string): D1Database {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(fs.readFileSync(path.join(SERVER_DIR, 'schema.sql'), 'utf8'));
   for (const f of fs.readdirSync(path.join(SERVER_DIR, 'migrations')).sort()) {
+    if (before && f >= before) break;
     sqlite.exec(fs.readFileSync(path.join(SERVER_DIR, 'migrations', f), 'utf8'));
   }
   type Bindable = string | number | null;
@@ -727,6 +729,11 @@ async function runGuestbookAndFriendsChecks(): Promise<void> {
     assert.equal(GuestbookSubmitSchema.safeParse({ nickname: 'n', content }).success, false, content);
   }
   assert.equal(GuestbookSubmitSchema.safeParse({ nickname: 'a\nb', content: 'hello there' }).success, false);
+  for (const nickname of ['Viikly', ' viikly ', 'ＶＩＩＫＬＹ', 'V iikly']) {
+    assert.equal(GuestbookSubmitSchema.safeParse({ nickname, content: 'hello there' }).success, false, nickname);
+  }
+  assert.equal(GuestbookSubmitSchema.safeParse({ nickname: 'Viikly的朋友', content: 'hello there' }).success, true);
+  assert.equal(GuestbookSubmitSchema.safeParse({ nickname: 'n', content: 'hello there', parentId: -1 }).success, false);
   assert.equal(FriendLinkInputSchema.safeParse({ name: 'x', url: 'http://a.example' }).success, false);
   assert.equal(FriendLinkInputSchema.safeParse({ name: 'x', url: 'https://u:p@a.example' }).success, false);
   assert.equal(FriendLinkInputSchema.safeParse({ name: 'x', url: 'javascript:alert(1)' }).success, false);
@@ -808,12 +815,83 @@ async function runGuestbookAndFriendsChecks(): Promise<void> {
     assert.ok(list.items[0].repliedAt);
     assert.equal('visitor_hash' in list.items[0] || 'visitorHash' in list.items[0], false, 'fingerprint never public');
 
+    // Visitor replies (#122): moderated, one flat level, separate limits, only under public messages
+    const adminPut = (target: number, body: unknown) =>
+      app.request(
+        `https://me.viikly.com/api/admin/guestbook/${target}`,
+        { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+        env
+      );
+    type Thread = { id: number; reply: string; replies: Array<{ id: number; content: string; reply: string }> };
+    const publicList = async () =>
+      (await (await app.request('https://me.viikly.com/api/public/guestbook', {}, env)).json()) as {
+        repliesEnabled: boolean;
+        total: number;
+        items: Thread[];
+      };
+    assert.equal((await submit({ nickname: '旅人', content: '回复待审留言', parentId: id + 1 })).status, 404);
+    assert.equal((await submit({ nickname: '旅人', content: '回复不存在的', parentId: 9999 })).status, 404);
+    // This visitor already used up the new-message window above, yet can keep talking in a thread
+    const replyIds: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      res = await submit({ nickname: '旅人', content: `接着说 ${i}`, parentId: id });
+      assert.equal(res.status, 201);
+      replyIds.push(((await res.json()) as { id: number }).id);
+    }
+    assert.equal((await submit({ nickname: '旅人', content: '太多了吧', parentId: id })).status, 429);
+    assert.equal((await publicList()).items[0].replies.length, 0, 'pending replies are not public');
+    res = await adminPut(replyIds[0], { status: 'APPROVED', reply: '收到' });
+    const moderated = (await res.json()) as { parent: { id: number; nickname: string } | null };
+    assert.equal(moderated.parent?.id, id);
+    assert.equal((await adminPut(replyIds[1], { status: 'APPROVED' })).status, 200);
+    assert.equal(
+      (await submit({ nickname: '路人', content: '不能回复回复', parentId: replyIds[0] }, '198.51.100.20')).status,
+      404,
+      'threads are one level deep'
+    );
+    let threads = await publicList();
+    assert.equal(threads.repliesEnabled, true);
+    assert.equal(threads.total, 1, 'replies do not count as messages');
+    assert.deepEqual(threads.items[0].replies.map((r) => [r.id, r.reply]), [[replyIds[0], '收到'], [replyIds[1], '']]);
+    assert.equal(JSON.stringify(threads).includes('visitor_hash') || JSON.stringify(threads).includes('status'), false);
+    await adminPut(id, { status: 'HIDDEN' });
+    assert.equal((await publicList()).total, 0, 'hiding a message hides its thread');
+    await adminPut(id, { status: 'APPROVED' });
+
     res = await app.request(`https://me.viikly.com/api/admin/guestbook/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'BOGUS' }) }, env);
     assert.equal(res.status, 400);
     res = await app.request(`https://me.viikly.com/api/admin/guestbook/${id}`, { method: 'DELETE' }, env);
     assert.equal(res.status, 200);
     res = await app.request(`https://me.viikly.com/api/admin/guestbook/${id}`, { method: 'DELETE' }, env);
     assert.equal(res.status, 404);
+
+    const orphans = (await db.prepare('SELECT COUNT(*) AS n FROM guestbook_messages WHERE parent_id = ?').bind(id).first()) as { n: number };
+    assert.equal(orphans.n, 0, 'deleting a message deletes its replies');
+
+    // Before migration 0006 the guestbook keeps working, just without replies
+    const legacyEnv = { ...env, DB: createSqliteD1('0006') } as AppEnv['Bindings'];
+    const legacySubmit = (body: unknown) =>
+      app.request(
+        'https://me.viikly.com/api/public/guestbook',
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Turnstile-Response': 'tok' }, body: JSON.stringify(body) },
+        legacyEnv
+      );
+    res = await legacySubmit({ nickname: '旅人', content: '迁移之前的留言' });
+    assert.equal(res.status, 201);
+    const legacyId = ((await res.json()) as { id: number }).id;
+    res = await app.request(
+      `https://me.viikly.com/api/admin/guestbook/${legacyId}`,
+      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'APPROVED' }) },
+      legacyEnv
+    );
+    assert.equal(res.status, 200);
+    assert.equal((await legacySubmit({ nickname: '旅人', content: '还不能回复', parentId: legacyId })).status, 503);
+    threads = (await (await app.request('https://me.viikly.com/api/public/guestbook', {}, legacyEnv)).json()) as typeof threads;
+    assert.equal(threads.repliesEnabled, false);
+    assert.equal(threads.total, 1);
+    assert.equal((await app.request('https://me.viikly.com/api/admin/guestbook', {}, legacyEnv)).status, 200);
+    res = await app.request(`https://me.viikly.com/api/admin/guestbook/${legacyId}`, { method: 'DELETE' }, legacyEnv);
+    assert.equal(res.status, 200);
 
     // Missing visitor-hash secret fails closed before Turnstile
     res = await app.request(

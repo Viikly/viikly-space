@@ -74,7 +74,7 @@ npx wrangler r2 bucket create viikly-assets
    ```
    Worker 通过 `wrangler.jsonc` 中的 Cron Trigger 每 6 小时拉取一次 GraphQL 并写入 D1 `site_config`；拉取失败时保留上一次快照，仅记录脱敏错误，可在后台手动刷新（`POST /api/admin/github/refresh`，60 秒冷却）。
 
-- **晴空留言 / 星轨友链（#31 / #32）**：同样通过上面的 `migrations apply` 创建 `guestbook_messages` 与 `friend_links` 表。留言提交依赖 `NOTES_ENGAGEMENT_SECRET`（访客指纹）与 Turnstile 两项配置，任一缺失时提交接口一律返回 `503`，公开读取不受影响。
+- **晴空留言 / 星轨友链（#31 / #32）**：同样通过上面的 `migrations apply` 创建 `guestbook_messages` 与 `friend_links` 表。留言提交依赖 `NOTES_ENGAGEMENT_SECRET`（访客指纹）与 Turnstile 两项配置，任一缺失时提交接口一律返回 `503`，公开读取不受影响。迁移 `0006`（#122）增加访客回复所需的 `parent_id` 列，未执行前留言簿照常可用，只是不显示回复入口。
 
 - **晴空向导 YUI GUIDE（#48）**：迁移 `0003` 创建 `ai_daily_usage` 全局日计数表。功能默认关闭，需同时满足：
   1. `wrangler.jsonc` 加入 `"ai": { "binding": "AI" }`；

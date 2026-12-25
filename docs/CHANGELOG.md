@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Guestbook replies (#122, migration `0006`)**: visitors can reply under any public message (one flat thread, moderated, Turnstile, separate rate limits), and the owner can answer each reply. Owner replies are signed "Viikly" instead of 站长, and visitors cannot use that nickname. Until the migration is applied the guestbook works as before without the reply button.
+
 ## [3.0.0] - 2026-12-12 — Seikū Line
 
 `me.viikly.com` is rebuilt as **Seikū Line (晴空线)**, a daylight Japanese-railway site, and the v3.1–v3.3 backends ship together with their first front-end wiring. Full list: [`v2.0.1...v3.0.0`](https://github.com/Viikly/viikly-space/compare/v2.0.1...v3.0.0).

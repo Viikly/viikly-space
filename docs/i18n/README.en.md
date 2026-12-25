@@ -88,7 +88,7 @@ Built around clear daylight, atmospheric optics, and clean information hierarchy
 | **Articles & Essays** | **观测手记 // FIELD NOTES** | `v3.0.0 Live` · `v3.1 Upgrade` | Reader, R2 uploads, views/likes, growth stages and `[[wiki-link]]` backlinks are live; v3.1 adds dedicated routes & edge SEO |
 | **Status & Activity** | **此刻状态 // NOW** | `v3.0.0 Live` | NOW ticker + 6-hourly GitHub GraphQL D1 snapshot sky-blue heatmap |
 | **AI Site Companion** | **晴空向导 // YUI GUIDE** | `v3.2 Planned` | Backend (public D1 context, Workers AI, atomic daily quota) is ready and off by default; the chat UI ships in v3.2 |
-| **Guestbook & Links** | **晴空留言 // GUESTBOOK** & **星轨友链 // ORBITAL LINKS** | `v3.0.0 Live` | Pre-moderated guestbook (Turnstile-protected) with owner replies, curated friend links & admin analytics |
+| **Guestbook & Links** | **晴空留言 // GUESTBOOK** & **星轨友链 // ORBITAL LINKS** | `v3.0.0 Live` | Pre-moderated guestbook (Turnstile-protected) with visitor and owner replies, curated friend links & admin analytics |
 
 ---
 

@@ -88,7 +88,7 @@ Geprägt von hellem Tageslicht, atmosphärischer Optik und klarer Informationsst
 | **Artikel & Notizen** | **观测手记 // FIELD NOTES** | `v3.0.0 Live` · `v3.1 Upgrade` | Reader, R2-Upload, Aufrufe/Likes, Wachstumsstufen &amp; `[[Wiki-Link]]`-Rückverweise live; v3.1 ergänzt Einzelrouten &amp; Edge-SEO |
 | **Status & Aktivität** | **此刻状态 // NOW** | `v3.0.0 Live` | NOW-Laufband + 6-stündlicher GitHub-GraphQL-Snapshot in D1 als himmelblaue Heatmap |
 | **KI-Begleiterin** | **晴空向导 // YUI GUIDE** | `v3.2 Geplant` | Backend (öffentliche D1-Daten, Workers AI, atomares Tageslimit) bereit und standardmäßig aus; Chat-Oberfläche folgt mit v3.2 |
-| **Gästebuch & Links** | **晴空留言 // GUESTBOOK** &amp; **星轨友链 // ORBITAL LINKS** | `v3.0.0 Live` | Vorab moderiertes Gästebuch (mit Turnstile) samt Antworten, gepflegte Linkliste &amp; Admin-Statistiken |
+| **Gästebuch & Links** | **晴空留言 // GUESTBOOK** &amp; **星轨友链 // ORBITAL LINKS** | `v3.0.0 Live` | Vorab moderiertes Gästebuch (mit Turnstile) samt Antworten von Besuchern und Betreiber, gepflegte Linkliste &amp; Admin-Statistiken |
 
 ---
 

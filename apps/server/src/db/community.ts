@@ -4,6 +4,7 @@ import type {
   FriendLinkItem,
   GitHubSyncStatus,
   GuestbookAdminItem,
+  GuestbookEntry,
   GuestbookModerateInput,
   GuestbookPublicItem,
   GuestbookStatus,
@@ -13,15 +14,15 @@ import type {
 
 /** Tables from migration 0002 (or columns from 0001) not applied yet. */
 export function isMissingSchemaError(err: unknown): boolean {
-  return err instanceof Error && /no such (table|column)/i.test(err.message);
+  return err instanceof Error && /no such (table|column)|has no column named/i.test(err.message);
 }
 
 // ---------- Guestbook ----------
 
 export const GUESTBOOK_LIMITS = {
-  perVisitorWindow: 2,
   windowMinutes: 10,
-  perVisitorDay: 5,
+  message: { perWindow: 2, perDay: 5 },
+  reply: { perWindow: 6, perDay: 30 },
   maxPendingTotal: 200,
 } as const;
 
@@ -34,9 +35,17 @@ interface GuestbookRow {
   replied_at: string | null;
   created_at: string;
   updated_at: string;
+  // Absent until migration 0006 is applied
+  parent_id?: number | null;
 }
 
-function toPublic(row: GuestbookRow): GuestbookPublicItem {
+interface GuestbookAdminRow extends GuestbookRow {
+  parent_nickname?: string | null;
+  parent_content?: string | null;
+  parent_status?: GuestbookStatus | null;
+}
+
+function toEntry(row: GuestbookRow): GuestbookEntry {
   return {
     id: row.id,
     nickname: row.nickname,
@@ -47,28 +56,59 @@ function toPublic(row: GuestbookRow): GuestbookPublicItem {
   };
 }
 
-function toAdmin(row: GuestbookRow): GuestbookAdminItem {
-  return { ...toPublic(row), status: row.status, updatedAt: row.updated_at };
+function toAdmin(row: GuestbookAdminRow): GuestbookAdminItem {
+  return {
+    ...toEntry(row),
+    status: row.status,
+    updatedAt: row.updated_at,
+    parent:
+      row.parent_id && row.parent_status
+        ? {
+            id: row.parent_id,
+            nickname: row.parent_nickname ?? '',
+            content: row.parent_content ?? '',
+            status: row.parent_status,
+          }
+        : null,
+  };
+}
+
+/** Whether migration 0006 (visitor replies) is applied. A missing table still throws. */
+async function supportsReplies(db: D1Database): Promise<boolean> {
+  try {
+    await db.prepare('SELECT parent_id FROM guestbook_messages LIMIT 1').first();
+    return true;
+  } catch (err) {
+    if (err instanceof Error && /no such column/i.test(err.message)) return false;
+    throw err;
+  }
 }
 
 export type GuestbookLimitResult = { ok: true } | { ok: false; reason: 'visitor' | 'global' };
 
-/** Cross-node rate limiting backed by D1 rows rather than isolate memory. */
-export async function checkGuestbookLimits(db: D1Database, visitorHash: string): Promise<GuestbookLimitResult> {
+/**
+ * Cross-node rate limiting backed by D1 rows rather than isolate memory.
+ * Replies are counted apart from new messages so a conversation is not cut off after two lines.
+ */
+export async function checkGuestbookLimits(
+  db: D1Database,
+  visitorHash: string,
+  kind: 'message' | 'reply'
+): Promise<GuestbookLimitResult> {
+  const limits = GUESTBOOK_LIMITS[kind];
+  const sameKind = (await supportsReplies(db)) ? `AND parent_id IS ${kind === 'reply' ? 'NOT NULL' : 'NULL'}` : '';
   const row = await db
     .prepare(
       `SELECT
-         (SELECT COUNT(*) FROM guestbook_messages WHERE visitor_hash = ?1 AND created_at > datetime('now', ?2)) AS recent,
-         (SELECT COUNT(*) FROM guestbook_messages WHERE visitor_hash = ?1 AND created_at > datetime('now', '-1 day')) AS daily,
+         (SELECT COUNT(*) FROM guestbook_messages WHERE visitor_hash = ?1 ${sameKind} AND created_at > datetime('now', ?2)) AS recent,
+         (SELECT COUNT(*) FROM guestbook_messages WHERE visitor_hash = ?1 ${sameKind} AND created_at > datetime('now', '-1 day')) AS daily,
          (SELECT COUNT(*) FROM guestbook_messages WHERE status = 'PENDING') AS pending`
     )
     .bind(visitorHash, `-${GUESTBOOK_LIMITS.windowMinutes} minutes`)
     .first<{ recent: number; daily: number; pending: number }>();
   if (!row) return { ok: true };
   if (row.pending >= GUESTBOOK_LIMITS.maxPendingTotal) return { ok: false, reason: 'global' };
-  if (row.recent >= GUESTBOOK_LIMITS.perVisitorWindow || row.daily >= GUESTBOOK_LIMITS.perVisitorDay) {
-    return { ok: false, reason: 'visitor' };
-  }
+  if (row.recent >= limits.perWindow || row.daily >= limits.perDay) return { ok: false, reason: 'visitor' };
   return { ok: true };
 }
 
@@ -86,33 +126,72 @@ export async function insertGuestbookMessage(
   return row?.id ?? 0;
 }
 
+/** Null when the parent is missing, not public, or itself a reply. */
+export async function insertGuestbookReply(
+  db: D1Database,
+  input: GuestbookSubmitInput,
+  parentId: number,
+  visitorHash: string
+): Promise<number | null> {
+  const row = await db
+    .prepare(
+      `INSERT INTO guestbook_messages (nickname, content, status, visitor_hash, parent_id)
+       SELECT ?, ?, 'PENDING', ?, id FROM guestbook_messages
+       WHERE id = ? AND status = 'APPROVED' AND parent_id IS NULL
+       RETURNING id`
+    )
+    .bind(input.nickname, input.content, visitorHash, parentId)
+    .first<{ id: number }>();
+  return row?.id ?? null;
+}
+
 export async function listApprovedGuestbook(
   db: D1Database,
   page: number,
   pageSize: number
-): Promise<{ items: GuestbookPublicItem[]; total: number }> {
+): Promise<{ items: GuestbookPublicItem[]; total: number; repliesEnabled: boolean }> {
+  const repliesEnabled = await supportsReplies(db);
+  const where = `status = 'APPROVED'${repliesEnabled ? ' AND parent_id IS NULL' : ''}`;
   const [list, count] = await db.batch([
     db
-      .prepare(
-        `SELECT id, nickname, content, status, reply, replied_at, created_at, updated_at
-         FROM guestbook_messages WHERE status = 'APPROVED'
-         ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
-      )
+      .prepare(`SELECT * FROM guestbook_messages WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`)
       .bind(pageSize, (page - 1) * pageSize),
-    db.prepare(`SELECT COUNT(*) AS total FROM guestbook_messages WHERE status = 'APPROVED'`),
+    db.prepare(`SELECT COUNT(*) AS total FROM guestbook_messages WHERE ${where}`),
   ]);
+  const items = ((list.results ?? []) as GuestbookRow[]).map(
+    (row): GuestbookPublicItem => ({ ...toEntry(row), replies: [] })
+  );
+  if (repliesEnabled && items.length > 0) {
+    const res = await db
+      .prepare(
+        `SELECT * FROM guestbook_messages
+         WHERE status = 'APPROVED' AND parent_id IN (${items.map(() => '?').join(', ')})
+         ORDER BY created_at ASC, id ASC`
+      )
+      .bind(...items.map((i) => i.id))
+      .all<GuestbookRow>();
+    const byId = new Map(items.map((i) => [i.id, i]));
+    for (const row of res.results ?? []) byId.get(row.parent_id as number)?.replies.push(toEntry(row));
+  }
   return {
-    items: ((list.results ?? []) as GuestbookRow[]).map(toPublic),
+    items,
     total: Number((count.results?.[0] as { total?: number } | undefined)?.total ?? 0),
+    repliesEnabled,
   };
 }
 
+const ADMIN_SELECT = `SELECT m.*, p.nickname AS parent_nickname, p.content AS parent_content, p.status AS parent_status
+  FROM guestbook_messages m LEFT JOIN guestbook_messages p ON p.id = m.parent_id`;
+
+async function adminSelect(db: D1Database): Promise<string> {
+  return (await supportsReplies(db)) ? ADMIN_SELECT : 'SELECT m.* FROM guestbook_messages m';
+}
+
 export async function listGuestbookForAdmin(db: D1Database, status?: GuestbookStatus): Promise<GuestbookAdminItem[]> {
-  const base = `SELECT id, nickname, content, status, reply, replied_at, created_at, updated_at FROM guestbook_messages`;
-  const stmt = status
-    ? db.prepare(`${base} WHERE status = ? ORDER BY created_at DESC, id DESC LIMIT 500`).bind(status)
-    : db.prepare(`${base} ORDER BY created_at DESC, id DESC LIMIT 500`);
-  const res = await stmt.all<GuestbookRow>();
+  const base = await adminSelect(db);
+  const order = 'ORDER BY m.created_at DESC, m.id DESC LIMIT 500';
+  const stmt = status ? db.prepare(`${base} WHERE m.status = ? ${order}`).bind(status) : db.prepare(`${base} ${order}`);
+  const res = await stmt.all<GuestbookAdminRow>();
   return (res.results ?? []).map(toAdmin);
 }
 
@@ -128,23 +207,33 @@ export async function moderateGuestbookMessage(
     binds.push(input.status);
   }
   if (input.reply !== undefined) {
-    sets.push("reply = ?", "replied_at = CASE WHEN ? = '' THEN NULL ELSE datetime('now') END");
-    binds.push(input.reply, input.reply);
+    // Keep the original time when the text is unchanged: it orders the public thread
+    sets.push(
+      'reply = ?',
+      "replied_at = CASE WHEN ? = '' THEN NULL WHEN reply = ? THEN replied_at ELSE datetime('now') END"
+    );
+    binds.push(input.reply, input.reply, input.reply);
   }
   sets.push("updated_at = datetime('now')");
-  const row = await db
-    .prepare(
-      `UPDATE guestbook_messages SET ${sets.join(', ')} WHERE id = ?
-       RETURNING id, nickname, content, status, reply, replied_at, created_at, updated_at`
-    )
+  await db
+    .prepare(`UPDATE guestbook_messages SET ${sets.join(', ')} WHERE id = ?`)
     .bind(...binds, id)
-    .first<GuestbookRow>();
+    .run();
+  const row = await db
+    .prepare(`${await adminSelect(db)} WHERE m.id = ?`)
+    .bind(id)
+    .first<GuestbookAdminRow>();
   return row ? toAdmin(row) : null;
 }
 
+/** Deleting a top-level message also deletes the replies under it. */
 export async function deleteGuestbookMessage(db: D1Database, id: number): Promise<boolean> {
-  const res = await db.prepare('DELETE FROM guestbook_messages WHERE id = ?').bind(id).run();
-  return (res.meta?.changes ?? 0) > 0;
+  const withReplies = await supportsReplies(db);
+  const [own] = await db.batch([
+    db.prepare('DELETE FROM guestbook_messages WHERE id = ? RETURNING id').bind(id),
+    ...(withReplies ? [db.prepare('DELETE FROM guestbook_messages WHERE parent_id = ?').bind(id)] : []),
+  ]);
+  return (own.results ?? []).length > 0;
 }
 
 // ---------- Friend links ----------

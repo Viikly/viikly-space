@@ -499,12 +499,12 @@ export function GuestbookModeration({ onNotify, onChanged }: { onNotify: Notify;
     }
   };
 
-  const remove = async (id: number) => {
-    if (!window.confirm('确定永久删除这条留言？')) return;
+  const remove = async (id: number, isReply: boolean) => {
+    if (!window.confirm(isReply ? '确定永久删除这条回复？' : '确定永久删除这条留言？它下面的访客回复也会一起删除。')) return;
     setBusyId(id);
     try {
       await apiRequest(`/api/admin/guestbook/${id}`, { method: 'DELETE' });
-      onNotify('留言已删除');
+      onNotify(isReply ? '回复已删除' : '留言已删除');
       await load();
       onChanged();
     } catch (err) {
@@ -548,11 +548,17 @@ export function GuestbookModeration({ onNotify, onChanged }: { onNotify: Notify;
                   </span>
                 </span>
               </div>
+              {item.parent ? (
+                <p className="mt-1.5 line-clamp-2 border-l-2 border-slate-200 pl-2 text-xs break-words text-slate-500">
+                  回复 {item.parent.nickname}：{item.parent.content}
+                  {item.parent.status !== 'APPROVED' ? '（原留言未公开，通过后暂不显示）' : ''}
+                </p>
+              ) : null}
               <p className="mt-1.5 text-sm break-words whitespace-pre-line text-slate-700">{item.content}</p>
               <textarea
                 rows={2}
                 maxLength={500}
-                placeholder="站长回复（留空即不回复）"
+                placeholder="以 Viikly 的名义回复（留空即不回复）"
                 className={`${INPUT_CLASS} mt-2 text-xs`}
                 value={replies[item.id] ?? ''}
                 onChange={(e) => setReplies({ ...replies, [item.id]: e.target.value })}
@@ -571,7 +577,7 @@ export function GuestbookModeration({ onNotify, onChanged }: { onNotify: Notify;
                 <button type="button" className={BTN_GHOST} disabled={busyId === item.id || (replies[item.id] ?? '') === item.reply} onClick={() => void moderate(item.id, { reply: replies[item.id] ?? '' }, '回复已保存')}>
                   <Save className="h-3.5 w-3.5" /> 保存回复
                 </button>
-                <button type="button" className={`${BTN_GHOST} hover:border-rose-300 hover:text-rose-600`} disabled={busyId === item.id} onClick={() => void remove(item.id)}>
+                <button type="button" className={`${BTN_GHOST} hover:border-rose-300 hover:text-rose-600`} disabled={busyId === item.id} onClick={() => void remove(item.id, item.parent !== null)}>
                   <Trash2 className="h-3.5 w-3.5" /> 删除
                 </button>
               </div>
